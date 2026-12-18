@@ -91,3 +91,5 @@ Checkpoint ordering (2026-10-29): Recipes + Inventory integration sanity COMPLET
 - [ ] CI: add tablet/mobile browser projects (or a documented local gate) and consider a dedicated secret scanner.
 - [ ] **Inventory Production decision (#238):** live read-only operational counts are zero. Approved initialization source not established; owner must supply/review a source or explicitly approve launching empty. Never replace operational data automatically.
 - [ ] **Recovery evidence (#238 / #124):** current token lacks `backups_read`; verify usable PROD backup/PITR point through existing authorized owner access before migrations. No backup/restore/credential operation performed.
+
+| **V2.0.14 Kiosk Attendance Management** | Attendance / Kiosk | High | `docs/features/v2-0-14-kiosk-attendance/` | Phase 1 planned (docs committed locally); P2/P3/P4 not started. Owner decisions D-1..D-4 pending. |

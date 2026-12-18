@@ -1,3 +1,17 @@
+# V2.0.14 Phase 1 — Kiosk Foundation — PLANNED (docs only; no code yet)
+
+Detail: `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`. Branch `feature/v2-0-14-p1-kiosk-foundation` (local, unpushed), worktree `.tmp/v2-0-14-p1`.
+
+- [x] P1-A Gate 0 + kiosk source review
+- [x] P1-B Planning contracts (owner to confirm D-1..D-4)
+- [ ] P1-C management auth · [ ] P1-D workspace switching · [ ] P1-E manager toggle · [ ] P1-F shell · [ ] P1-G security · [ ] P1-H gate/PR/DEV/merge
+
+## Current State & Next Step
+
+Docs committed locally. Next: owner confirms D-1..D-4 in `DECISIONS.md`, then start P1-C with the migration + pgTAP, then the shared PIN helper extraction in `src/features/kiosk/actions/kiosk-clock-actions.ts` (`kioskAuthenticatePinAction`, ~line 141).
+
+---
+
 # V2.0.13 Final Gate 3 — hosted DEV migration + real authenticated acceptance — PASSED (3A PASS, 3B PASS with documented gaps), draft PR #363
 
 Detail: `docs/features/v2-0-13-tasks-chores/HANDOFF.md` ("Final Gate 3"). Hosted DEV is now at ledger 104 (four V2.0.13 migrations applied 2026-11-21). Evidence outside the repo: `%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-13-G3-20261121\`.
