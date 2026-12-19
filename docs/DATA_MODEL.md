@@ -1,5 +1,11 @@
 # Data Model and Domain Rules
 
+## V2.0.14 kiosk management foundation
+
+`kiosk_management_sessions` stores a hash of the opaque management cookie, the verified profile, physical kiosk device and home organization/location, and a temporary active location. The idle and absolute expiry and revocation fields are enforced by service-only database commands. The server rechecks current authority for the home and active workspace on each command. Only owners may switch to locations within their authority.
+
+`kiosk_management_settings` stores the default-off manager access switch scoped by organization and location. Its revision invalidates prior manager sessions when access changes. The owner-only command records the setting change in `audit_events`. Both tables have RLS enabled; session access and settings mutations are restricted to the guarded service-only RPCs. The employee kiosk session and device registration remain independent. See `docs/features/v2-0-14-kiosk-attendance/ARCHITECTURE.md`.
+
 ## V2-009 B5 personal authentication expansion
 
 `personal_pin_accounts` holds one canonical locator and durable pending operation

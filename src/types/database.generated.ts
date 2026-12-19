@@ -3799,6 +3799,133 @@ export type Database = {
           },
         ];
       };
+      kiosk_management_sessions: {
+        Row: {
+          absolute_expires_at: string;
+          active_location_id: string;
+          authority: string;
+          device_id: string;
+          expires_at: string;
+          home_location_id: string;
+          manager_revision: number | null;
+          organization_id: string;
+          profile_id: string;
+          revoked_at: string | null;
+          token_hash: string;
+        };
+        Insert: {
+          absolute_expires_at: string;
+          active_location_id: string;
+          authority: string;
+          device_id: string;
+          expires_at: string;
+          home_location_id: string;
+          manager_revision?: number | null;
+          organization_id: string;
+          profile_id: string;
+          revoked_at?: string | null;
+          token_hash: string;
+        };
+        Update: {
+          absolute_expires_at?: string;
+          active_location_id?: string;
+          authority?: string;
+          device_id?: string;
+          expires_at?: string;
+          home_location_id?: string;
+          manager_revision?: number | null;
+          organization_id?: string;
+          profile_id?: string;
+          revoked_at?: string | null;
+          token_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kiosk_management_sessions_active_location_id_fkey";
+            columns: ["active_location_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_sessions_device_id_fkey";
+            columns: ["device_id"];
+            isOneToOne: false;
+            referencedRelation: "kiosk_devices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_sessions_home_location_id_organization_id_fkey";
+            columns: ["home_location_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_sessions_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_sessions_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      kiosk_management_settings: {
+        Row: {
+          allow_managers: boolean;
+          location_id: string;
+          organization_id: string;
+          revision: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          allow_managers?: boolean;
+          location_id: string;
+          organization_id: string;
+          revision?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          allow_managers?: boolean;
+          location_id?: string;
+          organization_id?: string;
+          revision?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kiosk_management_settings_location_id_organization_id_fkey";
+            columns: ["location_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_settings_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       kiosk_pairing_attempts: {
         Row: {
           attempted_at: string;
@@ -8312,6 +8439,28 @@ export type Database = {
           organization_id: string;
           organization_name: string;
         }[];
+      };
+      kiosk_management_command: {
+        Args: {
+          p_allow_managers?: boolean;
+          p_command: string;
+          p_device_hash: string;
+          p_location_id?: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      kiosk_management_role: {
+        Args: { p_location_id: string; p_profile_id: string };
+        Returns: string;
+      };
+      kiosk_management_start: {
+        Args: {
+          p_device_hash: string;
+          p_profile_id: string;
+          p_token_hash: string;
+        };
+        Returns: boolean;
       };
       kiosk_reassign_device: {
         Args: { p_device_id: string; p_new_location_id: string };

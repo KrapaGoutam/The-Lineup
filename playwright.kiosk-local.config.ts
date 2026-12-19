@@ -57,7 +57,15 @@ const localEnv = resolveLocalEnv();
  */
 export default defineConfig({
   testDir: "./tests/local/ui",
-  testMatch: "kiosk-location-manager.local.spec.ts",
+  // The Phase 1 suite creates immutable attendance audit fixtures and requires
+  // a disposable database explicitly selected by its caller.
+  testMatch:
+    process.env.KIOSK_MANAGEMENT_DISPOSABLE_DB === "1"
+      ? [
+          "kiosk-location-manager.local.spec.ts",
+          "kiosk-management.local.spec.ts",
+        ]
+      : "kiosk-location-manager.local.spec.ts",
   workers: 1,
   fullyParallel: false,
   retries: 0,

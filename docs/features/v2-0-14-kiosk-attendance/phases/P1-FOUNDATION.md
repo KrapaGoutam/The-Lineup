@@ -4,13 +4,13 @@ Branch `feature/v2-0-14-p1-kiosk-foundation` → `development`. Contracts: [ARCH
 
 ## Checkpoints
 
-- [x] P1-A Source/environment baseline (Gate 0 PASS except Vercel env bindings; focused kiosk source review)
-- [x] P1-B Planning contracts (this folder) — D-1..D-4 await confirmation
-- [ ] P1-C Management authentication
-- [ ] P1-D Owner workspace switching
-- [ ] P1-E Manager access toggle
-- [ ] P1-F Shell and navigation
-- [ ] P1-G Security and privacy review
+- [x] P1-A Source/environment baseline (Gate 0 identities, ledgers, Vercel URL mappings and deployment heads verified; feature Preview KIOSK_SESSION_SECRET absent; focused kiosk source review)
+- [x] P1-B Planning contracts (this folder) — D-1..D-4 approved 2026-12-19
+- [x] P1-C Management authentication
+- [x] P1-D Owner workspace switching
+- [x] P1-E Manager access toggle
+- [x] P1-F Shell and navigation
+- [x] P1-G Security and privacy review
 - [ ] P1-H Gate, PR, hosted DEV acceptance, merge to development
 
 ## Exit criteria

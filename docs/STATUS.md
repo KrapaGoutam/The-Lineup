@@ -1,8 +1,8 @@
 # Project Status & Milestone Tracker
 
-## V2.0.14 Kiosk Attendance Management — Phase 1 planned (docs only)
+## V2.0.14 Kiosk Attendance Management - Phase 1 local acceptance passed, hosted gate pending
 
-Four-phase plan, architecture contracts and test matrix written in `docs/features/v2-0-14-kiosk-attendance/`. No code or migration yet; Production and `main` untouched (ledger 105 on DEV and Production). Awaiting owner confirmation of decisions D-1..D-4.
+Owner-approved Phase 1 includes management PIN authentication, opaque device-bound session, temporary owner workspace selection, and audited manager access. Isolated local 106-migration replay and pgTAP 4,333 assertions PASS; full Vitest 4,885 passed, seven existing skips. Check, webpack build, real browser 3/3 and demo kiosk 3/3 PASS. Exact-head CI and approved hosted acceptance pending. Hosted DEV and Production remain at ledger 105; no hosted apply or merge. See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.
 
 ## V2.0.13 follow-up — manager/assistant-manager active-run authority (migration `20261123090000`, not yet applied to DEV or Production)
 

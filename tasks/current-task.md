@@ -1,14 +1,19 @@
-# V2.0.14 Phase 1 — Kiosk Foundation — PLANNED (docs only; no code yet)
+# V2.0.14 Phase 1 — Kiosk Foundation — IN PROGRESS
 
-Detail: `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`. Branch `feature/v2-0-14-p1-kiosk-foundation` (local, unpushed), worktree `.tmp/v2-0-14-p1`.
+Detail: `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`. Branch `feature/v2-0-14-p1-kiosk-foundation`, worktree `.tmp/v2-0-14-p1`.
 
-- [x] P1-A Gate 0 + kiosk source review
-- [x] P1-B Planning contracts (owner to confirm D-1..D-4)
-- [ ] P1-C management auth · [ ] P1-D workspace switching · [ ] P1-E manager toggle · [ ] P1-F shell · [ ] P1-G security · [ ] P1-H gate/PR/DEV/merge
+- [x] P1-A Gate 0: GitHub heads, Supabase projects and ledger 105, Vercel account/project/branch and URL separation verified. Candidate Preview lacks KIOSK_SESSION_SECRET.
+- [x] P1-B Owner confirmed D-1..D-4 (2026-12-19).
+- [x] P1-C management authentication: shared canonical verifier, isolated session lifecycle, unit and real browser PASS.
+- [x] P1-D owner workspace switching: server authority and physical registration preservation verified.
+- [x] P1-E manager toggle: default-off, owner-only audited command, revision revocation verified.
+- [x] P1-F shell/navigation: desktop/tablet/mobile real browser PASS.
+- [x] P1-G independent security review, local database, Vitest, check and webpack build PASS.
+- [ ] P1-H PR, CI, approved hosted DEV acceptance and merge.
 
 ## Current State & Next Step
 
-Docs committed locally. Next: owner confirms D-1..D-4 in `DECISIONS.md`, then start P1-C with the migration + pgTAP, then the shared PIN helper extraction in `src/features/kiosk/actions/kiosk-clock-actions.ts` (`kioskAuthenticatePinAction`, ~line 141).
+Migration `20261219090000_kiosk_management_foundation.sql` replayed only on isolated local stack `lineup-v2014-p1-test` (port 58422). Full pgTAP PASS 4,333 assertions, 99 files; full Vitest 4,885 passed and 7 existing skips; check and webpack build PASS; real browser desktop/tablet/mobile PASS (3/3). Parent issue #366. Demo kiosk regression 3/3 PASS; isolated stack discarded. Final webpack rebuild, then commit/push one development PR and validate CI. Hosted DEV migration approval requested, pending; candidate Preview lacks KIOSK_SESSION_SECRET. No hosted database changes.
 
 ---
 

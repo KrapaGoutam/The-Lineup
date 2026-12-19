@@ -8,6 +8,9 @@ import type { KioskActiveContext } from "../domain/kiosk-device";
 vi.mock("../actions/kiosk-clock-actions", () => ({
   kioskAuthenticatePinAction: vi.fn(),
 }));
+vi.mock("../actions/kiosk-management-actions", () => ({
+  kioskManagementBeginAction: vi.fn(),
+}));
 
 describe("KioskHomeScreen Component", () => {
   const MOCK_CONTEXT: KioskActiveContext = {
@@ -37,6 +40,9 @@ describe("KioskHomeScreen Component", () => {
     expect(screen.getByTestId("live-clock-time")).toBeInTheDocument();
     expect(screen.getByTestId("pin-dots-display")).toBeInTheDocument();
     expect(screen.getByTestId("numeric-keypad")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Management sign-in" }),
+    ).toBeInTheDocument();
   });
 
   it("enters digits on keypad and auto-submits on 4th digit", async () => {
