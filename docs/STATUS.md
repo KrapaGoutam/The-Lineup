@@ -1,5 +1,9 @@
 # Project Status & Milestone Tracker
 
+## V2.0.14 Kiosk Attendance Management - Phase 1 accepted on hosted DEV, merging to development
+
+Phase 1 (management PIN sign-in, opaque device-bound server session, temporary owner workspace switching, owner-controlled and audited manager access) is verified: exact-head CI green, focused security review with no P0/P1, DPAPI backup and isolated rehearsal, migration `20261219090000` applied to hosted DEV (ledger 106) and authenticated acceptance passed on the deployed Preview with synthetic fixtures removed. Production (ledger 105) and `main` are untouched; Phase 2+ not started. Open items: atomic PIN limiter (inherited, before Production). See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.
+
 ## V2.0.13 follow-up — manager/assistant-manager active-run authority (migration `20261123090000`, not yet applied to DEV or Production)
 
 Managers and authorized assistant managers can check/uncheck any applicable cell on the active run without the board override (closed-run corrections still need it). Forward-only migration, pgTAP `0095`, real-JWT and unit tests. Detail: `docs/features/v2-0-13-tasks-chores/HANDOFF.md` ("Follow-up").

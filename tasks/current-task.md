@@ -1,3 +1,18 @@
+# V2.0.14 Phase 1 — Kiosk Foundation — HOSTED DEV ACCEPTED, MERGING TO DEVELOPMENT
+
+Detail: `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md` (section "Closeout"). Branch `feature/v2-0-14-p1-kiosk-foundation`, worktree `.tmp/v2-0-14-p1`, PR #367, issue #366.
+
+- [x] P1-A..P1-G implemented, reviewed and locally accepted (Codex).
+- [x] Exact-head CI green on 61831cd; focused security review no P0/P1 (Claude).
+- [x] DEV backup + isolated rehearsal PASS; migration applied to DEV (ledger 106); hosted authenticated acceptance PASS; fixtures removed.
+- [ ] Closeout docs commit, CI green, PR ready, merge to development (never main).
+
+## Current State & Next Step
+
+Everything hosted is done and verified; DEV 106, PROD 105 untouched. Remaining: commit the docs (explicit paths only), push, wait for CI, `gh pr ready 367`, merge into development, then confirm the development deployment smoke. Evidence folder: `%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-14-P1-20261219`. Untracked harness `tests/hosted-p1/` must not be committed.
+
+---
+
 # V2.0.13 Final Gate 3 — hosted DEV migration + real authenticated acceptance — PASSED (3A PASS, 3B PASS with documented gaps), draft PR #363
 
 Detail: `docs/features/v2-0-13-tasks-chores/HANDOFF.md` ("Final Gate 3"). Hosted DEV is now at ledger 104 (four V2.0.13 migrations applied 2026-11-21). Evidence outside the repo: `%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-13-G3-20261121\`.

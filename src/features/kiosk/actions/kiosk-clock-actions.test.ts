@@ -1,6 +1,11 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import {
+  kioskManagementSignInAction,
+  kioskManagementCommandAction,
+  kioskManagementLogoutAction,
+} from "./kiosk-management-actions";
+import {
   kioskAuthenticatePinAction,
   kioskBreakEndAction,
   kioskBreakStartAction,
@@ -419,7 +424,103 @@ describe("Kiosk Clock Server Actions", () => {
       email: "canonical@example.internal",
       password: createPersonAuthPassword(MOCK_PROFILE_ID, "1234"),
     });
+    expect(mockCookies.lineup_kiosk_mgmt).toBeUndefined();
   });
+
+  it("uses the canonical PIN for management and stores only a separate opaque cookie", async () => {
+    setupPinCase({
+      personalProfileId: MOCK_PROFILE_ID,
+      enrolledProfileId: MOCK_PROFILE_ID,
+      assigned: false,
+      memberActive: false,
+    });
+    const managementState = {
+      authority: "owner",
+      locationId: "22222222-2222-4222-8222-222222222222",
+      locationName: "Downtown",
+      organizationId: "11111111-1111-4111-8111-111111111111",
+      organizationName: "Grand Bistro",
+      homeLocationName: "Downtown",
+      allowManagers: false,
+      expiresAt: new Date(Date.now() + 600000).toISOString(),
+      absoluteExpiresAt: new Date(Date.now() + 3600000).toISOString(),
+      workspaces: [],
+    };
+    mockAdminClient.rpc.mockImplementation((name: string) =>
+      Promise.resolve({
+        error: null,
+        data:
+          name === "kiosk_management_role"
+            ? "owner"
+            : name === "kiosk_management_start"
+              ? true
+              : managementState,
+      }),
+    );
+    const result = await kioskManagementSignInAction({ pin: "1234" });
+    expect(result).toEqual({ ok: true, data: managementState });
+    expect(mockSupabaseAuth.signInWithPassword).toHaveBeenCalledWith({
+      email: "canonical@example.internal",
+      password: createPersonAuthPassword(MOCK_PROFILE_ID, "1234"),
+    });
+    expect(mockSupabaseAuth.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(mockCookies.lineup_kiosk_session).toBeUndefined();
+    expect(mockCookies.lineup_kiosk_mgmt).toMatch(/^kiosk_mgmt_[a-f0-9]{64}$/);
+    expect(mockAdminClient.rpc).toHaveBeenCalledWith(
+      "kiosk_management_start",
+      expect.objectContaining({
+        p_profile_id: MOCK_PROFILE_ID,
+        p_token_hash: hashSessionToken(mockCookies.lineup_kiosk_mgmt),
+      }),
+    );
+    expect(JSON.stringify(result)).not.toContain("synthetic-jwt");
+    await kioskManagementCommandAction({
+      command: "switch",
+      locationId: managementState.locationId,
+      profileId: "forged",
+    });
+    expect(mockAdminClient.rpc).toHaveBeenLastCalledWith(
+      "kiosk_management_command",
+      expect.objectContaining({
+        p_command: "switch",
+        p_location_id: managementState.locationId,
+      }),
+    );
+    expect(mockAdminClient.rpc.mock.lastCall?.[1]).not.toHaveProperty(
+      "profileId",
+    );
+    await kioskManagementLogoutAction();
+    expect(mockAdminClient.rpc).toHaveBeenLastCalledWith(
+      "kiosk_management_command",
+      expect.objectContaining({ p_command: "logout" }),
+    );
+    expect(mockCookies.lineup_kiosk_mgmt).toBe("");
+  });
+
+  it.each(["denied", "wrong PIN"])(
+    "rejects management authentication when %s",
+    async (scenario) => {
+      setupPinCase({
+        personalProfileId: MOCK_PROFILE_ID,
+        enrolledProfileId: MOCK_PROFILE_ID,
+        authFails: scenario === "wrong PIN",
+      });
+      mockAdminClient.rpc.mockResolvedValue({
+        data: scenario === "denied" ? null : "owner",
+        error: null,
+      });
+      const result = await kioskManagementSignInAction({ pin: "1234" });
+      expect(result.ok).toBe(false);
+      expect(mockCookies.lineup_kiosk_mgmt).toBeUndefined();
+      expect(mockAdminClient.rpc).not.toHaveBeenCalledWith(
+        "kiosk_management_start",
+        expect.anything(),
+      );
+      expect(mockAttemptInserts).toEqual([
+        expect.objectContaining({ succeeded: false }),
+      ]);
+    },
+  );
 
   it.each([
     [{ assigned: false }, "not_assigned_to_location"],

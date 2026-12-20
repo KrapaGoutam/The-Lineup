@@ -1,10 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { kioskManagementBeginAction } from "../actions/kiosk-management-actions";
 import { AlertCircle, Clock, Loader2, RotateCcw, Tablet } from "lucide-react";
 import type { KioskActiveContext } from "../domain/kiosk-device";
 import { kioskAuthenticatePinAction } from "../actions/kiosk-clock-actions";
 import type { KioskEmployeeSessionState } from "./kiosk-app";
+
+const subscribeHydration = () => () => {};
 
 export interface KioskHomeScreenProps {
   readonly context: KioskActiveContext;
@@ -17,6 +20,11 @@ export function KioskHomeScreen({
   onAuthenticated,
   onDeviceRevoked,
 }: KioskHomeScreenProps) {
+  const hydrated = React.useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
   const [pin, setPin] = React.useState<string>("");
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
@@ -190,9 +198,13 @@ export function KioskHomeScreen({
         <div className="flex flex-col items-end text-right">
           <div className="flex items-center gap-1.5 font-mono text-xl font-bold text-[#f6f3ed] sm:text-2xl">
             <Clock className="h-4 w-4 text-[#f2a65a]" />
-            <span data-testid="live-clock-time">{formattedTime}</span>
+            <span data-testid="live-clock-time" suppressHydrationWarning>
+              {formattedTime}
+            </span>
           </div>
-          <span className="text-xs text-[#aaa7a1]">{formattedDate}</span>
+          <span className="text-xs text-[#aaa7a1]" suppressHydrationWarning>
+            {formattedDate}
+          </span>
         </div>
       </header>
 
@@ -265,7 +277,7 @@ export function KioskHomeScreen({
             <button
               key={digit}
               type="button"
-              disabled={isSubmitting}
+              disabled={!hydrated || isSubmitting}
               onClick={() => handleDigit(digit)}
               className="flex h-16 items-center justify-center rounded-xl border border-white/5 bg-[#1b1b1e] text-2xl font-semibold text-[#f6f3ed] transition hover:border-[#f2a65a]/40 hover:bg-[#252329] focus:ring-2 focus:ring-[#f2a65a]/40 focus:outline-none active:scale-95 disabled:opacity-40 sm:h-18"
               data-testid={`digit-${digit}`}
@@ -277,7 +289,7 @@ export function KioskHomeScreen({
           {/* Bottom Row: Clear, 0, Backspace */}
           <button
             type="button"
-            disabled={isSubmitting || pin.length === 0}
+            disabled={!hydrated || isSubmitting || pin.length === 0}
             onClick={handleClear}
             className="flex h-16 flex-col items-center justify-center rounded-xl border border-white/5 bg-[#1b1b1e]/60 text-xs font-medium text-[#aaa7a1] transition hover:bg-[#1b1b1e] hover:text-[#f6f3ed] active:scale-95 disabled:opacity-30 sm:h-18"
             data-testid="keypad-clear"
@@ -288,7 +300,7 @@ export function KioskHomeScreen({
 
           <button
             type="button"
-            disabled={isSubmitting}
+            disabled={!hydrated || isSubmitting}
             onClick={() => handleDigit("0")}
             className="flex h-16 items-center justify-center rounded-xl border border-white/5 bg-[#1b1b1e] text-2xl font-semibold text-[#f6f3ed] transition hover:border-[#f2a65a]/40 hover:bg-[#252329] focus:ring-2 focus:ring-[#f2a65a]/40 focus:outline-none active:scale-95 disabled:opacity-40 sm:h-18"
             data-testid="digit-0"
@@ -298,7 +310,7 @@ export function KioskHomeScreen({
 
           <button
             type="button"
-            disabled={isSubmitting || pin.length === 0}
+            disabled={!hydrated || isSubmitting || pin.length === 0}
             onClick={handleBackspace}
             className="flex h-16 flex-col items-center justify-center rounded-xl border border-white/5 bg-[#1b1b1e]/60 text-xs font-medium text-[#aaa7a1] transition hover:bg-[#1b1b1e] hover:text-[#f6f3ed] active:scale-95 disabled:opacity-30 sm:h-18"
             data-testid="keypad-backspace"
@@ -310,6 +322,15 @@ export function KioskHomeScreen({
 
       {/* Footer Instructions */}
       <footer className="relative z-10 text-center text-xs text-[#aaa7a1]/70">
+        <form action={kioskManagementBeginAction}>
+          <button
+            type="submit"
+            disabled={!hydrated || isSubmitting}
+            className="mb-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 px-5 text-sm font-semibold text-[#f6f3ed] focus-visible:outline-2 focus-visible:outline-[#f2a65a] disabled:opacity-50"
+          >
+            Management sign-in
+          </button>
+        </form>
         <p>Use your individual 4-digit employee PIN to sign in.</p>
         <p className="mt-0.5">
           Sessions automatically clear after 45 seconds of inactivity.
