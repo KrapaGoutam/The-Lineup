@@ -1,19 +1,15 @@
-# V2.0.14 Phase 1 — Kiosk Foundation — IN PROGRESS
+# V2.0.14 Phase 1 — Kiosk Foundation — HOSTED DEV ACCEPTED, MERGING TO DEVELOPMENT
 
-Detail: `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`. Branch `feature/v2-0-14-p1-kiosk-foundation`, worktree `.tmp/v2-0-14-p1`.
+Detail: `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md` (section "Closeout"). Branch `feature/v2-0-14-p1-kiosk-foundation`, worktree `.tmp/v2-0-14-p1`, PR #367, issue #366.
 
-- [x] P1-A Gate 0: GitHub heads, Supabase projects and ledger 105, Vercel account/project/branch and URL separation verified. Candidate Preview lacks KIOSK_SESSION_SECRET.
-- [x] P1-B Owner confirmed D-1..D-4 (2026-12-19).
-- [x] P1-C management authentication: shared canonical verifier, isolated session lifecycle, unit and real browser PASS.
-- [x] P1-D owner workspace switching: server authority and physical registration preservation verified.
-- [x] P1-E manager toggle: default-off, owner-only audited command, revision revocation verified.
-- [x] P1-F shell/navigation: desktop/tablet/mobile real browser PASS.
-- [x] P1-G independent security review, local database, Vitest, check and webpack build PASS.
-- [ ] P1-H PR, CI, approved hosted DEV acceptance and merge.
+- [x] P1-A..P1-G implemented, reviewed and locally accepted (Codex).
+- [x] Exact-head CI green on 61831cd; focused security review no P0/P1 (Claude).
+- [x] DEV backup + isolated rehearsal PASS; migration applied to DEV (ledger 106); hosted authenticated acceptance PASS; fixtures removed.
+- [ ] Closeout docs commit, CI green, PR ready, merge to development (never main).
 
 ## Current State & Next Step
 
-Migration `20261219090000_kiosk_management_foundation.sql` replayed only on isolated local stack `lineup-v2014-p1-test` (port 58422). Full pgTAP PASS 4,333 assertions, 99 files; full Vitest 4,885 passed and 7 existing skips; check and webpack build PASS; real browser desktop/tablet/mobile PASS (3/3). Parent issue #366. Demo kiosk regression 3/3 PASS; isolated stack discarded. Final webpack rebuild, then commit/push one development PR and validate CI. Hosted DEV migration approval requested, pending; candidate Preview lacks KIOSK_SESSION_SECRET. No hosted database changes.
+Everything hosted is done and verified; DEV 106, PROD 105 untouched. Remaining: commit the docs (explicit paths only), push, wait for CI, `gh pr ready 367`, merge into development, then confirm the development deployment smoke. Evidence folder: `%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-14-P1-20261219`. Untracked harness `tests/hosted-p1/` must not be committed.
 
 ---
 

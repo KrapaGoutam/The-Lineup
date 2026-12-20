@@ -92,4 +92,12 @@ Checkpoint ordering (2026-10-29): Recipes + Inventory integration sanity COMPLET
 - [ ] **Inventory Production decision (#238):** live read-only operational counts are zero. Approved initialization source not established; owner must supply/review a source or explicitly approve launching empty. Never replace operational data automatically.
 - [ ] **Recovery evidence (#238 / #124):** current token lacks `backups_read`; verify usable PROD backup/PITR point through existing authorized owner access before migrations. No backup/restore/credential operation performed.
 
-| **V2.0.14 Kiosk Attendance Management** | Attendance / Kiosk | High | `docs/features/v2-0-14-kiosk-attendance/` | Phase 1 local authenticated acceptance passed; development PR/CI and hosted acceptance pending. D-1..D-4 approved, hosted DEV migration approval pending. P2/P3/P4 not started. |
+| **V2.0.14 Kiosk Attendance Management** | Attendance / Kiosk | High | `docs/features/v2-0-14-kiosk-attendance/` | Phase 1 accepted on hosted DEV (ledger 106) and merging to development via PR #367; Production not started. P2/P3/P4 not started. |
+
+## V2.0.14 Phase 1 follow-ups (2026-12-19)
+
+- [ ] **PIN limiter atomicity (inherited, before Production):** the kiosk PIN limiter checks then records failures, so concurrent requests can exceed the 5-failure threshold. Make check-and-record one atomic RPC. Now higher impact because a correct PIN can yield management authority.
+- [ ] **Stale-workspace toggle message:** `kiosk_management_command` returns the generic expired message for a toggle against a non-active workspace; return a specific error without revoking.
+- [ ] **Hosted tablet/mobile and overall-role acceptance for management:** covered locally and by pgTAP only.
+- [ ] **Production rollout of V2.0.14 P1:** separate approved release (migration first, app second); needs its own backup and rehearsal.
+- [ ] **Next.js CLI 16.4.3 vs lockfile 16.4.6 in isolated worktrees:** keep installs on the lockfile.
