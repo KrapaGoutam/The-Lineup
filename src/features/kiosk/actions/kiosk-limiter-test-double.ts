@@ -1,9 +1,7 @@
 // Test double for the atomic PIN-attempt reservation (kiosk_pin_attempt_reserve) and the
 // follow-up "mark succeeded" update. It records attempts the way the database does:
 // a reserved attempt is a failure until marked succeeded; a locked call records nothing.
-export interface AttemptRow extends Record<string, unknown> {
-  succeeded: boolean;
-}
+export type AttemptRow = Record<string, unknown>;
 
 export const limiterDouble = {
   attempts: [] as AttemptRow[],
