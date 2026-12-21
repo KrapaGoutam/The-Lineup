@@ -184,5 +184,8 @@ select is(public.kiosk_pin_attempt_reserve('00000000-0000-4000-8000-0000000970a1
 insert into public.passcode_login_attempts(organization_id,fingerprint,succeeded) values ('00000000-0000-4000-8000-0000000970a1','kiosk:dev3',true);
 select is(public.kiosk_pin_attempt_reserve('00000000-0000-4000-8000-0000000970a1','kiosk:dev3',now()-interval '15 minutes',now()-interval '15 minutes',now()-interval '24 hours',3,5)->>'locked',null,'recent success exempts the organization lock');
 
+insert into public.passcode_lockout_resets(organization_id,cleared_by,reason,cleared_at) values ('00000000-0000-4000-8000-0000000970a1','00000000-0000-4000-8000-000000097001','manager cleared',now()+interval '1 second');
+select is(public.kiosk_pin_attempt_reserve('00000000-0000-4000-8000-0000000970a1','kiosk:dev4',now()-interval '15 minutes',now()-interval '15 minutes',now()-interval '24 hours',3,5)->>'locked',null,'a lockout reset clears the organization count');
+
 select * from finish();
 rollback;

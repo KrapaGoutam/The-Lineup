@@ -15,12 +15,11 @@ import {
   createPersonAuthPassword,
 } from "@/lib/passcode-security";
 import {
+  FINGERPRINT_MAX_FAILURES,
   FINGERPRINT_WINDOW_MINUTES,
+  ORGANIZATION_MAX_FAILURES,
   ORGANIZATION_WINDOW_MINUTES,
   RECENT_SUCCESS_EXEMPTION_HOURS,
-  organizationCountWindowStart,
-  shouldLockFingerprint,
-  shouldLockOrganization,
 } from "@/features/auth/domain/rate-limit";
 import {
   verifyPasscode,
@@ -99,23 +98,36 @@ export async function verifyKioskPin(
     const pin = parsedPin.data;
     const fingerprint = `kiosk:${device.deviceId}`;
 
-    // Rate limit check: Device-specific lockout (5 failed attempts in 15 mins)
-    const fingerprintWindowStart = new Date(
-      Date.now() - FINGERPRINT_WINDOW_MINUTES * 60_000,
-    ).toISOString();
-
-    const { count: fingerprintFailures, error: fingerprintError } = await admin
-      .from("passcode_login_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", device.organizationId)
-      .eq("fingerprint", fingerprint)
-      .eq("succeeded", false)
-      .gte("attempted_at", fingerprintWindowStart);
-
-    if (fingerprintError) {
+    // The count and the attempt record happen atomically under one per-organization
+    // lock (including the latest manager lockout reset), so concurrent guesses cannot all
+    // pass the threshold. The reserved row
+    // counts as a failed attempt until this request proves otherwise.
+    const { data: reservation, error: reserveError } = await admin.rpc(
+      "kiosk_pin_attempt_reserve",
+      {
+        p_organization_id: device.organizationId,
+        p_fingerprint: fingerprint,
+        p_fingerprint_window_start: new Date(
+          Date.now() - FINGERPRINT_WINDOW_MINUTES * 60_000,
+        ).toISOString(),
+        p_org_window_start: new Date(
+          Date.now() - ORGANIZATION_WINDOW_MINUTES * 60_000,
+        ).toISOString(),
+        p_recent_success_cutoff: new Date(
+          Date.now() - RECENT_SUCCESS_EXEMPTION_HOURS * 60 * 60_000,
+        ).toISOString(),
+        p_fingerprint_limit: FINGERPRINT_MAX_FAILURES,
+        p_org_limit: ORGANIZATION_MAX_FAILURES,
+      },
+    );
+    const reserved = reservation as {
+      locked: "device" | "organization" | null;
+      attemptId?: number;
+    } | null;
+    if (reserveError || !reserved) {
       console.error(
-        "kioskAuthenticatePinAction fingerprint rate-limit error",
-        fingerprintError,
+        "kioskAuthenticatePinAction rate-limit error",
+        reserveError,
       );
       return {
         ok: false as const,
@@ -124,8 +136,7 @@ export async function verifyKioskPin(
         code: "rate_limit_unavailable",
       };
     }
-
-    if (shouldLockFingerprint(fingerprintFailures ?? 0)) {
+    if (reserved.locked === "device") {
       return {
         ok: false as const,
         error:
@@ -133,92 +144,7 @@ export async function verifyKioskPin(
         code: "device_lockout",
       };
     }
-
-    // Rate limit check: Organization-wide lockout
-    const orgWindowStart = new Date(
-      Date.now() - ORGANIZATION_WINDOW_MINUTES * 60_000,
-    );
-    const recentSuccessCutoff = new Date(
-      Date.now() - RECENT_SUCCESS_EXEMPTION_HOURS * 60 * 60_000,
-    ).toISOString();
-
-    const [recentSuccessRes, lastResetRes] = await Promise.all([
-      admin
-        .from("passcode_login_attempts")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", device.organizationId)
-        .eq("fingerprint", fingerprint)
-        .eq("succeeded", true)
-        .gte("attempted_at", recentSuccessCutoff),
-      admin
-        .from("passcode_lockout_resets")
-        .select("cleared_at")
-        .eq("organization_id", device.organizationId)
-        .order("cleared_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
-
-    if (recentSuccessRes.error) {
-      console.error(
-        "kioskAuthenticatePinAction recentSuccess rate-limit error",
-        recentSuccessRes.error,
-      );
-      return {
-        ok: false as const,
-        error:
-          "Authentication service temporarily unavailable. Please try again.",
-        code: "rate_limit_unavailable",
-      };
-    }
-
-    if (lastResetRes.error) {
-      console.error(
-        "kioskAuthenticatePinAction lastReset rate-limit error",
-        lastResetRes.error,
-      );
-      return {
-        ok: false as const,
-        error:
-          "Authentication service temporarily unavailable. Please try again.",
-        code: "rate_limit_unavailable",
-      };
-    }
-
-    const recentSuccessCount = recentSuccessRes.count;
-    const lastReset = lastResetRes.data;
-
-    const organizationCountStart = organizationCountWindowStart({
-      windowStart: orgWindowStart,
-      lastResetAt: lastReset ? new Date(lastReset.cleared_at) : null,
-    });
-
-    const { count: organizationFailures, error: orgFailuresError } = await admin
-      .from("passcode_login_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", device.organizationId)
-      .eq("succeeded", false)
-      .gte("attempted_at", organizationCountStart.toISOString());
-
-    if (orgFailuresError) {
-      console.error(
-        "kioskAuthenticatePinAction orgFailures rate-limit error",
-        orgFailuresError,
-      );
-      return {
-        ok: false as const,
-        error:
-          "Authentication service temporarily unavailable. Please try again.",
-        code: "rate_limit_unavailable",
-      };
-    }
-
-    if (
-      shouldLockOrganization({
-        failureCountInWindow: organizationFailures ?? 0,
-        fingerprintSucceededRecently: (recentSuccessCount ?? 0) > 0,
-      })
-    ) {
+    if (reserved.locked === "organization") {
       return {
         ok: false as const,
         error:
@@ -226,23 +152,12 @@ export async function verifyKioskPin(
         code: "org_lockout",
       };
     }
-
-    const recordFailureAttempt = async () => {
-      const { error: insertError } = await admin
-        .from("passcode_login_attempts")
-        .insert({
-          organization_id: device.organizationId,
-          fingerprint,
-          succeeded: false,
-        });
-      if (insertError) {
-        console.error(
-          "kioskAuthenticatePinAction failed to record attempt",
-          insertError,
-        );
-        throw new KioskAttemptAccountingError();
-      }
-    };
+    const attemptId = reserved.attemptId;
+    if (typeof attemptId !== "number") {
+      throw new KioskAttemptAccountingError();
+    }
+    // Every later denial is already recorded by the reservation.
+    const recordFailureAttempt = async () => {};
 
     // Resolve both namespaces before choosing an identity. A personal PIN does
     // not require a credential row in every organization the person joins.
@@ -505,14 +420,11 @@ export async function verifyKioskPin(
       };
     }
 
-    // Only record success after all verification steps and Supabase sign-in succeed
+    // Only mark the reserved attempt as a success after every verification step passed.
     const { error: successAttemptError } = await admin
       .from("passcode_login_attempts")
-      .insert({
-        organization_id: device.organizationId,
-        fingerprint,
-        succeeded: true,
-      });
+      .update({ succeeded: true })
+      .eq("id", attemptId);
     if (successAttemptError) {
       throw new KioskAttemptAccountingError();
     }

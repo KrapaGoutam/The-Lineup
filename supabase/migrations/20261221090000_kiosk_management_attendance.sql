@@ -270,6 +270,7 @@ declare
   v_org integer;
   v_recent boolean;
   v_id bigint;
+  v_org_from timestamptz;
 begin
   perform pg_advisory_xact_lock(hashtextextended('kiosk-pin:' || p_organization_id::text, 0));
   select count(*) into v_fp from public.passcode_login_attempts
@@ -279,8 +280,11 @@ begin
   select exists (select 1 from public.passcode_login_attempts
     where organization_id = p_organization_id and fingerprint = p_fingerprint and succeeded
       and attempted_at >= p_recent_success_cutoff) into v_recent;
+  -- A manager's lockout reset only counts attempts made after it (same rule as the application helper).
+  select greatest(p_org_window_start, coalesce(max(cleared_at), p_org_window_start)) into v_org_from
+  from public.passcode_lockout_resets where organization_id = p_organization_id;
   select count(*) into v_org from public.passcode_login_attempts
-  where organization_id = p_organization_id and not succeeded and attempted_at >= p_org_window_start;
+  where organization_id = p_organization_id and not succeeded and attempted_at >= v_org_from;
   if not v_recent and v_org >= p_org_limit then return jsonb_build_object('locked', 'organization'); end if;
   insert into public.passcode_login_attempts(organization_id, fingerprint, succeeded)
   values (p_organization_id, p_fingerprint, false) returning id into v_id;

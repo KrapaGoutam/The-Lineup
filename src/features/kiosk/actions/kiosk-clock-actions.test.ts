@@ -22,6 +22,7 @@ import {
   signSessionToken,
 } from "../data/kiosk-crypto";
 import type { KioskEmployeeSession } from "../data/kiosk-cookie";
+import { limiterDouble, withLimiter } from "./kiosk-limiter-test-double";
 import {
   createGlobalPasscodeLocator,
   createPersonAuthPassword,
@@ -57,7 +58,7 @@ const mockAdminClient = {
 };
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => mockAdminClient,
+  createAdminClient: () => withLimiter(mockAdminClient),
 }));
 
 const mockSupabaseAuth = {
@@ -117,7 +118,7 @@ describe("Kiosk Clock Server Actions", () => {
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
   const mockSessionStorage: Record<string, Record<string, unknown>> = {};
-  const mockAttemptInserts: Array<Record<string, unknown>> = [];
+  const mockAttemptInserts = limiterDouble.attempts;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -126,7 +127,7 @@ describe("Kiosk Clock Server Actions", () => {
     Object.keys(mockSessionStorage).forEach(
       (key) => delete mockSessionStorage[key],
     );
-    mockAttemptInserts.length = 0;
+    limiterDouble.reset();
   });
 
   afterEach(() => {
@@ -669,6 +670,7 @@ describe("Kiosk Clock Server Actions", () => {
       return {};
     });
 
+    limiterDouble.locked = "device";
     const res = await kioskAuthenticatePinAction({ pin: "9999" });
     expect(res.ok).toBe(false);
     if (!res.ok) {
@@ -948,6 +950,7 @@ describe("Kiosk Clock Server Actions", () => {
         }),
       });
 
+      limiterDouble.completeError = attemptWriteFails;
       const res = await kioskAuthenticatePinAction({ pin: "1234" });
       expect(createClient).toHaveBeenCalledWith(
         "http://localhost:54321",
