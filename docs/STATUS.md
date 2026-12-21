@@ -1,5 +1,9 @@
 # Project Status & Milestone Tracker
 
+## V2.0.14 Kiosk Attendance Management - Phase 2 implemented locally (branch `feature/v2-0-14-p2-attendance-management`)
+
+Management workspace (Dashboard, Calendar, Timeline, Attendance with print/CSV, Bulk management), guarded attendance functions, and the atomic PIN-attempt limiter fix. Local gates pass (check, Vitest, clean pgTAP replay, webpack build, Playwright 27/27). Migration `20261221090000` is NOT applied to any hosted database (DEV ledger 106, PROD 105); hosted acceptance awaits the owner authorization. Phases 3-4 not started. See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.
+
 ## V2.0.14 Kiosk Attendance Management - Phase 1 accepted on hosted DEV, merging to development
 
 Phase 1 (management PIN sign-in, opaque device-bound server session, temporary owner workspace switching, owner-controlled and audited manager access) is verified: exact-head CI green, focused security review with no P0/P1, DPAPI backup and isolated rehearsal, migration `20261219090000` applied to hosted DEV (ledger 106) and authenticated acceptance passed on the deployed Preview with synthetic fixtures removed. Production (ledger 105) and `main` are untouched; Phase 2+ not started. Open items: atomic PIN limiter (inherited, before Production). See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.

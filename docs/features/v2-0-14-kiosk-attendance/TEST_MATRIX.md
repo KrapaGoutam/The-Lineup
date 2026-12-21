@@ -26,3 +26,15 @@ Local results are recorded separately from approval-dependent hosted acceptance.
 - Webpack production build PASS. Default Turbopack could not resolve Next from parent-installed dependencies in the isolated worktree. Exact locked-dependency CI remains required.
 - Real browser suite requires `KIOSK_MANAGEMENT_DISPOSABLE_DB=1`, an explicit loopback `LOCAL_SUPABASE_URL` and matching local keys, `APP_PIN_PEPPER` and `KIOSK_SESSION_SECRET`. Run `playwright test --config playwright.kiosk-local.config.ts kiosk-management.local.spec.ts` and discard its dedicated database after the suite. Attendance audit fixtures are immutable and must not be deleted individually.
 - No hosted/browser/real-auth PASS may be claimed from local or database tests alone.
+
+## Phase 2 rows
+
+| ID  | Area          | Check                                                                                                                           | Layer         | Result                                             |
+| --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------- |
+| 16  | Authorization | Unknown token/device, foreign org employee/session, forged actor, external workspace, disabled module denied                    | pgTAP 0097    | Local PASS (83 assertions)                         |
+| 17  | Atomicity     | Bulk add/update/void/clock-out all-or-nothing, failing row named, replay idempotent                                             | pgTAP 0097    | Local PASS                                         |
+| 18  | Concurrency   | 20 parallel PIN reservations at limit 5 -> 5 reserved, 15 locked; 4 parallel clock-outs -> 1 success                            | real DB probe | Local PASS (probe, not a committed test)           |
+| 19  | Rules         | Overdue boundary 16 h, payroll-frozen add/edit/void blocked, clock-out allowed                                                  | pgTAP, unit   | Local PASS                                         |
+| 20  | Calculations  | Periods, dashboard metrics, calendar status, DST-correct timeline, break removal, CSV formula neutralization                    | Vitest (21)   | Local PASS                                         |
+| 21  | Browser       | Eight metrics, add, All Clock Out, calendar, timeline, void, direct anon RPC denial; Phase 1 regression + employee clock-in/out | Playwright    | Local PASS 27/27 on desktop, WebKit tablet, mobile |
+| 22  | Hosted        | Hosted DEV authenticated acceptance                                                                                             | manual/real   | NOT RUN: awaits owner authorization                |

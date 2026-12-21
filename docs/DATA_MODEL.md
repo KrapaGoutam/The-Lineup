@@ -215,3 +215,7 @@ Application rollout is fail-closed before old Tasks mutations when the new
 readiness RPC is missing. Hosted deployment requires separate authorization.
 Use a forward fix for rollback; restoring actor-to-membership FKs after Overall
 writes would require reconciling those genuine actor records first.
+
+## Kiosk attendance management functions (V2.0.14 Phase 2, migration `20261221090000`)
+
+No tables or policies change. Four service-role-only functions: `private.kiosk_attendance_scope` (session guard via `kiosk_management_command`; reports `not_internal` / `module_disabled`), `kiosk_management_attendance_read` (range up to 366 days, capped at 3,000 sessions), `kiosk_management_attendance_write` (`add`, `update`, `void`, `clock_out`; all-or-nothing, per-row stale-version check, payroll-period freeze on add/update/void, overdue clock-out rejected, audit row `kiosk_attendance_<op>`), and `kiosk_pin_attempt_reserve` (atomic failed-attempt reservation under a per-organization advisory lock). The actor is always taken from the management session row; the write function sets it as the transaction-local JWT subject so the existing `attendance_manual_entry`, `attendance_correct_session` and `attendance_clock_out` run unchanged. Rollback is a forward `DROP FUNCTION` of the four functions.
