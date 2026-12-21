@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ManagementWorkspace } from "./management/management-workspace";
 import type { KioskActiveContext } from "../domain/kiosk-device";
 import type {
   KioskManagementState,
@@ -145,7 +146,7 @@ export function KioskManagementShell({
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 p-4 sm:p-8">
+    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-6 p-4 sm:p-8">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div>
           <p className="text-sm text-[#aaa7a1]">
@@ -256,45 +257,61 @@ export function KioskManagementShell({
               </div>
             )}
           </section>
-          {state.authority === "owner" && (
-            <section
-              aria-labelledby="management-settings"
-              className="rounded-2xl border border-white/10 bg-[#141416] p-5"
-            >
-              <h2 id="management-settings" className="text-xl font-semibold">
-                Settings
-              </h2>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="font-medium">Manager access</p>
-                  <p className="text-sm text-[#aaa7a1]">
-                    Allow eligible managers to use management on this branch.
-                  </p>
-                </div>
-                <Button
-                  role="switch"
-                  aria-label="Manager access"
-                  aria-checked={state.allowManagers}
-                  variant={state.allowManagers ? "default" : "outline"}
-                  className={
-                    state.allowManagers
-                      ? "bg-[#f2a65a] text-[#1c1007] hover:bg-[#f2a65a]/90"
-                      : "border-white/20 text-[#f6f3ed] hover:bg-white/10"
-                  }
-                  disabled={!hydrated || busy}
-                  onClick={() =>
-                    void command({
-                      command: "toggle",
-                      locationId: state.locationId,
-                      allowManagers: !state.allowManagers,
-                    })
-                  }
-                >
-                  {state.allowManagers ? "Enabled" : "Disabled"}
-                </Button>
-              </div>
-            </section>
-          )}
+          <ManagementWorkspace
+            key={state.locationId}
+            state={state}
+            onExpired={() => {
+              setState(null);
+              setError("Management session expired. Sign in again.");
+            }}
+            settings={
+              <>
+                {state.authority === "owner" && (
+                  <section
+                    aria-labelledby="management-settings"
+                    className="rounded-2xl border border-white/10 bg-[#141416] p-5"
+                  >
+                    <h2
+                      id="management-settings"
+                      className="text-xl font-semibold"
+                    >
+                      Settings
+                    </h2>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <p className="font-medium">Manager access</p>
+                        <p className="text-sm text-[#aaa7a1]">
+                          Allow eligible managers to use management on this
+                          branch.
+                        </p>
+                      </div>
+                      <Button
+                        role="switch"
+                        aria-label="Manager access"
+                        aria-checked={state.allowManagers}
+                        variant={state.allowManagers ? "default" : "outline"}
+                        className={
+                          state.allowManagers
+                            ? "bg-[#f2a65a] text-[#1c1007] hover:bg-[#f2a65a]/90"
+                            : "border-white/20 text-[#f6f3ed] hover:bg-white/10"
+                        }
+                        disabled={!hydrated || busy}
+                        onClick={() =>
+                          void command({
+                            command: "toggle",
+                            locationId: state.locationId,
+                            allowManagers: !state.allowManagers,
+                          })
+                        }
+                      >
+                        {state.allowManagers ? "Enabled" : "Disabled"}
+                      </Button>
+                    </div>
+                  </section>
+                )}
+              </>
+            }
+          />
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[#aaa7a1]">
             <span>
               Management sessions expire after 10 minutes of inactivity.

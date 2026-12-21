@@ -20,6 +20,13 @@ function must<R extends { data: unknown; error: { message: string } | null }>(
   return result.data as NonNullable<R["data"]>;
 }
 
+async function openSettings(page: Page) {
+  await page
+    .getByRole("navigation", { name: "Management sections" })
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
+}
+
 async function managementPin(page: Page, pin: string) {
   await page.getByLabel("Your 4-digit PIN").fill(pin);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -200,6 +207,7 @@ test("real PIN management lifecycle, permissions, workspace and employee isolati
       ),
       managementPin(page, ownerPin),
     ]);
+    await openSettings(page);
     await expect(
       page.getByRole("switch", { name: "Manager access" }),
     ).toHaveAttribute("aria-checked", "false");
@@ -228,6 +236,7 @@ test("real PIN management lifecycle, permissions, workspace and employee isolati
     await page.getByRole("button", { name: "Management sign-in" }).click();
     await expect(page.getByLabel("Your 4-digit PIN")).toBeVisible();
     await managementPin(page, ownerPin);
+    await openSettings(page);
     await expect(
       page.getByRole("switch", { name: "Manager access" }),
     ).toHaveAttribute("aria-checked", "false");

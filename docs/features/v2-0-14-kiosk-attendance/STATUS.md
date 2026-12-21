@@ -12,3 +12,13 @@
 | Preview            | Branch-scoped KIOSK_SESSION_SECRET bound for the feature branch only; acceptance run on dpl_Ag5sXj9k7iadTgG3XB21usvw5Xyo |
 
 See [HANDOFF.md](HANDOFF.md) for evidence and next steps.
+
+## Phase 2 update (2026-12-21)
+
+| Item        | State                                                                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 2     | Implemented locally on `feature/v2-0-14-p2-attendance-management`; plan approved by owner 2026-12-21                                                                                        |
+| Local gates | npm run check PASS; Vitest 361 files PASS; clean-database pgTAP replay (107 migrations) PASS incl. 83 new assertions; webpack build PASS; Playwright 27/27 (desktop, WebKit tablet, mobile) |
+| Hosted DEV  | NOT started. Migration `20261221090000`, Vercel Preview secret and a synthetic acceptance organization each need the owner's consolidated authorization                                     |
+| PROD        | Ledger 105, unchanged                                                                                                                                                                       |
+| Phase 3 / 4 | Not started                                                                                                                                                                                 |

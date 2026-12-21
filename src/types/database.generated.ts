@@ -8440,6 +8440,27 @@ export type Database = {
           organization_name: string;
         }[];
       };
+      kiosk_management_attendance_read: {
+        Args: {
+          p_device_hash: string;
+          p_from: string;
+          p_interactive?: boolean;
+          p_to: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      kiosk_management_attendance_write: {
+        Args: {
+          p_batch_key: string;
+          p_device_hash: string;
+          p_items: Json;
+          p_operation: string;
+          p_reason: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
       kiosk_management_command: {
         Args: {
           p_allow_managers?: boolean;
@@ -8461,6 +8482,18 @@ export type Database = {
           p_token_hash: string;
         };
         Returns: boolean;
+      };
+      kiosk_pin_attempt_reserve: {
+        Args: {
+          p_fingerprint: string;
+          p_fingerprint_limit: number;
+          p_fingerprint_window_start: string;
+          p_org_limit: number;
+          p_org_window_start: string;
+          p_organization_id: string;
+          p_recent_success_cutoff: string;
+        };
+        Returns: Json;
       };
       kiosk_reassign_device: {
         Args: { p_device_id: string; p_new_location_id: string };

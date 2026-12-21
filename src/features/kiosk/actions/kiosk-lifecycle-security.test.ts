@@ -20,6 +20,7 @@ import {
 } from "../data/kiosk-crypto";
 import { consumeKioskPairingCode } from "../data/kiosk-device-data";
 import type { KioskEmployeeSession } from "../data/kiosk-cookie";
+import { limiterDouble, withLimiter } from "../data/kiosk-limiter-test-double";
 
 // Mock server-only
 vi.mock("server-only", () => ({}));
@@ -62,10 +63,11 @@ const mockAdminFrom = vi.fn();
 const mockAdminRpc = vi.fn();
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn().mockImplementation(() => ({
-    from: mockAdminFrom,
-    rpc: mockAdminRpc,
-  })),
+  createAdminClient: vi
+    .fn()
+    .mockImplementation(() =>
+      withLimiter({ from: mockAdminFrom, rpc: mockAdminRpc }),
+    ),
 }));
 
 const mockSupabaseAuth = {
@@ -126,7 +128,7 @@ describe("Kiosk Lifecycle, Security & Hardening Suite (Batch C Remediation)", ()
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
   const mockSessionStorage: Record<string, Record<string, unknown>> = {};
-  const mockAttemptInserts: Array<Record<string, unknown>> = [];
+  const mockAttemptInserts = limiterDouble.attempts;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -134,7 +136,7 @@ describe("Kiosk Lifecycle, Security & Hardening Suite (Batch C Remediation)", ()
     Object.keys(mockSessionStorage).forEach(
       (key) => delete mockSessionStorage[key],
     );
-    mockAttemptInserts.length = 0;
+    limiterDouble.reset();
 
     // Default employee mocks
     mockEmployeeRpc.mockResolvedValue({ data: null, error: null });
@@ -469,6 +471,7 @@ describe("Kiosk Lifecycle, Security & Hardening Suite (Batch C Remediation)", ()
         return { select: vi.fn().mockReturnThis() };
       });
 
+      limiterDouble.locked = "device";
       const res = await kioskAuthenticatePinAction({ pin: "9999" });
       expect(res.ok).toBe(false);
       if (!res.ok) {
@@ -541,6 +544,7 @@ describe("Kiosk Lifecycle, Security & Hardening Suite (Batch C Remediation)", ()
         return { select: vi.fn().mockReturnThis() };
       });
 
+      limiterDouble.locked = "organization";
       const res = await kioskAuthenticatePinAction({ pin: "9999" });
       expect(res.ok).toBe(false);
       if (!res.ok) {
@@ -819,6 +823,7 @@ describe("Kiosk Lifecycle, Security & Hardening Suite (Batch C Remediation)", ()
           return { select: vi.fn().mockReturnThis() };
         });
 
+        limiterDouble.reserveError = attemptWriteFails;
         const res = await kioskAuthenticatePinAction({ pin: "1234" });
         expect(res.ok).toBe(false);
         if (!res.ok) {
@@ -826,7 +831,9 @@ describe("Kiosk Lifecycle, Security & Hardening Suite (Batch C Remediation)", ()
             attemptWriteFails ? "rate_limit_unavailable" : "invalid_pin",
           );
         }
-        expect(mockAttemptInserts.length).toBe(1);
+        // A failed reservation records nothing and fails closed.
+        expect(mockAttemptInserts.length).toBe(attemptWriteFails ? 0 : 1);
+        if (attemptWriteFails) return;
         expect(mockAttemptInserts[0].succeeded).toBe(false);
         expect(mockAttemptInserts[0].organization_id).toBe(MOCK_ORG_A);
         expect(mockAttemptInserts[0].fingerprint).toBe(
@@ -1000,6 +1007,7 @@ describe("Kiosk Lifecycle, Security & Hardening Suite (Batch C Remediation)", ()
         return {};
       });
 
+      limiterDouble.reserveError = true;
       const res = await kioskAuthenticatePinAction({ pin: "1234" });
       expect(res.ok).toBe(false);
       if (!res.ok) {
