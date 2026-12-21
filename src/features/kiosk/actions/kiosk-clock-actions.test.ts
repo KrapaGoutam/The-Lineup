@@ -22,7 +22,7 @@ import {
   signSessionToken,
 } from "../data/kiosk-crypto";
 import type { KioskEmployeeSession } from "../data/kiosk-cookie";
-import { limiterDouble, withLimiter } from "./kiosk-limiter-test-double";
+import { limiterDouble, withLimiter } from "../data/kiosk-limiter-test-double";
 import {
   createGlobalPasscodeLocator,
   createPersonAuthPassword,

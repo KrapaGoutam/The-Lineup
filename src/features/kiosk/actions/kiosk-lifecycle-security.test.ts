@@ -20,7 +20,7 @@ import {
 } from "../data/kiosk-crypto";
 import { consumeKioskPairingCode } from "../data/kiosk-device-data";
 import type { KioskEmployeeSession } from "../data/kiosk-cookie";
-import { limiterDouble, withLimiter } from "./kiosk-limiter-test-double";
+import { limiterDouble, withLimiter } from "../data/kiosk-limiter-test-double";
 
 // Mock server-only
 vi.mock("server-only", () => ({}));
