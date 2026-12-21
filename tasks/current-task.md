@@ -1,15 +1,17 @@
-# V2.0.14 Phase 1 — Kiosk Foundation — HOSTED DEV ACCEPTED, MERGING TO DEVELOPMENT
+# V2.0.14 Phase 2 — Kiosk Attendance Management — IMPLEMENTED LOCALLY, VALIDATION PENDING
 
-Detail: `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md` (section "Closeout"). Branch `feature/v2-0-14-p1-kiosk-foundation`, worktree `.tmp/v2-0-14-p1`, PR #367, issue #366.
+Plan approved by owner 2026-12-21 (decisions D-1..D-4 in docs/features/v2-0-14-kiosk-attendance/DECISIONS.md once written). Branch `feature/v2-0-14-p2-attendance-management`, worktree `.tmp/v2-0-14-p2`, issue #366 stays OPEN (Phases 3-4 remain). Phase 1 merged earlier. No hosted/Production change is authorized yet.
 
-- [x] P1-A..P1-G implemented, reviewed and locally accepted (Codex).
-- [x] Exact-head CI green on 61831cd; focused security review no P0/P1 (Claude).
-- [x] DEV backup + isolated rehearsal PASS; migration applied to DEV (ledger 106); hosted authenticated acceptance PASS; fixtures removed.
-- [ ] Closeout docs commit, CI green, PR ready, merge to development (never main).
+- [x] Batch A: migration 20261221090000 (guarded read/write functions, atomic PIN reservation), pgTAP 0097 (83 ok), limiter fix, domain module + tests
+- [x] Batch B: management workspace UI (Dashboard, Calendar, Timeline, Attendance, Bulk, Settings), tsc/eslint/prettier clean, kiosk Vitest 175/175
+- [ ] Batch C: Playwright (desktop/tablet/phone + employee kiosk regression), full npm run check, full Vitest, full pgTAP replay, production build
+- [ ] Docs: copy plan into docs/features/v2-0-14-kiosk-attendance/ (DECISIONS, ARCHITECTURE, TEST_MATRIX, HANDOFF), docs/STATUS.md, docs/DATA_MODEL.md, #366 checklist
+- [ ] Push, ONE draft PR to development, exact-head CI green
+- [ ] ONE consolidated hosted-authorization request (backup, rehearsal, migration SHA, Vercel Preview KIOSK_SESSION_SECRET, synthetic DEV org), then hosted DEV acceptance; merge to development only after
 
 ## Current State & Next Step
 
-Everything hosted is done and verified; DEV 106, PROD 105 untouched. Remaining: commit the docs (explicit paths only), push, wait for CI, `gh pr ready 367`, merge into development, then confirm the development deployment smoke. Evidence folder: `%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-14-P1-20261219`. Untracked harness `tests/hosted-p1/` must not be committed.
+Commits 36c2a20, 5520665, 80f0d8f local only. Next: Batch C local validation. Local Supabase stack: workdir .tmp/p2-db (ports 58430-58439), helper .tmp/p2-db/run.sh. Never use git add -A; docs/testing stays untracked.
 
 ---
 
