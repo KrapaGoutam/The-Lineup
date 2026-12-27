@@ -310,6 +310,52 @@ describe("dashboard metrics", () => {
     expect(m.automaticClockOutsEnabled).toBe(false);
   });
 
+  it("counts persisted automatic clock-outs even after review, and separates the waiting ones", () => {
+    const auto = [
+      session({
+        status: "auto_clocked_out",
+        autoClosed: true,
+        autoReview: "open",
+      }),
+      // A confirmed one is payroll-trusted "completed" but is still an automatic clock-out.
+      session({
+        status: "completed",
+        autoClosed: true,
+        autoReview: "confirmed",
+      }),
+      session({ status: "completed" }),
+      session({ status: "voided", autoClosed: true, autoReview: "open" }),
+    ];
+    const p = computeDashboard(
+      auto,
+      { start: "2026-12-10", end: "2026-12-10" },
+      NOW,
+      TODAY,
+      true,
+    ).period;
+    expect(p.automaticClockOuts).toBe(2);
+    expect(p.automaticClockOutsAwaitingReview).toBe(1);
+    expect(p.automaticClockOutsEnabled).toBe(true);
+  });
+
+  it("keeps showing history after the workspace turns automation off", () => {
+    const p = computeDashboard(
+      [
+        session({
+          status: "completed",
+          autoClosed: true,
+          autoReview: "confirmed",
+        }),
+      ],
+      { start: "2026-12-10", end: "2026-12-10" },
+      NOW,
+      TODAY,
+      false,
+    ).period;
+    expect(p.automaticClockOuts).toBe(1);
+    expect(p.automaticClockOutsEnabled).toBe(false);
+  });
+
   it("live working time removes the running break", () => {
     const b = sessions[1];
     // On the clock since 14:00Z, break since 17:30Z, now 18:00Z => 4h elapsed - 30m break.

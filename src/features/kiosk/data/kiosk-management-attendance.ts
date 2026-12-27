@@ -36,6 +36,12 @@ const sessionSchema = z.object({
   version: z.number(),
   correctionCount: z.number(),
   payrollFrozen: z.boolean(),
+  autoClosed: z.boolean(),
+  autoReview: z
+    .enum(["open", "confirmed", "corrected", "acknowledged"])
+    .nullable(),
+  autoDeadlineAt: z.string().nullable(),
+  autoProcessedAt: z.string().nullable(),
   breaks: z.array(breakSchema),
 });
 
@@ -51,6 +57,7 @@ const readSchema = z.discriminatedUnion("available", [
     to: z.string(),
     sessions: z.array(sessionSchema),
     truncated: z.boolean(),
+    autoEnabled: z.boolean(),
     employees: z.array(z.object({ id: z.uuid(), name: z.string() })),
   }),
   z.object({

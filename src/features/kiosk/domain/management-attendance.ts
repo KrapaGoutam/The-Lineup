@@ -11,8 +11,6 @@ import { zonedWallTimeToInstant } from "@/lib/timezone";
 
 /** A shift still open after this many hours, on an earlier service date, is overdue. */
 export const OVERDUE_AFTER_HOURS = 16;
-/** Phase 3 flips this when the automatic clock-out engine exists and writes persisted rows. */
-export const AUTOMATIC_CLOCK_OUT_ENABLED = false;
 export const MAX_RANGE_DAYS = 366;
 
 export type SessionStatus =
@@ -48,7 +46,25 @@ export interface ManagedSession {
   readonly version: number;
   readonly correctionCount: number;
   readonly payrollFrozen: boolean;
+  /** Persisted: the automatic clock-out engine closed this shift. Survives confirmation. */
+  readonly autoClosed?: boolean;
+  /** open = awaiting a person; confirmed / corrected / acknowledged = resolved. */
+  readonly autoReview?:
+    | "open"
+    | "confirmed"
+    | "corrected"
+    | "acknowledged"
+    | null;
+  readonly autoDeadlineAt?: string | null;
+  readonly autoProcessedAt?: string | null;
   readonly breaks: readonly ManagedBreak[];
+}
+
+/** A shift the automatic engine closed, whether or not a person has reviewed it yet. */
+export function isAutoClosed(
+  s: Pick<ManagedSession, "status" | "autoClosed">,
+): boolean {
+  return s.autoClosed === true || s.status === "auto_clocked_out";
 }
 
 // ---------------------------------------------------------------- periods
@@ -231,6 +247,8 @@ export interface DashboardMetrics {
     readonly completedShifts: number;
     readonly shiftsNeedingBreakReview: number;
     readonly automaticClockOuts: number;
+    /** Automatic clock-outs still waiting for a person to confirm or correct. */
+    readonly automaticClockOutsAwaitingReview: number;
     readonly automaticClockOutsEnabled: boolean;
   };
 }
@@ -244,6 +262,7 @@ export function computeDashboard(
   period: Pick<ResolvedPeriod, "start" | "end">,
   nowMs: number,
   today: string,
+  automaticClockOutEnabled = false,
 ): DashboardMetrics {
   let working = 0;
   let onBreak = 0;
@@ -262,6 +281,7 @@ export function computeDashboard(
   let shifts = 0;
   let review = 0;
   let auto = 0;
+  let autoOpen = 0;
   for (const s of sessions) {
     if (
       s.status === "voided" ||
@@ -269,7 +289,10 @@ export function computeDashboard(
     )
       continue;
     worked.add(s.profileId);
-    if (s.status === "auto_clocked_out") auto += 1;
+    if (isAutoClosed(s)) {
+      auto += 1;
+      if (s.autoReview === "open") autoOpen += 1;
+    }
     if (isOpen(s)) continue;
     shifts += 1;
     actual += workedSeconds(s, nowMs);
@@ -291,7 +314,8 @@ export function computeDashboard(
       completedShifts: shifts,
       shiftsNeedingBreakReview: review,
       automaticClockOuts: auto,
-      automaticClockOutsEnabled: AUTOMATIC_CLOCK_OUT_ENABLED,
+      automaticClockOutsAwaitingReview: autoOpen,
+      automaticClockOutsEnabled: automaticClockOutEnabled,
     },
   };
 }

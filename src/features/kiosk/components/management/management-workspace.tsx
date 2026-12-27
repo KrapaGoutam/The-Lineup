@@ -13,6 +13,8 @@ import {
   VoidAttendanceDialog,
 } from "./attendance-dialogs";
 import { AttendanceView } from "./attendance-view";
+import { AutoReviewView } from "./auto-review-view";
+import { AutoSettingsPanel } from "./auto-settings-panel";
 import { BulkView } from "./bulk-view";
 import { CalendarView } from "./calendar-view";
 import { DashboardView } from "./dashboard-view";
@@ -25,6 +27,7 @@ type TabId =
   | "timeline"
   | "attendance"
   | "bulk"
+  | "auto_review"
   | "settings";
 
 /**
@@ -36,10 +39,12 @@ export function ManagementWorkspace({
   state,
   onExpired,
   settings,
+  hydrated,
 }: {
   state: KioskManagementState;
   onExpired: () => void;
   settings: React.ReactNode;
+  hydrated: boolean;
 }) {
   const att = useAttendanceData(state.locationId, onExpired);
   const [tab, setTab] = React.useState<TabId>("dashboard");
@@ -55,6 +60,7 @@ export function ManagementWorkspace({
     { id: "timeline", label: "Timeline" },
     { id: "attendance", label: "Attendance" },
     { id: "bulk", label: "Bulk management" },
+    { id: "auto_review", label: "Auto clock-out review" },
     ...(state.authority === "owner"
       ? [{ id: "settings" as const, label: "Settings" }]
       : []),
@@ -157,7 +163,25 @@ export function ManagementWorkspace({
       )}
 
       {tab === "settings" ? (
-        settings
+        <div className="flex flex-col gap-4">
+          {settings}
+          {state.authority === "owner" && (
+            <AutoSettingsPanel
+              key={state.locationId}
+              onExpired={onExpired}
+              hydrated={hydrated}
+            />
+          )}
+        </div>
+      ) : tab === "auto_review" ? (
+        <AutoReviewView
+          onExpired={onExpired}
+          onOpenAttendance={() => {
+            setFilter("needs_clock_out");
+            setAttKey((k) => k + 1);
+            setTab("attendance");
+          }}
+        />
       ) : unavailable ? (
         <p
           role="status"

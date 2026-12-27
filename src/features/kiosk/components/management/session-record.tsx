@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { crossesLocalMidnight } from "@/features/attendance/domain/native-report";
 import {
+  isAutoClosed,
   isOpen,
   needsBreakReview,
   sessionState,
@@ -61,8 +62,16 @@ export function SessionRecord({
         {session.status === "on_break" && (
           <Chip cls="border-amber-400/40 text-amber-300">On break</Chip>
         )}
-        {session.status === "auto_clocked_out" && (
-          <Chip cls="border-violet-400/40 text-violet-300">Auto clock-out</Chip>
+        {isAutoClosed(session) && (
+          <Chip cls="border-violet-400/40 text-violet-300">
+            {session.autoReview === "open"
+              ? "Auto clock-out · needs review"
+              : session.autoReview === "confirmed"
+                ? "Auto clock-out · confirmed"
+                : session.autoReview === "corrected"
+                  ? "Auto clock-out · corrected"
+                  : "Auto clock-out"}
+          </Chip>
         )}
         {needsBreakReview(session) && (
           <Chip cls="border-amber-400/40 text-amber-300">
