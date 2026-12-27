@@ -1,5 +1,17 @@
 # Project Status & Milestone Tracker
 
+## V2.0.14 Kiosk Attendance Management - Phase 3 automatic clock-out accepted on hosted DEV (scheduler off), merging to development
+
+Owner-approved (2026-12-27) automatic clock-out: one migration (`20261228090000`) with a bounded single-flight engine that closes forgotten shifts at the recorded fallback time on the service date, routes unsafe cases (open break, frozen payroll, stale, implausible) to a review inbox, and leaves every close payroll-unapproved until a person confirms or corrects it. Owner-only weekly schedule, copy to days and dry run; owner and enabled manager review inbox. The migration registers no scheduler and enables nothing; activation needs the job, the global switch and the workspace switch. Dependency security shipped first (#369, audit 0). Local: pgTAP 101 files / 5,144, Vitest 4,952, real-stack Playwright 30/30, axe clean, independent security review with five P2 fixes. Hosted DEV gate passed 2026-12-27 (owner-authorized): fresh encrypted backup, isolated rehearsal, migration applied (DEV ledger 108), the real `pg_cron` job closed shifts at the recorded time, routed unsafe cases and left everything else untouched; afterwards the scheduler was unregistered and every switch turned off. Development merge in progress; Production and Phase 4 are not started (PROD ledger 105). Production and Phase 4 untouched. See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.
+
+## V2.0.14 Kiosk Attendance Management - Phase 2 accepted on hosted DEV, merging to development
+
+Management workspace (Dashboard, Calendar, Timeline, Attendance with print/CSV, Bulk management), guarded attendance functions and the atomic PIN-attempt limiter. Backup, isolated rehearsal and the migration `20261221090000` are done: DEV ledger 107, PROD 105 untouched. 21-check hosted acceptance passed on the candidate Preview. Phases 3-4 not started. Open: reviewed risk decision on dev-tooling `npm audit` advisories before the final Production release; screen-reader and real-device print passes. See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.
+
+## V2.0.14 Kiosk Attendance Management - Phase 1 accepted on hosted DEV, merging to development
+
+Phase 1 (management PIN sign-in, opaque device-bound server session, temporary owner workspace switching, owner-controlled and audited manager access) is verified: exact-head CI green, focused security review with no P0/P1, DPAPI backup and isolated rehearsal, migration `20261219090000` applied to hosted DEV (ledger 106) and authenticated acceptance passed on the deployed Preview with synthetic fixtures removed. Production (ledger 105) and `main` are untouched; Phase 2+ not started. Open items: atomic PIN limiter (inherited, before Production). See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.
+
 ## V2.0.13 follow-up — manager/assistant-manager active-run authority (migration `20261123090000`, not yet applied to DEV or Production)
 
 Managers and authorized assistant managers can check/uncheck any applicable cell on the active run without the board override (closed-run corrections still need it). Forward-only migration, pgTAP `0095`, real-JWT and unit tests. Detail: `docs/features/v2-0-13-tasks-chores/HANDOFF.md` ("Follow-up").

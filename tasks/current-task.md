@@ -1,3 +1,38 @@
+# V2.0.14 Phase 3 — Automatic clock-out — HOSTED DEV ACCEPTED, MERGING TO DEVELOPMENT
+
+Branch `feature/v2-0-14-p3-auto-clock-out` (worktree `.tmp/v2-0-14-p3`), one PR to `development`. Owner approved plan + D-1..D-9 on 2026-12-27. Issue #366 stays OPEN (Phase 4). Do not touch Production or `main`.
+
+- [x] D-7 dependency security: PR #369 merged first (audit 0)
+- [x] Batch A: migration `20261228090000`, pgTAP 0098 (234), engine, review RPCs
+- [x] Batch B: owner Settings, copy, preview, review inbox, dashboard, chips, CSV, print
+- [x] Batch C local: check, Vitest 4,952, pgTAP 101 files / 5,144, cold webpack build, Playwright 30/30, axe + keyboard, independent security review (five P2 fixed)
+- [x] Push + draft PR #370, exact-head CI green
+- [x] Hosted DEV (owner-authorized 2026-12-27): backup, isolated rehearsal, apply (ledger 107 to 108), real pg_cron acceptance, disable/unschedule (global off, job unregistered, all switches off)
+- [ ] Docs commit, exact-head CI, mark PR #370 ready, merge to development (never main), post-merge smoke, #366 stays OPEN for Phase 4
+
+## Current State & Next Step
+
+Hosted DEV gate complete and deactivated (see HANDOFF.md, Hosted DEV gate). Next: commit the docs with explicit paths, push, wait for exact-head CI, mark PR #370 ready, merge into `development` with a merge commit, verify the development deployment, then comment on #366 (keep it OPEN). Untracked harness `tests/hosted-p3/` must never be committed. Local test stack: `.tmp/p3-db` (ports 58440-58449).
+
+---
+
+# V2.0.14 Phase 2 — Kiosk Attendance Management — HOSTED DEV ACCEPTED, MERGING TO DEVELOPMENT
+
+Plan approved by owner 2026-12-21 (decisions D-1..D-4 in docs/features/v2-0-14-kiosk-attendance/DECISIONS.md once written). Branch `feature/v2-0-14-p2-attendance-management`, worktree `.tmp/v2-0-14-p2`, issue #366 stays OPEN (Phases 3-4 remain). Phase 1 merged earlier. No hosted/Production change is authorized yet.
+
+- [x] Batch A: migration 20261221090000 (guarded read/write functions, atomic PIN reservation), pgTAP 0097 (83 ok), limiter fix, domain module + tests
+- [x] Batch B: management workspace UI (Dashboard, Calendar, Timeline, Attendance, Bulk, Settings), tsc/eslint/prettier clean, kiosk Vitest 175/175
+- [x] Batch C local validation (check, Vitest, clean pgTAP replay, build, Playwright 27/27)
+- [x] Docs reconciled; PR #368 pushed, exact-head CI green
+- [x] Hosted DEV: backup, isolated rehearsal, migration applied (ledger 107), Preview secret, 21-check acceptance PASS
+- [ ] Final head CI green, PR ready, merge to development (never main), post-merge smoke, #366 checkboxes
+
+## Current State & Next Step
+
+Everything hosted is done; DEV 107, PROD 105. Remaining: push this docs commit, wait for CI on the exact head, `gh pr ready 368`, merge into development, verify the development deployment, tick Phase 1 and Phase 2 on issue #366 (keep it open). Evidence folder: `%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-14-P2-20261221`. Untracked harness `tests/hosted-p2/` must not be committed.
+
+---
+
 # V2.0.13 Final Gate 3 — hosted DEV migration + real authenticated acceptance — PASSED (3A PASS, 3B PASS with documented gaps), draft PR #363
 
 Detail: `docs/features/v2-0-13-tasks-chores/HANDOFF.md` ("Final Gate 3"). Hosted DEV is now at ledger 104 (four V2.0.13 migrations applied 2026-11-21). Evidence outside the repo: `%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-13-G3-20261121\`.

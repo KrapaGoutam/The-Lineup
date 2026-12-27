@@ -150,3 +150,7 @@ This ordering supersedes the "Following" line above.
 - **LATER:** Production DB/Storage changes (7 migrations); Bar Inventory data injection only if actually required; Recipe Production import tooling approval and dry run; Recipe Production injection; `development → main`; Production smoke; release closure.
 
 Part 2/3 remain on hold. #220, #234 and milestone #7 stay open.
+
+## V2.0.14 — Kiosk Attendance Management (planned)
+
+Four phases, single Production release after Phase 3: P1 kiosk management foundation, P2 attendance workspace, P3 automatic clock-out + final gate, P4 release. See `docs/features/v2-0-14-kiosk-attendance/`. Later versions V2.0.15 – V2.0.18 are roadmap entries only, not started.

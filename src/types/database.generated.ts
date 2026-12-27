@@ -3733,6 +3733,283 @@ export type Database = {
           },
         ];
       };
+      kiosk_auto_clock_out_control: {
+        Row: {
+          enabled: boolean;
+          note: string | null;
+          singleton: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          enabled?: boolean;
+          note?: string | null;
+          singleton?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          enabled?: boolean;
+          note?: string | null;
+          singleton?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      kiosk_auto_clock_out_items: {
+        Row: {
+          attempts: number;
+          corrected_clock_out_at: string | null;
+          created_at: string;
+          deadline_at: string | null;
+          deadline_time: string | null;
+          fallback_time: string | null;
+          id: number;
+          last_error_code: string | null;
+          location_id: string;
+          organization_id: string;
+          outcome: string;
+          processed_at: string | null;
+          profile_id: string;
+          reason_code: string | null;
+          recorded_out_at: string | null;
+          resolution_note: string | null;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          review_state: string | null;
+          run_id: number | null;
+          schedule_revision: number | null;
+          service_date: string;
+          session_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          attempts?: number;
+          corrected_clock_out_at?: string | null;
+          created_at?: string;
+          deadline_at?: string | null;
+          deadline_time?: string | null;
+          fallback_time?: string | null;
+          id?: never;
+          last_error_code?: string | null;
+          location_id: string;
+          organization_id: string;
+          outcome: string;
+          processed_at?: string | null;
+          profile_id: string;
+          reason_code?: string | null;
+          recorded_out_at?: string | null;
+          resolution_note?: string | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          review_state?: string | null;
+          run_id?: number | null;
+          schedule_revision?: number | null;
+          service_date: string;
+          session_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          corrected_clock_out_at?: string | null;
+          created_at?: string;
+          deadline_at?: string | null;
+          deadline_time?: string | null;
+          fallback_time?: string | null;
+          id?: never;
+          last_error_code?: string | null;
+          location_id?: string;
+          organization_id?: string;
+          outcome?: string;
+          processed_at?: string | null;
+          profile_id?: string;
+          reason_code?: string | null;
+          recorded_out_at?: string | null;
+          resolution_note?: string | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          review_state?: string | null;
+          run_id?: number | null;
+          schedule_revision?: number | null;
+          service_date?: string;
+          session_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kiosk_auto_clock_out_items_resolved_by_fkey";
+            columns: ["resolved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_auto_clock_out_items_run_id_fkey";
+            columns: ["run_id"];
+            isOneToOne: false;
+            referencedRelation: "kiosk_auto_clock_out_runs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_auto_clock_out_items_session_id_organization_id_loca_fkey";
+            columns: [
+              "session_id",
+              "organization_id",
+              "location_id",
+              "profile_id",
+            ];
+            isOneToOne: false;
+            referencedRelation: "attendance_session_summaries";
+            referencedColumns: [
+              "session_id",
+              "organization_id",
+              "location_id",
+              "profile_id",
+            ];
+          },
+          {
+            foreignKeyName: "kiosk_auto_clock_out_items_session_id_organization_id_loca_fkey";
+            columns: [
+              "session_id",
+              "organization_id",
+              "location_id",
+              "profile_id",
+            ];
+            isOneToOne: false;
+            referencedRelation: "attendance_sessions";
+            referencedColumns: [
+              "id",
+              "organization_id",
+              "location_id",
+              "profile_id",
+            ];
+          },
+        ];
+      };
+      kiosk_auto_clock_out_runs: {
+        Row: {
+          busy: number;
+          closed: number;
+          examined: number;
+          exceptions: number;
+          finished_at: string | null;
+          id: number;
+          retrying: number;
+          started_at: string;
+          trigger: string;
+        };
+        Insert: {
+          busy?: number;
+          closed?: number;
+          examined?: number;
+          exceptions?: number;
+          finished_at?: string | null;
+          id?: never;
+          retrying?: number;
+          started_at?: string;
+          trigger: string;
+        };
+        Update: {
+          busy?: number;
+          closed?: number;
+          examined?: number;
+          exceptions?: number;
+          finished_at?: string | null;
+          id?: never;
+          retrying?: number;
+          started_at?: string;
+          trigger?: string;
+        };
+        Relationships: [];
+      };
+      kiosk_auto_clock_out_schedule: {
+        Row: {
+          created_at: string;
+          deadline_time: string;
+          effective_from: string;
+          fallback_time: string | null;
+          location_id: string;
+          revision: number;
+          weekday: number;
+        };
+        Insert: {
+          created_at?: string;
+          deadline_time?: string;
+          effective_from: string;
+          fallback_time?: string | null;
+          location_id: string;
+          revision: number;
+          weekday: number;
+        };
+        Update: {
+          created_at?: string;
+          deadline_time?: string;
+          effective_from?: string;
+          fallback_time?: string | null;
+          location_id?: string;
+          revision?: number;
+          weekday?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kiosk_auto_clock_out_schedule_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "kiosk_auto_clock_out_settings";
+            referencedColumns: ["location_id"];
+          },
+        ];
+      };
+      kiosk_auto_clock_out_settings: {
+        Row: {
+          enabled: boolean;
+          enabled_at: string | null;
+          location_id: string;
+          organization_id: string;
+          revision: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          enabled?: boolean;
+          enabled_at?: string | null;
+          location_id: string;
+          organization_id: string;
+          revision?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          enabled?: boolean;
+          enabled_at?: string | null;
+          location_id?: string;
+          organization_id?: string;
+          revision?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kiosk_auto_clock_out_settings_location_id_organization_id_fkey";
+            columns: ["location_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "kiosk_auto_clock_out_settings_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_auto_clock_out_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       kiosk_devices: {
         Row: {
           created_at: string;
@@ -3795,6 +4072,133 @@ export type Database = {
             columns: ["organization_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      kiosk_management_sessions: {
+        Row: {
+          absolute_expires_at: string;
+          active_location_id: string;
+          authority: string;
+          device_id: string;
+          expires_at: string;
+          home_location_id: string;
+          manager_revision: number | null;
+          organization_id: string;
+          profile_id: string;
+          revoked_at: string | null;
+          token_hash: string;
+        };
+        Insert: {
+          absolute_expires_at: string;
+          active_location_id: string;
+          authority: string;
+          device_id: string;
+          expires_at: string;
+          home_location_id: string;
+          manager_revision?: number | null;
+          organization_id: string;
+          profile_id: string;
+          revoked_at?: string | null;
+          token_hash: string;
+        };
+        Update: {
+          absolute_expires_at?: string;
+          active_location_id?: string;
+          authority?: string;
+          device_id?: string;
+          expires_at?: string;
+          home_location_id?: string;
+          manager_revision?: number | null;
+          organization_id?: string;
+          profile_id?: string;
+          revoked_at?: string | null;
+          token_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kiosk_management_sessions_active_location_id_fkey";
+            columns: ["active_location_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_sessions_device_id_fkey";
+            columns: ["device_id"];
+            isOneToOne: false;
+            referencedRelation: "kiosk_devices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_sessions_home_location_id_organization_id_fkey";
+            columns: ["home_location_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_sessions_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_sessions_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      kiosk_management_settings: {
+        Row: {
+          allow_managers: boolean;
+          location_id: string;
+          organization_id: string;
+          revision: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          allow_managers?: boolean;
+          location_id: string;
+          organization_id: string;
+          revision?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          allow_managers?: boolean;
+          location_id?: string;
+          organization_id?: string;
+          revision?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "kiosk_management_settings_location_id_organization_id_fkey";
+            columns: ["location_id", "organization_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id", "organization_id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_settings_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "kiosk_management_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];
@@ -8312,6 +8716,101 @@ export type Database = {
           organization_id: string;
           organization_name: string;
         }[];
+      };
+      kiosk_management_attendance_read: {
+        Args: {
+          p_device_hash: string;
+          p_from: string;
+          p_interactive?: boolean;
+          p_to: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      kiosk_management_attendance_write: {
+        Args: {
+          p_batch_key: string;
+          p_device_hash: string;
+          p_items: Json;
+          p_operation: string;
+          p_reason: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      kiosk_management_auto_preview: {
+        Args: { p_device_hash: string; p_token_hash: string };
+        Returns: Json;
+      };
+      kiosk_management_auto_review_read: {
+        Args: {
+          p_device_hash: string;
+          p_interactive?: boolean;
+          p_state?: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      kiosk_management_auto_review_resolve: {
+        Args: {
+          p_action: string;
+          p_clock_out_at: string;
+          p_device_hash: string;
+          p_expected_version: number;
+          p_item_id: number;
+          p_key: string;
+          p_reason: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      kiosk_management_auto_settings_read: {
+        Args: { p_device_hash: string; p_token_hash: string };
+        Returns: Json;
+      };
+      kiosk_management_auto_settings_write: {
+        Args: {
+          p_device_hash: string;
+          p_enabled: boolean;
+          p_expected_revision: number;
+          p_schedule: Json;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      kiosk_management_command: {
+        Args: {
+          p_allow_managers?: boolean;
+          p_command: string;
+          p_device_hash: string;
+          p_location_id?: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      kiosk_management_role: {
+        Args: { p_location_id: string; p_profile_id: string };
+        Returns: string;
+      };
+      kiosk_management_start: {
+        Args: {
+          p_device_hash: string;
+          p_profile_id: string;
+          p_token_hash: string;
+        };
+        Returns: boolean;
+      };
+      kiosk_pin_attempt_reserve: {
+        Args: {
+          p_fingerprint: string;
+          p_fingerprint_limit: number;
+          p_fingerprint_window_start: string;
+          p_org_limit: number;
+          p_org_window_start: string;
+          p_organization_id: string;
+          p_recent_success_cutoff: string;
+        };
+        Returns: Json;
       };
       kiosk_reassign_device: {
         Args: { p_device_id: string; p_new_location_id: string };

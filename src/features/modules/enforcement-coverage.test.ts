@@ -56,6 +56,12 @@ const EXEMPT_FILES: Record<string, string> = {
     "Dashboard: system-required, read-only overview with no single module to guard. It reads each module's verdict once for the verified location (checkModulesAccess) and reads a card only when that module is enabled AND the caller holds that module's own location authority; a disabled module is shown as turned off with no data. No record is written.",
   "kiosk/actions/kiosk-clock-actions.ts":
     "Kiosk: tablet PIN clock actions authenticate via kiosk device token and enforce location internal attendance mode directly",
+  "kiosk/actions/kiosk-management-actions.ts":
+    "Kiosk: canonical PIN and opaque device-bound management session; service-only database commands enforce live authority, internal attendance mode, workspace and expiry. Phase 1 exposes management settings only.",
+  "kiosk/actions/kiosk-management-attendance-actions.ts":
+    "Kiosk: attendance management for the opaque device-bound management session. The service-only database functions re-derive the actor from the session row and enforce live authority, workspace, internal attendance mode, the Attendance module state (module_disabled), payroll-period freeze and expiry on every call; the browser supplies no identity.",
+  "kiosk/actions/kiosk-management-auto-actions.ts":
+    "Kiosk: automatic clock-out settings, preview and review inbox for the opaque device-bound management session. The service-only database functions re-derive the actor from the session row and enforce live authority (settings and preview owner-only; review owner and enabled managers), workspace, internal attendance mode, the Attendance module state, payroll-period freeze and the record version on every call; the browser supplies no identity.",
 };
 
 const EXEMPT_ACTIONS: Record<string, string> = {

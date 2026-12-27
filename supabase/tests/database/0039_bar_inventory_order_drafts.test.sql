@@ -487,11 +487,13 @@ select ok(
   'VOD-003 two simultaneous connections return the same non-null draft'
 );
 select is(
-  (select count(*)::int from public.inventory_order_drafts
+  -- Observe the two independently committed transactions from a third
+  -- connection, rather than the outer fixture transaction's snapshot.
+  (select count from extensions.dblink('vod_setup', $$select count(*)::int from public.inventory_order_drafts
    where organization_id = '00000000-0000-0000-0000-000000039111'
      and location_id = '00000000-0000-0000-0000-000000039121'
      and vendor_id = '00000000-0000-0000-0000-000000039131'
-     and status = 'draft'),
+     and status = 'draft'$$) as r(count int)),
   1, 'VOD-003 concurrent open persists exactly one active draft'
 );
 do $cleanup$

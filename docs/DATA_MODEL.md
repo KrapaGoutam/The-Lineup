@@ -1,5 +1,11 @@
 # Data Model and Domain Rules
 
+## V2.0.14 kiosk management foundation
+
+`kiosk_management_sessions` stores a hash of the opaque management cookie, the verified profile, physical kiosk device and home organization/location, and a temporary active location. The idle and absolute expiry and revocation fields are enforced by service-only database commands. The server rechecks current authority for the home and active workspace on each command. Only owners may switch to locations within their authority.
+
+`kiosk_management_settings` stores the default-off manager access switch scoped by organization and location. Its revision invalidates prior manager sessions when access changes. The owner-only command records the setting change in `audit_events`. Both tables have RLS enabled; session access and settings mutations are restricted to the guarded service-only RPCs. The employee kiosk session and device registration remain independent. See `docs/features/v2-0-14-kiosk-attendance/ARCHITECTURE.md`.
+
 ## V2-009 B5 personal authentication expansion
 
 `personal_pin_accounts` holds one canonical locator and durable pending operation
@@ -209,3 +215,11 @@ Application rollout is fail-closed before old Tasks mutations when the new
 readiness RPC is missing. Hosted deployment requires separate authorization.
 Use a forward fix for rollback; restoring actor-to-membership FKs after Overall
 writes would require reconciling those genuine actor records first.
+
+## Kiosk attendance management functions (V2.0.14 Phase 2, migration `20261221090000`)
+
+No tables or policies change. Four service-role-only functions: `private.kiosk_attendance_scope` (session guard via `kiosk_management_command`; reports `not_internal` / `module_disabled`), `kiosk_management_attendance_read` (range up to 366 days, capped at 3,000 sessions), `kiosk_management_attendance_write` (`add`, `update`, `void`, `clock_out`; all-or-nothing, per-row stale-version check, payroll-period freeze on add/update/void, overdue clock-out rejected, audit row `kiosk_attendance_<op>`), and `kiosk_pin_attempt_reserve` (atomic failed-attempt reservation under a per-organization advisory lock). The actor is always taken from the management session row; the write function sets it as the transaction-local JWT subject so the existing `attendance_manual_entry`, `attendance_correct_session` and `attendance_clock_out` run unchanged. Rollback is a forward `DROP FUNCTION` of the four functions.
+
+### V2.0.14 Phase 3 automatic clock-out (`20261228090000_kiosk_auto_clock_out.sql`)
+
+Five tables (`kiosk_auto_clock_out_control`, `_settings`, `_schedule`, `_runs`, `_items`), all RLS-enabled with every privilege revoked from API roles; access is only through service-role security-definer functions. A banned, password-less system actor (`00000000-0000-4000-8000-00000000a0c0`) is the actor of automatic `clock_out` events (`source = system`). The migration registers no `pg_cron` job and enables nothing; `private.kiosk_auto_clock_out_set_job(boolean)` registers or removes the job `kiosk_auto_clock_out` (every 5 minutes). One item row exists per session (`unique(session_id)`), states `retrying | closed | exception`, review `open | confirmed | corrected | acknowledged`. `kiosk_management_attendance_read` gains `autoClosed`, `autoReview`, `autoDeadlineAt`, `autoProcessedAt` per session and `autoEnabled`. Rollback: disable the job and the global switch, then a forward migration can drop the objects. Details: `docs/features/v2-0-14-kiosk-attendance/ARCHITECTURE.md`.

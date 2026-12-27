@@ -30,6 +30,15 @@ async function openSettings(page: Page) {
   await page.getByRole("button", { name: /^Settings/ }).click();
 }
 
+test("unpaired kiosk cannot open management directly", async ({ page }) => {
+  await page.goto("/kiosk/manage");
+  await expect(page).toHaveURL(/\/kiosk$/);
+  await expect(page.getByTestId("kiosk-pairing-screen")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Kiosk management" }),
+  ).toHaveCount(0);
+});
+
 test.describe("Kiosk Surface and Location Administration (V2-007)", () => {
   test("unpaired tablet navigates to /kiosk and renders full-screen pairing screen", async ({
     page,
