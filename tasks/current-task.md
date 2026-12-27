@@ -1,4 +1,4 @@
-# V2.0.14 Phase 3 — Automatic clock-out — IMPLEMENTED LOCALLY, AWAITING HOSTED AUTHORIZATION
+# V2.0.14 Phase 3 — Automatic clock-out — HOSTED DEV ACCEPTED, MERGING TO DEVELOPMENT
 
 Branch `feature/v2-0-14-p3-auto-clock-out` (worktree `.tmp/v2-0-14-p3`), one PR to `development`. Owner approved plan + D-1..D-9 on 2026-12-27. Issue #366 stays OPEN (Phase 4). Do not touch Production or `main`.
 
@@ -6,12 +6,13 @@ Branch `feature/v2-0-14-p3-auto-clock-out` (worktree `.tmp/v2-0-14-p3`), one PR 
 - [x] Batch A: migration `20261228090000`, pgTAP 0098 (234), engine, review RPCs
 - [x] Batch B: owner Settings, copy, preview, review inbox, dashboard, chips, CSV, print
 - [x] Batch C local: check, Vitest 4,952, pgTAP 101 files / 5,144, cold webpack build, Playwright 30/30, axe + keyboard, independent security review (five P2 fixed)
-- [ ] Push + draft PR, exact-head CI
-- [ ] Consolidated hosted DEV authorization (package in HANDOFF.md) then: backup, isolated rehearsal, apply (ledger 107 to 108), real pg_cron acceptance, disable/unschedule, development merge
+- [x] Push + draft PR #370, exact-head CI green
+- [x] Hosted DEV (owner-authorized 2026-12-27): backup, isolated rehearsal, apply (ledger 107 to 108), real pg_cron acceptance, disable/unschedule (global off, job unregistered, all switches off)
+- [ ] Docs commit, exact-head CI, mark PR #370 ready, merge to development (never main), post-merge smoke, #366 stays OPEN for Phase 4
 
 ## Current State & Next Step
 
-All code and docs are committed locally. Next: push the branch, open the draft PR, wait for exact-head CI, then STOP and present the hosted authorization package from `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`. Untracked harness `tests/hosted-p3/` must not be committed. Local test stack: `.tmp/p3-db` (ports 58440-58449).
+Hosted DEV gate complete and deactivated (see HANDOFF.md, Hosted DEV gate). Next: commit the docs with explicit paths, push, wait for exact-head CI, mark PR #370 ready, merge into `development` with a merge commit, verify the development deployment, then comment on #366 (keep it OPEN). Untracked harness `tests/hosted-p3/` must never be committed. Local test stack: `.tmp/p3-db` (ports 58440-58449).
 
 ---
 
