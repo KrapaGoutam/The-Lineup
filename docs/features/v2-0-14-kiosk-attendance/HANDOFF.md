@@ -123,7 +123,9 @@ Evidence folder (DPAPI/ACL protected, not in the repo): `%LOCALAPPDATA%\TheLineu
 
 **Still manual / not run.** NVDA/VoiceOver and a physical printer (instructions below); axe is not a screen-reader test.
 
-### Phase 4 handoff (Production) — NOT started
+### Phase 4 handoff (Production) — EXECUTED, see the release record below
+
+The procedure below is the plan as prepared; the executed record follows it.
 
 - **Development SHA.** The merge commit of PR #370 on `development` (recorded in the issue #366 comment and the status files after the merge). `main` is `432e7881d1213a87ec26086cd3a59536d54da47c`; PROD ledger 105 (latest `20261123090000`).
 - **Pending Production migrations, in this order** (forward-only, each depends on the previous):
@@ -137,6 +139,36 @@ Evidence folder (DPAPI/ACL protected, not in the repo): `%LOCALAPPDATA%\TheLineu
 - **Default behaviour.** Every location is disabled by default; the migration registers nothing and enables nothing.
 - **Remaining limitations.** The two accepted P2 items above; screen-reader and physical-printer passes not run; dev-tooling `npm audit` advisories were handled by the dependency PR.
 - **Release prerequisites and owner authorizations needed.** Production backup + isolated rehearsal; migration apply on Production; Vercel Production deployment/promotion; scheduler registration; global switch; per-location enablement. Each is a separate owner decision. `main` merge only on the owner's instruction.
+
+### Phase 4 release record (Production, 2026-12-27)
+
+**Authorization.** Owner approved only (1) applying the three SHA-verified migrations and (2) merging `development` into `main` with the Vercel deployment. Approval 3 (scheduler registration), 4 (global switch) and 5 (any workspace) were held or refused.
+
+**Recovery point.** `%LOCALAPPDATA%\TheLineup-PROD-Backups\V2-0-14-RELEASE-20261227\prod-20261227T163321Z.zip.dpapi` (single-statement snapshot 2026-12-27 16:33:00Z, DPAPI, owner-only folder, round trip verified, zero drift during export and on re-check immediately before apply). Isolated restore (Docker, network none): 111 tables, 9,798 rows, zero fingerprint mismatches, zero foreign-key orphans. Rehearsal 105 to 108 passed; the rehearsed schema equals hosted DEV (16 functions with ACLs, 7 tables, 1 policy, 40 constraints). Limits: provider backups/PITR unverifiable (Management API 403), hosted in-place restore unproven, Storage bytes (bucket `recipe-images`, 76 objects), Vercel secrets, auth provider settings and role passwords are not in the backup. Recovery is forward-fix.
+
+**Migrations (Production ledger 105 to 108).** Applied one at a time with `apply-prod-v2014.mjs` (ref and commit pinned, SHA-256 checked, read-only guard before each step, file plus ledger row in one transaction), each step verified before the next:
+
+| Version        | File                        | SHA-256                                                          |
+| -------------- | --------------------------- | ---------------------------------------------------------------- |
+| 20261219090000 | kiosk_management_foundation | a70e9762a2f7d0b65b1cfdc6948e46cf0e73b512611adf0547b2395e69cf6e26 |
+| 20261221090000 | kiosk_management_attendance | 9fcae0d2d8b18d6faf0ae2d7d42be031799ad6532b7aa3f678d2f31dcefc852c |
+| 20261228090000 | kiosk_auto_clock_out        | 6e9ea14f5c119cd7b4f8670e4402a578a86c5bab7838cf328e8b8cb9ae4ddfd4 |
+
+The `deploy-migrations` workflow only runs from `main`, so it cannot apply migrations before the merge; the manual Management API route was used by owner approval.
+
+**Reconciliation after migration.** Live Production against the backup: the only differences are `auth.users` 11 to 12 and `public.profiles` 11 to 12 (the banned system actor) and `schema_migrations` 105 to 108. Every other captured table (including attendance, breaks, payroll, tips, Tasks, Checklists, Chore Wheel, kiosk devices, audit) is row-for-row identical. 113 public tables, RLS off on none, zero `anon` table grants, the 16 new functions are not callable by `anon` or `authenticated`, the system actor is banned forever with no password, identity, membership, role or PIN. Post-state parity with the rehearsal: zero differences.
+
+**Application release.** PR #371 (merge commit, head pinned to `8976cebe`), CI green (application, migrations-and-policies, browser-smoke), merge commit `4927f69fe4205aba632f66c5adfdb0ec731ca22a` (parents `432e7881` and `8976cebe`). Vercel Production `dpl_RB21eReqTroLrvs4E1udcriTmSCm`, READY, built from `4927f69f`, client bundle bound to the Production project only.
+
+**Read-only smoke (unauthenticated): PASS.** Home, kiosk home (desktop and tablet), both organization sign-ins (desktop and phone): HTTP 200, no 5xx, no console errors, no DEV reference; `/kiosk/manage` redirects to `/kiosk` when no management session exists. Vercel runtime-error groups are all attributed to the earlier Preview deployment (missing `NEON_DATABASE_URL` on Preview, pre-existing), none to the new Production deployment.
+
+**Automation state (reconfirmed after deployment).** Global switch OFF, `kiosk_auto_clock_out` job UNREGISTERED, 0 workspace settings rows enabled, 0 runs, 0 items, 0 system attendance events, only the two retention jobs.
+
+**Authenticated owner smoke: PENDING (owner action).** Open the Production kiosk URL on an approved paired kiosk and: (1) clock-in home still loads; (2) management sign-in with the owner PIN opens the workspace and the workspace picker; (3) Dashboard, the eight periods, Calendar, a daily popup and the hourly Timeline load; (4) Attendance reports load; (5) Settings shows Manager access OFF and the Automatic clock-out panel with the switch OFF, the weekly schedule controls, Preview and the empty Review inbox. Do not save a schedule or enable anything. Payroll and Tasks should open as before.
+
+**Remaining approvals (not granted).** Scheduler registration (`select private.kiosk_auto_clock_out_set_job(true);`), global switch, and any location (owner picks the location and confirms its weekly schedule). Kill switch: `update public.kiosk_auto_clock_out_control set enabled = false;` then `select private.kiosk_auto_clock_out_set_job(false);`. A run already past its final eligibility check may finish; committed events are never reversed.
+
+**Known open items.** NVDA/VoiceOver and physical-printer passes not run (carry to V2.0.17); Storage bytes, secrets and auth settings are outside the logical backup; Preview lacks `NEON_DATABASE_URL` (pre-existing).
 
 ### Manual screen-reader script (NVDA / VoiceOver — not run)
 
