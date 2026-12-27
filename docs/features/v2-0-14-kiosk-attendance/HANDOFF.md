@@ -164,11 +164,19 @@ The `deploy-migrations` workflow only runs from `main`, so it cannot apply migra
 
 **Automation state (reconfirmed after deployment).** Global switch OFF, `kiosk_auto_clock_out` job UNREGISTERED, 0 workspace settings rows enabled, 0 runs, 0 items, 0 system attendance events, only the two retention jobs.
 
-**Authenticated owner smoke: PENDING (owner action).** Open the Production kiosk URL on an approved paired kiosk and: (1) clock-in home still loads; (2) management sign-in with the owner PIN opens the workspace and the workspace picker; (3) Dashboard, the eight periods, Calendar, a daily popup and the hourly Timeline load; (4) Attendance reports load; (5) Settings shows Manager access OFF and the Automatic clock-out panel with the switch OFF, the weekly schedule controls, Preview and the empty Review inbox. Do not save a schedule or enable anything. Payroll and Tasks should open as before.
+**Authenticated owner smoke: CONFIRMED PASSED by the owner (2026-12-27).** Checklist used: Open the Production kiosk URL on an approved paired kiosk and: (1) clock-in home still loads; (2) management sign-in with the owner PIN opens the workspace and the workspace picker; (3) Dashboard, the eight periods, Calendar, a daily popup and the hourly Timeline load; (4) Attendance reports load; (5) Settings shows Manager access OFF and the Automatic clock-out panel with the switch OFF, the weekly schedule controls, Preview and the empty Review inbox. Do not save a schedule or enable anything. Payroll and Tasks should open as before.
 
 **Remaining approvals (not granted).** Scheduler registration (`select private.kiosk_auto_clock_out_set_job(true);`), global switch, and any location (owner picks the location and confirms its weekly schedule). Kill switch: `update public.kiosk_auto_clock_out_control set enabled = false;` then `select private.kiosk_auto_clock_out_set_job(false);`. A run already past its final eligibility check may finish; committed events are never reversed.
 
 **Known open items.** NVDA/VoiceOver and physical-printer passes not run (carry to V2.0.17); Storage bytes, secrets and auth settings are outside the logical backup; Preview lacks `NEON_DATABASE_URL` (pre-existing).
+
+### Scheduler activation (Production, 2026-12-27) — COMPLETE
+
+Owner confirmed the authenticated Production smoke and granted approvals 3 and 4 (not 5). Preflight: Production and DEV ledger 108, `main` `4927f69f`, deployment READY, pg_cron present, switch OFF, no job, zero workspaces. `select private.kiosk_auto_clock_out_set_job(true);` returned `registered` (17:26:04 UTC): exactly one `kiosk_auto_clock_out` job (jobid 3, `*/5 * * * *`, command `select private.kiosk_auto_clock_out_run('cron');`), retention jobs 1 and 2 unchanged. After confirming zero enabled workspaces the control row was set to `enabled = true` (17:26:21). Real ticks: runid 137 (17:30:00) and 138 (17:35:00), both `succeeded`; `kiosk_auto_clock_out_runs` 0, items 0, system events 0, auto-clocked-out sessions 0, attendance 15 sessions / 33 events unchanged, 0 workspaces enabled. The worker was never invoked manually. Real attendance-closing behavior is proven by the hosted DEV acceptance only.
+
+**Emergency shutdown.** `update public.kiosk_auto_clock_out_control set enabled = false;` (takes effect for every session not yet past its last check), then `select private.kiosk_auto_clock_out_set_job(false);`. A per-location off switch exists in Settings. A run already past its final eligibility check may finish; committed attendance is never reversed with SQL. Evidence is kept in `cron.job_run_details`, `kiosk_auto_clock_out_runs`, items and audit.
+
+**Remaining.** Approval 5 (enable a named location, owner via Settings) not granted. NVDA/VoiceOver and physical-printer testing, hosted harness timeout/session-expiry reliability: carried to V2.0.17. Roadmap V2.0.15, V2.0.16, V2.0.18 unchanged.
 
 ### Manual screen-reader script (NVDA / VoiceOver — not run)
 
