@@ -61,8 +61,12 @@ export function AutoSettingsPanel({
     expired.current = onExpired;
   }, [onExpired]);
 
+  const loadSeq = React.useRef(0);
   const load = React.useCallback(async () => {
+    // Only the newest read may replace what the owner is editing (a slower, older read must not).
+    const id = ++loadSeq.current;
     const result = await kioskAutoSettingsReadAction();
+    if (id !== loadSeq.current) return;
     if (!result.ok) {
       if (result.code === "session_expired") expired.current();
       else setLoadError(result.error);
@@ -235,7 +239,12 @@ export function AutoSettingsPanel({
         </Button>
       </div>
 
-      <div className="overflow-x-auto">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Weekly schedule"
+        className="overflow-x-auto"
+      >
         <table className="w-full min-w-[34rem] text-left text-sm">
           <caption className="sr-only">
             Weekly automatic clock-out schedule

@@ -66,7 +66,6 @@ function Footer({
         <Button
           type="button"
           variant="outline"
-          className="border-white/20 text-[#f6f3ed] hover:bg-white/10"
           onClick={onClose}
           disabled={pending}
         >

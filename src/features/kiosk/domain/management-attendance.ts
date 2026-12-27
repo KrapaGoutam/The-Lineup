@@ -61,6 +61,16 @@ export interface ManagedSession {
 }
 
 /** A shift the automatic engine closed, whether or not a person has reviewed it yet. */
+/** The one wording for an automatic clock-out, used by the CSV and the printed report. */
+export function autoClockOutLabel(
+  s: Pick<ManagedSession, "status" | "autoClosed" | "autoReview">,
+): string | null {
+  if (!isAutoClosed(s)) return null;
+  if (s.autoReview === "open") return "Auto clock-out (needs review)";
+  if (s.autoReview) return "Auto clock-out (reviewed)";
+  return "Auto clock-out";
+}
+
 export function isAutoClosed(
   s: Pick<ManagedSession, "status" | "autoClosed">,
 ): boolean {

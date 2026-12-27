@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
+  autoClockOutLabel,
   employeeSummaries,
   inRange,
   isOverdue,
@@ -118,7 +119,9 @@ export function AttendanceView({
       />
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-48 flex-col gap-1">
-          <Label htmlFor="att-emp">Employee</Label>
+          <Label className="text-[#f6f3ed]" htmlFor="att-emp">
+            Employee
+          </Label>
           <Select
             id="att-emp"
             value={employee}
@@ -192,7 +195,12 @@ export function AttendanceView({
               period.
             </p>
           )}
-          <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#141416]">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Attendance shifts"
+            className="overflow-x-auto rounded-2xl border border-white/10 bg-[#141416]"
+          >
             <table className="w-full min-w-[34rem] text-left text-sm">
               <caption className="sr-only">
                 Hours by employee for {period.label}
@@ -344,6 +352,7 @@ function PrintReport({
             <th>Out</th>
             <th>Worked</th>
             <th>Payable</th>
+            <th>Note</th>
           </tr>
         </thead>
         <tbody>
@@ -365,6 +374,7 @@ function PrintReport({
                     ? "—"
                     : hours(s.netPayableSeconds)}
                 </td>
+                <td>{autoClockOutLabel(s) ?? ""}</td>
               </tr>
             ))}
         </tbody>

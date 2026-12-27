@@ -140,6 +140,29 @@ const UNAVAILABLE: AutoFailure = {
   message: "Automatic clock-out service unavailable. Try again.",
 };
 
+/** Messages the database functions author for people; anything else is never shown. */
+const CURATED = [
+  "Invalid weekday or time",
+  "The schedule must contain",
+  "Each weekday 1 to 7",
+  "Times are set to the minute",
+  "Times must be within one day",
+  "The recorded clock-out time cannot be later",
+  "Set at least one recorded clock-out time",
+  "A schedule is required",
+  "Attendance is not available",
+  "These settings were changed",
+  "This item was already resolved",
+  "Confirm or correct the automatic clock-out",
+  "Only an automatic clock-out can be confirmed",
+  "A corrected clock-out time is required",
+  "A reason of 3 to 500 characters",
+  "A key of 8 to 100 characters",
+  "Notes are too long",
+  "Unsupported action",
+  "This attendance record was changed",
+];
+
 /** Maps a guarded database error to a stable, user-safe failure. */
 export function mapAutoError(error: {
   code?: string;
@@ -163,7 +186,12 @@ export function mapAutoError(error: {
       message: "This record is not available in the current workspace.",
     };
   if (error.code === "22023" || error.code === "55000")
-    return { code: "invalid", message: text || "This change is not allowed." };
+    return {
+      code: "invalid",
+      message: CURATED.some((known) => text.startsWith(known))
+        ? text
+        : "This change is not allowed.",
+    };
   return UNAVAILABLE;
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  autoClockOutLabel,
   clockOutCandidates,
   computeDashboard,
   csvField,
@@ -554,5 +555,28 @@ describe("csvField", () => {
     expect(csvField("-5")).toBe("'-5");
     expect(csvField(-5)).toBe("-5");
     expect(csvField("plain")).toBe("plain");
+  });
+});
+
+describe("autoClockOutLabel", () => {
+  it("is shared wording for CSV and print and distinguishes review state", () => {
+    expect(autoClockOutLabel(session())).toBeNull();
+    expect(
+      autoClockOutLabel(
+        session({ status: "auto_clocked_out", autoReview: "open" }),
+      ),
+    ).toBe("Auto clock-out (needs review)");
+    expect(
+      autoClockOutLabel(
+        session({
+          status: "completed",
+          autoClosed: true,
+          autoReview: "confirmed",
+        }),
+      ),
+    ).toBe("Auto clock-out (reviewed)");
+    expect(autoClockOutLabel(session({ status: "auto_clocked_out" }))).toBe(
+      "Auto clock-out",
+    );
   });
 });

@@ -496,7 +496,6 @@ function ResolveDialog({
           <Button
             type="button"
             variant="outline"
-            className={outlineBtn}
             onClick={onClose}
             disabled={pending}
           >

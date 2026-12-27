@@ -65,6 +65,7 @@ export default defineConfig({
           "kiosk-location-manager.local.spec.ts",
           "kiosk-management.local.spec.ts",
           "kiosk-attendance-management.local.spec.ts",
+          "kiosk-auto-clock-out.local.spec.ts",
         ]
       : "kiosk-location-manager.local.spec.ts",
   workers: 1,

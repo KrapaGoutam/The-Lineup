@@ -56,6 +56,7 @@ create table public.kiosk_auto_clock_out_schedule (
   effective_from date not null,
   created_at timestamptz not null default now(),
   primary key (location_id, revision, weekday),
+  check (deadline_time < time '24:00:00'),
   check (fallback_time is null or fallback_time <= deadline_time)
 );
 create index kiosk_auto_clock_out_schedule_lookup_idx
@@ -102,6 +103,8 @@ create table public.kiosk_auto_clock_out_items (
   updated_at timestamptz not null default now(),
   foreign key (session_id, organization_id, location_id, profile_id)
     references public.attendance_sessions (id, organization_id, location_id, profile_id) on delete restrict,
+  foreign key (location_id, organization_id)
+    references public.locations (id, organization_id) on delete restrict,
   check ((outcome = 'retrying') = (review_state is null)),
   check (outcome <> 'closed' or recorded_out_at is not null),
   check (outcome <> 'exception' or reason_code is not null)
@@ -483,6 +486,9 @@ begin
       if date_part('second', v_dl) <> 0 or (v_fb is not null and date_part('second', v_fb) <> 0) then
         raise exception 'Times are set to the minute' using errcode = '22023';
       end if;
+      if v_dl >= time '24:00:00' or (v_fb is not null and v_fb >= time '24:00:00') then
+        raise exception 'Times must be within one day (before 24:00)' using errcode = '22023';
+      end if;
       if v_fb is not null and v_fb > v_dl then
         raise exception 'The recorded clock-out time cannot be later than the execution deadline' using errcode = '22023';
       end if;
@@ -529,7 +535,9 @@ begin
       order by x.effective_from desc, x.revision desc limit 1;
     select coalesce(nullif(i ->> 'deadline', '')::time, '23:59'::time) into v_new_deadline
       from jsonb_array_elements(p_schedule) i where (i ->> 'weekday')::smallint = extract(isodow from v_today)::smallint;
-    v_eff := case when v_local_time < coalesce(v_cur_deadline, v_new_deadline) then v_today else v_today + 1 end;
+    -- A revision may take effect today only while BOTH today's current and new deadlines are still
+    -- ahead; otherwise lowering a deadline could retroactively close people who are still working.
+    v_eff := case when v_local_time < least(coalesce(v_cur_deadline, v_new_deadline), v_new_deadline) then v_today else v_today + 1 end;
     insert into public.kiosk_auto_clock_out_schedule (location_id, revision, weekday, fallback_time, deadline_time, effective_from)
     select v_loc, v_rev, (i ->> 'weekday')::smallint, nullif(i ->> 'fallback', '')::time,
       coalesce(nullif(i ->> 'deadline', '')::time, '23:59'::time), v_eff
@@ -678,12 +686,24 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('attendance:' || it.organization_id::text || ':' || it.profile_id::text, 0));
   select * into it from public.kiosk_auto_clock_out_items where id = p_item_id for update;
   if it.review_state is distinct from 'open' then
+    -- A retry of the call that already succeeded replays its result instead of failing.
+    if it.resolved_by is not distinct from v_actor and (
+         exists (select 1 from public.attendance_events e
+                 where e.session_id = it.session_id and e.idempotency_key = 'autoreview:' || v_key)
+         or (it.review_state = 'acknowledged' and p_action = 'acknowledge' and it.resolution_note is not distinct from v_reason)) then
+      return jsonb_build_object('itemId', it.id, 'reviewState', it.review_state, 'replayed', true);
+    end if;
     raise exception 'This item was already resolved' using errcode = '55000';
   end if;
   select * into s from public.attendance_sessions where id = it.session_id for update;
 
   if p_action = 'acknowledge' then
-    if it.outcome = 'closed' and s.status = 'auto_clocked_out' then
+    -- Once a payroll period exists the close can no longer be confirmed or corrected here, so a
+    -- person may acknowledge it (it stays unapproved for payroll and is settled in the web app).
+    if it.outcome = 'closed' and s.status = 'auto_clocked_out'
+       and not private.payroll_month_frozen(s.organization_id, s.profile_id,
+         least(s.service_date, (s.clock_in_at at time zone v_tz)::date),
+         greatest(s.service_date, (coalesce(s.clock_out_at, s.clock_in_at) at time zone v_tz)::date)) then
       raise exception 'Confirm or correct the automatic clock-out instead' using errcode = '55000';
     end if;
     v_new_state := 'acknowledged';

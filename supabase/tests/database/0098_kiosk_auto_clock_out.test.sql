@@ -143,6 +143,8 @@ select is(jsonb_array_length(public.kiosk_management_auto_settings_read(repeat('
 select pg_temp.like_(pg_temp.err($$select public.kiosk_management_auto_settings_write(repeat('1',64),repeat('a',64),true,'[]'::jsonb,0)$$), '22023|%', 'schedule must have seven rows');
 select pg_temp.like_(pg_temp.err($$select public.kiosk_management_auto_settings_write(repeat('1',64),repeat('a',64),true,pg_temp.sched('23:30','23:00'),0)$$), '22023|%', 'fallback later than deadline rejected');
 select pg_temp.like_(pg_temp.err($$select public.kiosk_management_auto_settings_write(repeat('1',64),repeat('a',64),true,pg_temp.sched('25:00'),0)$$), '22023|%', 'invalid time rejected');
+select pg_temp.like_(pg_temp.err($$select public.kiosk_management_auto_settings_write(repeat('1',64),repeat('a',64),true,pg_temp.sched('22:00','24:00'),0)$$), '22023|%', 'a deadline of 24:00 (next day) is rejected');
+select pg_temp.like_(pg_temp.err($$insert into public.kiosk_auto_clock_out_schedule(location_id, revision, weekday, fallback_time, deadline_time, effective_from) values ('00000000-0000-4000-8000-0000098b0001', 99, 1, null, '24:00', '2000-01-01')$$), '23514|%', 'the table also refuses a next-day deadline');
 select pg_temp.like_(pg_temp.err($$select public.kiosk_management_auto_settings_write(repeat('1',64),repeat('a',64),true,pg_temp.sched('22:00:30'),0)$$), '22023|%', 'seconds rejected');
 select pg_temp.like_(pg_temp.err($$select public.kiosk_management_auto_settings_write(repeat('1',64),repeat('a',64),true,(select jsonb_agg(jsonb_build_object('weekday',1,'fallback','22:00','deadline','23:59')) from generate_series(1,7)),0)$$), '22023|%', 'duplicate weekdays rejected');
 select pg_temp.like_(pg_temp.err($$select public.kiosk_management_auto_settings_write(repeat('1',64),repeat('a',64),true,pg_temp.sched(null),0)$$), '22023|%', 'cannot enable without any recorded time');
@@ -164,6 +166,8 @@ select is(public.kiosk_management_auto_settings_write(repeat('1', 64), repeat('a
 select is((select count(*)::int from public.kiosk_auto_clock_out_schedule where location_id = '00000000-0000-4000-8000-0000098b0001'), 14, 'history keeps the earlier revision');
 select is((select (e ->> 'fallback') from jsonb_array_elements(public.kiosk_management_auto_settings_read(repeat('1', 64), repeat('a', 64)) -> 'schedule') e where e ->> 'weekday' = '5'), '23:00', 'read returns the newest values');
 select is((select count(*)::int from public.audit_events where action = 'kiosk_auto_clock_out_settings_changed' and location_id = '00000000-0000-4000-8000-0000098b0001'), 4, 'each real change is audited once');
+select is(public.kiosk_management_auto_settings_write(repeat('1', 64), repeat('a', 64), true, pg_temp.sched('00:00', '00:00'), 4) ->> 'scheduleChanged', 'true', 'a schedule whose deadline has already passed today is accepted');
+select is((select min(effective_from) from public.kiosk_auto_clock_out_schedule where location_id = '00000000-0000-4000-8000-0000098b0001' and revision = 5), (now() at time zone 'America/Chicago')::date + 1, 'a lowered deadline never takes effect retroactively today');
 
 -- external workspace: owner switches to it
 select ok(public.kiosk_management_command(repeat('1', 64), repeat('a', 64), 'switch', '00000000-0000-4000-8000-0000098b0004') is not null, 'owner switches to the external workspace');
@@ -417,6 +421,7 @@ select is((select count(*)::int from public.attendance_events where session_id =
 select is((select actor_profile_id from public.attendance_events where session_id = pg_temp.sid('r1') and metadata ->> 'kind' = 'auto_clock_out_review'), pg_temp.u(2), 'the confirmation is attributed to the manager');
 select is((select review_state || '/' || resolved_by::text from public.kiosk_auto_clock_out_items where id = (select r1 from itm)), 'confirmed/' || pg_temp.u(2)::text, 'item records who confirmed');
 select pg_temp.like_(pg_temp.err(format($q$select public.kiosk_management_auto_review_resolve(repeat('1',64),repeat('a',64),%s,'confirm',1,null,null,'resolve-aaaa-0004')$q$, (select r1 from itm))), '55000|%', 'a resolved item cannot be resolved again');
+select is(public.kiosk_management_auto_review_resolve(repeat('2', 64), repeat('b', 64), (select r1 from itm), 'confirm', 1, null, null, 'resolve-aaaa-0003') ->> 'replayed', 'true', 'retrying a call that already succeeded replays its result');
 select is((select (j ->> 'autoClosed')::boolean from jsonb_array_elements(public.kiosk_management_attendance_read(repeat('1', 64), repeat('a', 64), (select y - 2 from cal), (select y + 1 from cal)) -> 'sessions') j where j ->> 'id' = pg_temp.sid('r1')::text), true, 'the automatic close is still counted after confirmation');
 
 -- correct
@@ -431,6 +436,7 @@ select ok((select count(*) >= 1 from public.attendance_events where session_id =
 select is((select corrected_clock_out_at from public.kiosk_auto_clock_out_items where id = (select r7 from itm)), pg_temp.at((select y from cal) || ' 21:30', 'America/Chicago'), 'item remembers the corrected value');
 select is(auth.uid(), null::uuid, 'no identity leaks after a correction');
 
+select pg_temp.like_(pg_temp.err(format($q$select public.kiosk_management_auto_review_resolve(repeat('1',64),repeat('a',64),%s,'acknowledge',null,null,'Looks fine','resolve-aaaa-0008')$q$, (select r9 from itm))), '55000|%', 'an automatic close must be confirmed or corrected, not just acknowledged');
 -- payroll lock established after the automatic clock-out cannot be bypassed
 insert into public.payroll_periods(organization_id, neon_user_id, period_month, hours_snapshot, rate_cents_snapshot, gross_cents, status, generated_at, generated_by, attendance_source)
 values ('00000000-0000-4000-8000-0000098a0001', 98129, date_trunc('month', (select y from cal))::date, 40, 2000, 80000, 'locked', now(), pg_temp.u(1), 'external_neon');
@@ -440,7 +446,9 @@ select is((select status::text from public.attendance_sessions where id = pg_tem
 select is((select (j ->> 'payrollFrozen')::boolean from jsonb_array_elements(public.kiosk_management_auto_review_read(repeat('1', 64), repeat('a', 64)) -> 'items') j where j ->> 'sessionId' = pg_temp.sid('r9')::text), true, 'the inbox flags the locked month');
 
 -- acknowledge
-select pg_temp.like_(pg_temp.err(format($q$select public.kiosk_management_auto_review_resolve(repeat('1',64),repeat('a',64),%s,'acknowledge',null,null,'Looks fine','resolve-aaaa-0008')$q$, (select r9 from itm))), '55000|%', 'an automatic close must be confirmed or corrected, not just acknowledged');
+select is(public.kiosk_management_auto_review_resolve(repeat('1', 64), repeat('a', 64), (select r9 from itm), 'acknowledge', null, null, 'Settled in the web app', 'resolve-aaaa-0013') ->> 'reviewState', 'acknowledged', 'a close in a locked payroll month can be acknowledged');
+select is((select status::text from public.attendance_sessions where id = pg_temp.sid('r9')), 'auto_clocked_out', 'acknowledging a locked close leaves it payroll-unapproved');
+select is(public.kiosk_management_auto_review_resolve(repeat('1', 64), repeat('a', 64), (select r9 from itm), 'acknowledge', null, null, 'Settled in the web app', 'resolve-aaaa-0013') ->> 'replayed', 'true', 'an acknowledgement retry replays its result');
 select pg_temp.like_(pg_temp.err(format($q$select public.kiosk_management_auto_review_resolve(repeat('1',64),repeat('a',64),%s,'acknowledge',null,null,'','resolve-aaaa-0009')$q$, (select r2 from itm))), '22023|%', 'acknowledging needs a note');
 select is(public.kiosk_management_auto_review_resolve(repeat('2', 64), repeat('b', 64), (select r2 from itm), 'acknowledge', null, null, 'Reviewed with the employee', 'resolve-aaaa-0010') ->> 'reviewState', 'acknowledged', 'an exception can be acknowledged');
 select is((select status::text from public.attendance_sessions where id = pg_temp.sid('r2')), 'active', 'acknowledging never rewrites attendance');

@@ -5,7 +5,7 @@ import {
   csvField,
   employeeSummaries,
   inRange,
-  isAutoClosed,
+  autoClockOutLabel,
   isOpen,
   needsBreakReview,
   workedSeconds,
@@ -58,15 +58,7 @@ export function buildShiftsCsv(
         s.serviceDate,
         formatLocalTime(s.clockInAt, timeZone),
         s.clockOutAt ? formatLocalTime(s.clockOutAt, timeZone) : "",
-        isOpen(s)
-          ? "Open"
-          : isAutoClosed(s)
-            ? s.autoReview === "open"
-              ? "Auto clock-out (needs review)"
-              : s.autoReview
-                ? "Auto clock-out (reviewed)"
-                : "Auto clock-out"
-            : "Completed",
+        isOpen(s) ? "Open" : (autoClockOutLabel(s) ?? "Completed"),
         hoursText(workedSeconds(s, nowMs)),
         isOpen(s) ? "" : hoursText(s.netPayableSeconds),
         needsBreakReview(s) ? "Yes" : "No",
