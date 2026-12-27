@@ -1,3 +1,18 @@
+# V2.0.14 Phase 4 — Production RELEASED; scheduler and switches OFF
+
+- [x] Backup, isolated restore, 105 to 108 rehearsal
+- [x] Production migrations 106, 107, 108 applied and reconciled (ledger 108)
+- [x] PR #371 merged to main (`4927f69f`), Vercel Production READY, unauthenticated smoke PASS
+- [ ] Owner authenticated Production smoke (see HANDOFF "Phase 4 release record")
+- [ ] Approvals 3 and 4 (scheduler, global switch) and 5 (workspace): NOT granted; do nothing until the owner decides
+- Issue #366 stays OPEN.
+
+## Current State & Next Step
+
+Production: ledger 108, global switch OFF, no `kiosk_auto_clock_out` job, 0 workspaces enabled. Next: wait for the owner's smoke result and a separate decision. Do not register the job or enable anything without explicit approval. Do not push more code or docs to `main`.
+
+---
+
 # V2.0.14 Phase 3 — Automatic clock-out — HOSTED DEV ACCEPTED, MERGING TO DEVELOPMENT
 
 Branch `feature/v2-0-14-p3-auto-clock-out` (worktree `.tmp/v2-0-14-p3`), one PR to `development`. Owner approved plan + D-1..D-9 on 2026-12-27. Issue #366 stays OPEN (Phase 4). Do not touch Production or `main`.

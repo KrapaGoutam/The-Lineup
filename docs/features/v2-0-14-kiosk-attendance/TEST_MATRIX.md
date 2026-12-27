@@ -57,3 +57,20 @@ Local results are recorded separately from approval-dependent hosted acceptance.
 | 34  | Build              | Cold `next build --webpack` with `CI=1`                                                                                                                                                                                                                                   | build                  | Local PASS                                                                                                                                                                      |
 | 35  | Hosted             | Real `pg_cron` execution on hosted DEV, synthetic workspace only, stale-session negative case on a second synthetic organization, post-test disablement and unscheduling                                                                                                  | real                   | PASS 2026-12-27: 4 real pg_cron ticks on the primary workspace plus the stale-session and not-yet-effective cases, all deactivated afterwards (see HANDOFF.md, Hosted DEV gate) |
 | 36  | Screen reader      | NVDA / VoiceOver pass                                                                                                                                                                                                                                                     | manual                 | NOT RUN (manual script in HANDOFF.md)                                                                                                                                           |
+
+## Phase 4 rows (Production release, 2026-12-27)
+
+| Check                                                                                   | Result                                          |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Encrypted Production backup, round trip, zero drift                                     | PASS                                            |
+| Isolated restore (111 tables, 9,798 rows, FK orphans 0)                                 | PASS                                            |
+| Rehearsal 105 to 108, schema parity with DEV, scheduler/kill-switch probe (rolled back) | PASS                                            |
+| Production migrations 106, 107, 108 applied and verified step by step                   | PASS (ledger 108)                               |
+| Production data reconciliation against backup                                           | PASS (only system actor and ledger rows differ) |
+| npm audit on release candidate (full and runtime)                                       | PASS (0)                                        |
+| Release PR #371 CI (application, migrations-and-policies, browser-smoke)                | PASS                                            |
+| Vercel Production deployment on `4927f69f`                                              | PASS (READY)                                    |
+| Unauthenticated read-only Production smoke                                              | PASS                                            |
+| Authenticated Production management smoke                                               | PENDING (owner)                                 |
+| Scheduler registration / global switch / workspace activation                           | NOT RUN (not authorized)                        |
+| NVDA / VoiceOver, physical printer                                                      | NOT RUN                                         |
