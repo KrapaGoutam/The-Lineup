@@ -61,7 +61,9 @@ export function TimelineView({ att }: AttendanceViewProps) {
           <ChevronLeft aria-hidden="true" />
         </Button>
         <div className="flex flex-col gap-1">
-          <Label htmlFor="tl-date">Date</Label>
+          <Label className="text-[#f6f3ed]" htmlFor="tl-date">
+            Date
+          </Label>
           <Input
             id="tl-date"
             type="date"
@@ -90,7 +92,12 @@ export function TimelineView({ att }: AttendanceViewProps) {
           Nobody was on the clock on this day.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#141416] p-3">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Timeline"
+          className="overflow-x-auto rounded-2xl border border-white/10 bg-[#141416] p-3"
+        >
           <div className="min-w-[44rem]">
             <div
               className="relative ml-32 h-6 border-b border-white/10 text-[10px] text-[#aaa7a1]"

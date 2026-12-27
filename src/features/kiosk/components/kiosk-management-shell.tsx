@@ -260,6 +260,7 @@ export function KioskManagementShell({
           <ManagementWorkspace
             key={state.locationId}
             state={state}
+            hydrated={hydrated}
             onExpired={() => {
               setState(null);
               setError("Management session expired. Sign in again.");

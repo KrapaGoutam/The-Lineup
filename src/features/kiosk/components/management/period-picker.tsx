@@ -60,7 +60,9 @@ export function PeriodPicker({
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div className="flex min-w-44 flex-col gap-1">
-        <Label htmlFor={`${idPrefix}-period`}>Period</Label>
+        <Label className="text-[#f6f3ed]" htmlFor={`${idPrefix}-period`}>
+          Period
+        </Label>
         <Select
           id={`${idPrefix}-period`}
           value={value.type}
@@ -75,7 +77,9 @@ export function PeriodPicker({
       </div>
       {value.type === "month" && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`${idPrefix}-month`}>Month</Label>
+          <Label className="text-[#f6f3ed]" htmlFor={`${idPrefix}-month`}>
+            Month
+          </Label>
           <Input
             id={`${idPrefix}-month`}
             type="month"
@@ -90,7 +94,9 @@ export function PeriodPicker({
       {value.type === "custom" && (
         <>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${idPrefix}-start`}>From</Label>
+            <Label className="text-[#f6f3ed]" htmlFor={`${idPrefix}-start`}>
+              From
+            </Label>
             <Input
               id={`${idPrefix}-start`}
               type="date"
@@ -99,7 +105,9 @@ export function PeriodPicker({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${idPrefix}-end`}>To (inclusive)</Label>
+            <Label className="text-[#f6f3ed]" htmlFor={`${idPrefix}-end`}>
+              To (inclusive)
+            </Label>
             <Input
               id={`${idPrefix}-end`}
               type="date"

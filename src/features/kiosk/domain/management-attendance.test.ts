@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  autoClockOutLabel,
   clockOutCandidates,
   computeDashboard,
   csvField,
@@ -310,6 +311,52 @@ describe("dashboard metrics", () => {
     expect(m.automaticClockOutsEnabled).toBe(false);
   });
 
+  it("counts persisted automatic clock-outs even after review, and separates the waiting ones", () => {
+    const auto = [
+      session({
+        status: "auto_clocked_out",
+        autoClosed: true,
+        autoReview: "open",
+      }),
+      // A confirmed one is payroll-trusted "completed" but is still an automatic clock-out.
+      session({
+        status: "completed",
+        autoClosed: true,
+        autoReview: "confirmed",
+      }),
+      session({ status: "completed" }),
+      session({ status: "voided", autoClosed: true, autoReview: "open" }),
+    ];
+    const p = computeDashboard(
+      auto,
+      { start: "2026-12-10", end: "2026-12-10" },
+      NOW,
+      TODAY,
+      true,
+    ).period;
+    expect(p.automaticClockOuts).toBe(2);
+    expect(p.automaticClockOutsAwaitingReview).toBe(1);
+    expect(p.automaticClockOutsEnabled).toBe(true);
+  });
+
+  it("keeps showing history after the workspace turns automation off", () => {
+    const p = computeDashboard(
+      [
+        session({
+          status: "completed",
+          autoClosed: true,
+          autoReview: "confirmed",
+        }),
+      ],
+      { start: "2026-12-10", end: "2026-12-10" },
+      NOW,
+      TODAY,
+      false,
+    ).period;
+    expect(p.automaticClockOuts).toBe(1);
+    expect(p.automaticClockOutsEnabled).toBe(false);
+  });
+
   it("live working time removes the running break", () => {
     const b = sessions[1];
     // On the clock since 14:00Z, break since 17:30Z, now 18:00Z => 4h elapsed - 30m break.
@@ -508,5 +555,28 @@ describe("csvField", () => {
     expect(csvField("-5")).toBe("'-5");
     expect(csvField(-5)).toBe("-5");
     expect(csvField("plain")).toBe("plain");
+  });
+});
+
+describe("autoClockOutLabel", () => {
+  it("is shared wording for CSV and print and distinguishes review state", () => {
+    expect(autoClockOutLabel(session())).toBeNull();
+    expect(
+      autoClockOutLabel(
+        session({ status: "auto_clocked_out", autoReview: "open" }),
+      ),
+    ).toBe("Auto clock-out (needs review)");
+    expect(
+      autoClockOutLabel(
+        session({
+          status: "completed",
+          autoClosed: true,
+          autoReview: "confirmed",
+        }),
+      ),
+    ).toBe("Auto clock-out (reviewed)");
+    expect(autoClockOutLabel(session({ status: "auto_clocked_out" }))).toBe(
+      "Auto clock-out",
+    );
   });
 });

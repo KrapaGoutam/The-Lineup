@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  AUTOMATIC_CLOCK_OUT_ENABLED,
   OVERDUE_AFTER_HOURS,
   computeDashboard,
   resolvePeriod,
@@ -37,6 +36,22 @@ function Metric({
   );
 }
 
+function automaticNote(p: {
+  automaticClockOuts: number;
+  automaticClockOutsAwaitingReview: number;
+  automaticClockOutsEnabled: boolean;
+}): string | undefined {
+  const waiting = p.automaticClockOutsAwaitingReview;
+  const base = waiting > 0 ? `${waiting} awaiting review. ` : "";
+  if (!p.automaticClockOutsEnabled)
+    return p.automaticClockOuts > 0
+      ? `${base}Automatic clock-out is now turned off for this workspace.`
+      : "Automatic clock-out is turned off for this workspace";
+  return waiting > 0
+    ? `${base}Review them in Automatic Clock-Out Review.`
+    : "Shifts closed at the recorded time. Nothing waiting for review.";
+}
+
 export function DashboardView({ att }: AttendanceViewProps) {
   const [selection, setSelection] = React.useState<PeriodSelection>({
     type: "today",
@@ -58,6 +73,7 @@ export function DashboardView({ att }: AttendanceViewProps) {
           period,
           Date.parse(data.now),
           data.today,
+          data.autoEnabled,
         )
       : null;
 
@@ -130,17 +146,12 @@ export function DashboardView({ att }: AttendanceViewProps) {
               scope="Period"
               label="Automatic Clock-Outs"
               value={
-                AUTOMATIC_CLOCK_OUT_ENABLED ||
+                metrics.period.automaticClockOutsEnabled ||
                 metrics.period.automaticClockOuts > 0
                   ? String(metrics.period.automaticClockOuts)
-                  : "Not enabled yet"
+                  : "Off"
               }
-              note={
-                AUTOMATIC_CLOCK_OUT_ENABLED ||
-                metrics.period.automaticClockOuts > 0
-                  ? undefined
-                  : "Automatic clock-out is not turned on for this workspace"
-              }
+              note={automaticNote(metrics.period)}
             />
           </div>
           <p className="text-xs text-[#aaa7a1]">

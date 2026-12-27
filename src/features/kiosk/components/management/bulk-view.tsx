@@ -414,7 +414,9 @@ function AddPanel({
             className="grid grid-cols-2 items-end gap-2 rounded-xl border border-white/10 bg-[#0f0f11] p-3 sm:grid-cols-[2fr_1.2fr_1fr_1fr_auto]"
           >
             <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
-              <Label htmlFor={`ba-e-${r.id}`}>Row {i + 1} employee</Label>
+              <Label className="text-[#f6f3ed]" htmlFor={`ba-e-${r.id}`}>
+                Row {i + 1} employee
+              </Label>
               <Select
                 id={`ba-e-${r.id}`}
                 value={r.profileId}
@@ -429,7 +431,9 @@ function AddPanel({
               </Select>
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`ba-d-${r.id}`}>Date</Label>
+              <Label className="text-[#f6f3ed]" htmlFor={`ba-d-${r.id}`}>
+                Date
+              </Label>
               <Input
                 id={`ba-d-${r.id}`}
                 type="date"
@@ -439,7 +443,9 @@ function AddPanel({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`ba-i-${r.id}`}>In</Label>
+              <Label className="text-[#f6f3ed]" htmlFor={`ba-i-${r.id}`}>
+                In
+              </Label>
               <Input
                 id={`ba-i-${r.id}`}
                 type="time"
@@ -448,7 +454,9 @@ function AddPanel({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`ba-o-${r.id}`}>Out</Label>
+              <Label className="text-[#f6f3ed]" htmlFor={`ba-o-${r.id}`}>
+                Out
+              </Label>
               <Input
                 id={`ba-o-${r.id}`}
                 type="time"
@@ -486,7 +494,7 @@ function AddPanel({
         </Button>
       </div>
       <div className="flex flex-col gap-1">
-        <Label htmlFor="ba-reason">
+        <Label className="text-[#f6f3ed]" htmlFor="ba-reason">
           Reason for all rows (recorded in the audit trail)
         </Label>
         <Input
@@ -683,7 +691,12 @@ function PickPanel({
                 {mode === "update" && picked.has(s.id) && !s.payrollFrozen && (
                   <div className="flex items-end gap-2">
                     <div className="flex flex-col gap-1">
-                      <Label htmlFor={`bu-i-${s.id}`}>In</Label>
+                      <Label
+                        className="text-[#f6f3ed]"
+                        htmlFor={`bu-i-${s.id}`}
+                      >
+                        In
+                      </Label>
                       <Input
                         id={`bu-i-${s.id}`}
                         type="time"
@@ -701,7 +714,12 @@ function PickPanel({
                     </div>
                     {outParts && (
                       <div className="flex flex-col gap-1">
-                        <Label htmlFor={`bu-o-${s.id}`}>Out</Label>
+                        <Label
+                          className="text-[#f6f3ed]"
+                          htmlFor={`bu-o-${s.id}`}
+                        >
+                          Out
+                        </Label>
                         <Input
                           id={`bu-o-${s.id}`}
                           type="time"
@@ -726,7 +744,7 @@ function PickPanel({
         </ul>
       )}
       <div className="flex flex-col gap-1">
-        <Label htmlFor={`bulk-${mode}-reason`}>
+        <Label className="text-[#f6f3ed]" htmlFor={`bulk-${mode}-reason`}>
           Reason for all selected shifts (recorded in the audit trail)
         </Label>
         <Input
