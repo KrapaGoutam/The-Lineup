@@ -1,3 +1,20 @@
+# V2.0.14 Phase 3 — Automatic clock-out — IMPLEMENTED LOCALLY, AWAITING HOSTED AUTHORIZATION
+
+Branch `feature/v2-0-14-p3-auto-clock-out` (worktree `.tmp/v2-0-14-p3`), one PR to `development`. Owner approved plan + D-1..D-9 on 2026-12-27. Issue #366 stays OPEN (Phase 4). Do not touch Production or `main`.
+
+- [x] D-7 dependency security: PR #369 merged first (audit 0)
+- [x] Batch A: migration `20261228090000`, pgTAP 0098 (234), engine, review RPCs
+- [x] Batch B: owner Settings, copy, preview, review inbox, dashboard, chips, CSV, print
+- [x] Batch C local: check, Vitest 4,952, pgTAP 101 files / 5,144, cold webpack build, Playwright 30/30, axe + keyboard, independent security review (five P2 fixed)
+- [ ] Push + draft PR, exact-head CI
+- [ ] Consolidated hosted DEV authorization (package in HANDOFF.md) then: backup, isolated rehearsal, apply (ledger 107 to 108), real pg_cron acceptance, disable/unschedule, development merge
+
+## Current State & Next Step
+
+All code and docs are committed locally. Next: push the branch, open the draft PR, wait for exact-head CI, then STOP and present the hosted authorization package from `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`. Untracked harness `tests/hosted-p3/` must not be committed. Local test stack: `.tmp/p3-db` (ports 58440-58449).
+
+---
+
 # V2.0.14 Phase 2 — Kiosk Attendance Management — HOSTED DEV ACCEPTED, MERGING TO DEVELOPMENT
 
 Plan approved by owner 2026-12-21 (decisions D-1..D-4 in docs/features/v2-0-14-kiosk-attendance/DECISIONS.md once written). Branch `feature/v2-0-14-p2-attendance-management`, worktree `.tmp/v2-0-14-p2`, issue #366 stays OPEN (Phases 3-4 remain). Phase 1 merged earlier. No hosted/Production change is authorized yet.

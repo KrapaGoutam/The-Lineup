@@ -22,3 +22,13 @@ See [HANDOFF.md](HANDOFF.md) for evidence and next steps.
 | Hosted DEV  | NOT started. Migration `20261221090000`, Vercel Preview secret and a synthetic acceptance organization each need the owner's consolidated authorization                                     |
 | PROD        | Ledger 105, unchanged                                                                                                                                                                       |
 | Phase 3 / 4 | Not started                                                                                                                                                                                 |
+
+## Phase 3 update (2026-12-27)
+
+| Item        | State                                                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 3     | Implemented locally on `feature/v2-0-14-p3-auto-clock-out`; plan and D-1..D-9 approved by owner 2026-12-27; dependency security merged first (PR #369, audit 0) |
+| Local gates | check PASS; Vitest 4,952; pgTAP 101 files / 5,144 / 0 failures; cold webpack build PASS; Playwright 30/30 (desktop, WebKit tablet, mobile); axe 0 violations    |
+| Review      | Independent read-only security review: no P0/P1; five P2 fixed, two accepted and documented                                                                     |
+| Hosted DEV  | NOT started. Migration `20261228090000`, scheduler registration, switches, synthetic users need the consolidated owner authorization (HANDOFF.md)               |
+| PROD        | Ledger 105, unchanged. `main` untouched. Phase 4 not started                                                                                                    |

@@ -1,5 +1,9 @@
 # Project Status & Milestone Tracker
 
+## V2.0.14 Kiosk Attendance Management - Phase 3 automatic clock-out built locally, awaiting hosted authorization
+
+Owner-approved (2026-12-27) automatic clock-out: one migration (`20261228090000`) with a bounded single-flight engine that closes forgotten shifts at the recorded fallback time on the service date, routes unsafe cases (open break, frozen payroll, stale, implausible) to a review inbox, and leaves every close payroll-unapproved until a person confirms or corrects it. Owner-only weekly schedule, copy to days and dry run; owner and enabled manager review inbox. The migration registers no scheduler and enables nothing; activation needs the job, the global switch and the workspace switch. Dependency security shipped first (#369, audit 0). Local: pgTAP 101 files / 5,144, Vitest 4,952, real-stack Playwright 30/30, axe clean, independent security review with five P2 fixes. Hosted DEV, the real `pg_cron` run, and the development merge wait for the consolidated owner authorization. Production and Phase 4 untouched. See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.
+
 ## V2.0.14 Kiosk Attendance Management - Phase 2 accepted on hosted DEV, merging to development
 
 Management workspace (Dashboard, Calendar, Timeline, Attendance with print/CSV, Bulk management), guarded attendance functions and the atomic PIN-attempt limiter. Backup, isolated rehearsal and the migration `20261221090000` are done: DEV ledger 107, PROD 105 untouched. 21-check hosted acceptance passed on the candidate Preview. Phases 3-4 not started. Open: reviewed risk decision on dev-tooling `npm audit` advisories before the final Production release; screen-reader and real-device print passes. See `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md`.

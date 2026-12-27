@@ -62,3 +62,40 @@ Implement only Phase 1 (P1-C to P1-H) of `docs/features/v2-0-14-kiosk-attendance
 **Not covered.** Screen-reader pass and real-device print (control verified enabled, print output not inspected); the external-attendance workspace "not available" state on hosted DEV (pgTAP only); automatic clock-out (Phase 3). Carry these into Phase 3 acceptance.
 
 **Next.** Merge PR #368 into `development`. Phase 3 (automatic clock-out, review inbox, settings, scheduling) and Phase 4 (Production) are not started; issue #366 stays open.
+
+## Phase 3 — Automatic clock-out (branch `feature/v2-0-14-p3-auto-clock-out`, one PR to `development`)
+
+**Built.** One forward-only migration `20261228090000_kiosk_auto_clock_out.sql` (design in [ARCHITECTURE.md](ARCHITECTURE.md), decisions in [DECISIONS.md](DECISIONS.md)): five tables, system actor, shared evaluator, bounded single-flight engine, explicit `pg_cron` registration function (never called by the migration), five service-only RPCs, and a replaced `kiosk_management_attendance_read` that also returns the persisted automatic-close facts. App: owner Settings panel (weekly editor, copy to days, enable switch, dry-run preview), "Auto clock-out review" inbox for owners and enabled managers, dashboard card from persisted data, chips, CSV and print notes. Dependency security shipped first in PR #369 (merged, `npm audit` 0).
+
+**Evidence (all local).** See [TEST_MATRIX.md](TEST_MATRIX.md) rows 23-34: pgTAP 101 files / 5,144 assertions / 0 failures on a clean reset; Vitest 4,952 passed; `npm run check` clean; cold webpack build; real-stack Playwright 30/30 (desktop, WebKit tablet, mobile); axe 0 violations plus keyboard/focus checks.
+
+**Independent security review** (read-only subagent, no P0/P1). Fixed: P2 lowered deadline applied retroactively today; P2 `24:00` accepted; P2 a close in a locked payroll month could never be resolved (now acknowledgeable, stays unapproved); P2 resolve retry returned an error (now replays); P2 database messages passed to the browser (now a curated list). Accepted and documented: a session opened after enablement but before the first revision's `effective_from` is skipped with `NOT_EFFECTIVE` (it appears in the owner's preview, not the inbox); a microsecond-wide window where a disable committed mid-tick lets one in-flight close finish (the engine re-checks under the employee lock).
+
+**Defects found while closing the Phase 1/2 acceptance carry-forward.** (1) Labels and dialog Cancel buttons used a theme-dependent colour on the fixed dark shell: unreadable in a light system scheme (axe color-contrast, Dashboard, Attendance, Timeline, Bulk, all dialogs). (2) Horizontally scrollable tables were not keyboard-focusable. Both fixed in this PR.
+
+**Known behaviour to remember.** The kiosk "Payable" figure for an automatic close is the time-based figure; payroll itself keeps the shift unapproved until a person confirms it, and the Note/chip says so.
+
+### Hosted DEV authorization package (NOT executed; waits for the owner)
+
+Nothing below has been done. Production, `main` and Phase 4 are not involved.
+
+1. **Migration.** `supabase/migrations/20261228090000_kiosk_auto_clock_out.sql`, SHA-256 `6e9ea14f5c119cd7b4f8670e4402a578a86c5bab7838cf328e8b8cb9ae4ddfd4` (valid for the reviewed head; re-checked before apply). DEV ledger 107 → 108. PROD stays 105.
+2. **Safety.** Fresh DPAPI-encrypted DEV backup in a new folder `V2-0-14-P3-<date>` under `%LOCALAPPDATA%\TheLineup-DEV-Backups`, isolated network-less restore and rehearsal of the migration on the populated clone (digest comparison, grants, pgTAP 0098), then CLI dry run listing exactly this one migration.
+3. **Apply** to DEV only. Verify: migration registers no job; global switch off; no settings rows; real DEV workspaces untouched.
+4. **Scheduler.** Register the `pg_cron` job (`private.kiosk_auto_clock_out_set_job(true)`), switch the global control on **only for the acceptance window**, enable one synthetic workspace only.
+5. **Fixtures.** Reuse `P2ACC-3a294d0a` (+ its foreign organization). Create four synthetic users (owner, manager, two employees) there. Use `P2ACC-8ff4e32e` (three stale open sessions from earlier harness runs) for the **negative** case: with it disabled nothing is closed; enabling it must route those sessions to review, never close them. No real organization is modified.
+6. **Intended synthetic mutations.** Settings edits and enablement on the synthetic workspace; two or three synthetic open shifts created with back-dated clock-in via the harness; the real scheduled run closes them at the recorded time; review confirm and correct; an open-break exception; a manual clock-out before the run. Attendance rows are immutable, so these remain as labelled synthetic data.
+7. **Real scheduler proof.** Wait for the actual `pg_cron` job to run (≤ about 5 minutes); no manual invocation counts. Read `cron.job_run_details` and the run evidence rows.
+8. **Afterwards.** Disable the synthetic workspace, switch the global control off, unregister the job, and record exactly which jobs remain (the two existing retention jobs) and every switch state.
+9. **Development merge** only after all of the above pass and exact-head CI is green. No Production step.
+
+### Manual screen-reader script (NVDA / VoiceOver — not run)
+
+1. Sign in to management. Open **Settings**: the heading "Automatic clock-out" is announced; the table has a caption and column headers "Recorded as clock-out" and "Checked at"; each time input announces its weekday and purpose.
+2. Toggle the switch: announced as a switch, On/Off. Press **Copy to…**: announced collapsed/expanded; the checkbox group is announced with its legend.
+3. Enter a recorded time later than the check time: the error text is announced with the field.
+4. Open **Auto clock-out review**: each card announces employee, date and state; **Confirm** and **Correct time…** announce the employee and date. Open Correct: focus moves into the dialog, Esc closes it and focus returns to the button.
+
+## Codex build prompt
+
+Phase 3 is implemented by Claude under the owner's limited exception. Do not change it; if you resume, only complete the hosted gate above after explicit owner authorization, follow `docs/features/v2-0-14-kiosk-attendance/`, make no scope changes, and run the repository quality gate before any push.
