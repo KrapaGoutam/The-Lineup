@@ -1,15 +1,13 @@
-# V2.0.14 Phase 4 — Production RELEASED; scheduler and switches OFF
+# V2.0.14 Phase 4 — COMPLETE (Production released, scheduler ON, 0 workspaces)
 
-- [x] Backup, isolated restore, 105 to 108 rehearsal
-- [x] Production migrations 106, 107, 108 applied and reconciled (ledger 108)
-- [x] PR #371 merged to main (`4927f69f`), Vercel Production READY, unauthenticated smoke PASS
-- [ ] Owner authenticated Production smoke (see HANDOFF "Phase 4 release record")
-- [ ] Approvals 3 and 4 (scheduler, global switch) and 5 (workspace): NOT granted; do nothing until the owner decides
-- Issue #366 stays OPEN.
+- [x] Phases 1-3 merged; Phase 4 backup, restore, rehearsal, migrations (ledger 108), PR #371 (main 4927f69f), Vercel READY
+- [x] Owner authenticated smoke confirmed; approvals 3 and 4 executed; two real no-op ticks (137, 138)
+- [x] Issue #366 closed
+- Approval 5 (any workspace) NOT granted: owner enables a location via Settings.
 
 ## Current State & Next Step
 
-Production: ledger 108, global switch OFF, no `kiosk_auto_clock_out` job, 0 workspaces enabled. Next: wait for the owner's smoke result and a separate decision. Do not register the job or enable anything without explicit approval. Do not push more code or docs to `main`.
+Nothing in progress. Next version not started. Kill switch: HANDOFF "Scheduler activation".
 
 ---
 

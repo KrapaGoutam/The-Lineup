@@ -51,6 +51,6 @@ Engine safeguards: one shared evaluator for the engine, the in-lock recheck and 
 
 - Approval 1 (Production migration): apply exactly the three SHA-verified migrations through the guarded Management API route, before any merge. Granted.
 - Approval 2 (main merge and deployment): merge `development` `8976cebe` into `main` after the database is verified at 108, then allow the automatic Vercel deployment. Granted.
-- Approval 3 (scheduler registration), Approval 4 (global switch): held until the owner completes the authenticated Production smoke.
+- Approval 3 (scheduler registration) and Approval 4 (global switch): granted after the owner confirmed the authenticated Production smoke; executed 2026-12-27.
 - Approval 5 (any real workspace): not authorized.
 - Recovery posture accepted: forward-fix; provider backup/PITR unverified, hosted in-place restore unproven.
