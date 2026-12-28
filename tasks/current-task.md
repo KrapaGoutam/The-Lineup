@@ -1,6 +1,6 @@
-# V2.0.15 Phase 1 — Stability and Performance — PR OPEN, CI PENDING
+# V2.0.15 Phase 1 — Stability and Performance — PR #374 DRAFT, hosted DEV validated (CONDITIONAL: freeze root cause unverified)
 
-Branch `feature/v2-0-15-stability-performance` (worktree `.tmp/v2-0-15-p1`), base development 29cf2b1d. Production / main / hosted DEV untouched.
+Branch `feature/v2-0-15-stability-performance` (worktree `.tmp/v2-0-15-p1`), base development 29cf2b1d. Production / main untouched. DEV ledger 109 (two read-path indexes). Evidence: docs/features/v2-0-15-stability-performance/PHASE1-CLOSEOUT.md.
 
 - [x] Audit reuse and checklist (HANDOFF.md)
 - [x] F-01 bounded waits + root boundaries
@@ -9,7 +9,8 @@ Branch `feature/v2-0-15-stability-performance` (worktree `.tmp/v2-0-15-p1`), bas
 - [x] F-09 indexes migration + pgTAP 0099 (local only)
 - [x] F-05 partial (two lazy views)
 - [x] Local gates: check, Vitest, build, Playwright desktop, pgTAP, real-JWT suites
-- [ ] Push, PR, exact-head CI, Preview check
+- [x] Push, PR, DEV backup + isolated rehearsal + apply (108->109), hosted recovery acceptance, measured comparison
+- [ ] Exact-head CI green on the final head, owner decision on CONDITIONAL PASS, then merge to development
 - [ ] Owner decisions: hosted migration, F-04/F-06 follow-up
 
 ## Current State & Next Step

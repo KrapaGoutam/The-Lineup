@@ -1,6 +1,6 @@
 # Project Status & Milestone Tracker
 
-## V2.0.15 Phase 1 — Stability and Performance (PR to development; hosted migration NOT applied)
+## V2.0.15 Phase 1 — Stability and Performance (PR #374 draft; DEV ledger 109; closeout evidence in features/v2-0-15-stability-performance/PHASE1-CLOSEOUT.md)
 
 Bounded waits on the sign-in / workspace path (shared deadline helper, bounded proxy refresh, root error and loading boundaries), exact-count paging for payroll-feeding attendance and Task History (the old limit+1 probe could not fire at 1000 rows), parallel Tasks / Chore Wheel snapshot reads, two lazy-loaded Bar Inventory views, and one additive index migration (local only). Production, main and DEV (ledger 108) untouched. See `docs/features/v2-0-15-stability-performance/HANDOFF.md`.
 
