@@ -153,6 +153,7 @@ import {
   type ChangePasscodeResult,
 } from "./passcode-change-dialog";
 import { Button } from "./ui/button";
+import { VerifyingLocationNotice } from "./verifying-location-notice";
 import { Card, CardContent, CardHeader } from "./ui/card";
 import { Input } from "./ui/input";
 import { Dialog } from "./ui/dialog";
@@ -1121,14 +1122,7 @@ function RestaurantOperationsAppInner({
   }
 
   if (!urlContextMatches) {
-    return (
-      <main className="grid min-h-dvh place-items-center p-4">
-        <p role="status">Loading verified location…</p>
-        <Button variant="secondary" onClick={() => router.refresh()}>
-          Reload location
-        </Button>
-      </main>
-    );
+    return <VerifyingLocationNotice onReload={() => router.refresh()} />;
   }
 
   const isManager = user.role !== "server";

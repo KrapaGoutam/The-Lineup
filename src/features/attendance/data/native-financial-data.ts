@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readAllPages } from "@/lib/postgrest-paging";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database.generated";
@@ -106,32 +107,35 @@ export async function readNativeFinancialAttendance(
     }
     if (canManage !== true) return { status: "ACCESS_DENIED" };
 
-    let query = supabase
-      .from("attendance_session_summaries")
-      .select("*")
-      .eq("organization_id", params.organizationId)
-      .eq("location_id", params.locationId)
-      .gte("service_date", params.period.startDate)
-      .lte("service_date", params.period.endDate)
-      .order("service_date", { ascending: true })
-      .order("clock_in_at", { ascending: true })
-      .order("session_id", { ascending: true })
-      .limit(NATIVE_FINANCIAL_ROW_LIMIT + 1);
-    if (params.profileId) query = query.eq("profile_id", params.profileId);
+    // V2.0.15 (F-02): PostgREST caps every response at `max_rows` (1000), so the old
+    // `.limit(5001)` probe could never reveal truncation and a period with more than
+    // 1000 sessions silently lost hours. Page with an exact count instead; the order is
+    // total (session id last) so pages never overlap or skip.
+    const build = () => {
+      let query = supabase
+        .from("attendance_session_summaries")
+        .select("*", { count: "exact" })
+        .eq("organization_id", params.organizationId)
+        .eq("location_id", params.locationId)
+        .gte("service_date", params.period.startDate)
+        .lte("service_date", params.period.endDate)
+        .order("service_date", { ascending: true })
+        .order("clock_in_at", { ascending: true })
+        .order("session_id", { ascending: true });
+      if (params.profileId) query = query.eq("profile_id", params.profileId);
+      return query;
+    };
 
-    const { data, error } = await query;
-    if (error) {
-      console.error("readNativeFinancialAttendance query failed", {
-        code: error.code,
-      });
-      return error.code === "42501"
-        ? { status: "ACCESS_DENIED" }
-        : { status: "SOURCE_ERROR", source: "INTERNAL_THE_LINEUP" };
+    const paged = await readAllPages((from, to) => build().range(from, to), {
+      maxRows: NATIVE_FINANCIAL_ROW_LIMIT,
+    });
+    if (!paged.ok) {
+      console.error("readNativeFinancialAttendance query failed");
+      return { status: "SOURCE_ERROR", source: "INTERNAL_THE_LINEUP" };
     }
 
-    const all = data ?? [];
-    const truncated = all.length > NATIVE_FINANCIAL_ROW_LIMIT;
-    const page = truncated ? all.slice(0, NATIVE_FINANCIAL_ROW_LIMIT) : all;
+    const truncated = paged.truncated;
+    const page = paged.rows;
 
     const inputs: NativeSummaryInput[] = [];
     for (const row of page) {

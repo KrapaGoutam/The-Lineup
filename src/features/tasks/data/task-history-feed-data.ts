@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readAllPages } from "@/lib/postgrest-paging";
 import type { VerifiedLocationScope } from "@/features/context/domain/active-context";
 import { createClient } from "@/lib/supabase/server";
 import { zonedWallTimeToInstant } from "@/lib/timezone";
@@ -77,7 +78,7 @@ export async function getTaskHistoryFeed(
 
   let completed = supabase
     .from("tasks")
-    .select(FEED_COLUMNS)
+    .select(FEED_COLUMNS, { count: "exact" })
     .eq("organization_id", organizationId)
     .eq("location_id", scope.locationId)
     .eq("status", "completed")
@@ -90,7 +91,7 @@ export async function getTaskHistoryFeed(
 
   let open = supabase
     .from("tasks")
-    .select(FEED_COLUMNS)
+    .select(FEED_COLUMNS, { count: "exact" })
     .eq("organization_id", organizationId)
     .eq("location_id", scope.locationId)
     .eq("kind", "task")
@@ -102,34 +103,38 @@ export async function getTaskHistoryFeed(
     );
   }
 
+  // V2.0.15 (F-02): PostgREST caps each response at `max_rows` (1000), so the former
+  // `.limit(MAX + 1)` probe could never report truncation. Both groups page with an
+  // exact count (id breaks ties so pages never overlap or skip).
   const [done, notDone, people] = await Promise.all([
-    completed
-      .order("completed_at", { ascending: false })
-      .limit(MAX_FEED_TASKS + 1)
-      .overrideTypes<FeedRow[], { merge: false }>(),
-    open
-      .order("created_at", { ascending: false })
-      .limit(MAX_FEED_TASKS + 1)
-      .overrideTypes<FeedRow[], { merge: false }>(),
+    readAllPages<FeedRow>(
+      (from, to) =>
+        completed
+          .order("completed_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to)
+          .overrideTypes<FeedRow[], { merge: false }>(),
+      { maxRows: MAX_FEED_TASKS },
+    ),
+    readAllPages<FeedRow>(
+      (from, to) =>
+        open
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to)
+          .overrideTypes<FeedRow[], { merge: false }>(),
+      { maxRows: MAX_FEED_TASKS },
+    ),
     getTasksPeople(scope),
   ]);
-  if (done.error || notDone.error || !people) {
-    console.error(
-      "getTaskHistoryFeed",
-      done.error?.message ?? notDone.error?.message,
-    );
+  if (!done.ok || !notDone.ok || !people) {
+    console.error("getTaskHistoryFeed");
     return null;
   }
   const names = new Map(people.map((p) => [p.profileId, p.name]));
-  const doneRows = done.data ?? [];
-  const openRows = notDone.data ?? [];
-  const truncated =
-    doneRows.length > MAX_FEED_TASKS || openRows.length > MAX_FEED_TASKS;
+  const truncated = done.truncated || notDone.truncated;
 
-  const tasks = [
-    ...doneRows.slice(0, MAX_FEED_TASKS),
-    ...openRows.slice(0, MAX_FEED_TASKS),
-  ].map((row): FeedTask => {
+  const tasks = [...done.rows, ...notDone.rows].map((row): FeedTask => {
     const assigned = row.task_assignments
       .map((a) => a.assigned_at)
       .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());

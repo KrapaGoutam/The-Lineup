@@ -25,6 +25,7 @@ import {
   isValidDisplayName,
 } from "@/features/auth/domain/registration";
 import { settleSignOut } from "@/lib/client-sign-out";
+import { fetchWithTimeout } from "@/lib/deadline";
 import { completePinLogin } from "@/lib/pin-login-navigation";
 import { demoAccounts as staticDemoAccounts } from "@/lib/demo-data";
 
@@ -193,7 +194,7 @@ export function LoginScreen({
     try {
       // V2-003.004: never let a delayed sign-out land after this sign-in.
       await settleSignOut();
-      const response = await fetch("/api/auth/passcode", {
+      const response = await fetchWithTimeout("/api/auth/passcode", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
