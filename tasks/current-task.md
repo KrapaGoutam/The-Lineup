@@ -1,3 +1,23 @@
+# V2.0.15 Phase 1 — Stability and Performance — PR OPEN, CI PENDING
+
+Branch `feature/v2-0-15-stability-performance` (worktree `.tmp/v2-0-15-p1`), base development 29cf2b1d. Production / main / hosted DEV untouched.
+
+- [x] Audit reuse and checklist (HANDOFF.md)
+- [x] F-01 bounded waits + root boundaries
+- [x] F-02 exact-count paging
+- [x] F-03 parallel snapshots (sweeps relocation deferred)
+- [x] F-09 indexes migration + pgTAP 0099 (local only)
+- [x] F-05 partial (two lazy views)
+- [x] Local gates: check, Vitest, build, Playwright desktop, pgTAP, real-JWT suites
+- [ ] Push, PR, exact-head CI, Preview check
+- [ ] Owner decisions: hosted migration, F-04/F-06 follow-up
+
+## Current State & Next Step
+
+Push the branch and open the PR into development; wait for exact-head CI. Do not apply the migration to hosted DEV without owner approval.
+
+---
+
 # V2.0.14 Phase 4 — COMPLETE (Production released, scheduler ON, 0 workspaces)
 
 - [x] Phases 1-3 merged; Phase 4 backup, restore, rehearsal, migrations (ledger 108), PR #371 (main 4927f69f), Vercel READY

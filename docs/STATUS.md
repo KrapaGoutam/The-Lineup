@@ -1,5 +1,9 @@
 # Project Status & Milestone Tracker
 
+## V2.0.15 Phase 1 — Stability and Performance (PR to development; hosted migration NOT applied)
+
+Bounded waits on the sign-in / workspace path (shared deadline helper, bounded proxy refresh, root error and loading boundaries), exact-count paging for payroll-feeding attendance and Task History (the old limit+1 probe could not fire at 1000 rows), parallel Tasks / Chore Wheel snapshot reads, two lazy-loaded Bar Inventory views, and one additive index migration (local only). Production, main and DEV (ledger 108) untouched. See `docs/features/v2-0-15-stability-performance/HANDOFF.md`.
+
 ## V2.0.14 Kiosk Attendance Management - COMPLETE in Production (phases 1-4); scheduler registered, global switch ON, zero workspaces enabled
 
 Production ledger 108, `main` `4927f69f` (PR #371), Vercel `dpl_RB21eReqTroLrvs4E1udcriTmSCm` READY. The owner confirmed the authenticated Production smoke and granted approvals 3 and 4 (2026-12-27): the `kiosk_auto_clock_out` pg_cron job (jobid 3, `*/5 * * * *`) was registered and the global switch turned ON at 17:26 UTC. Two consecutive real scheduled ticks (runid 137 at 17:30, 138 at 17:35) succeeded as no-ops: no run, item, system event or review item; attendance (15 sessions, 33 events, last event 2026-12-20) unchanged; retention jobs unchanged. No workspace is enabled (approval 5 not granted); the owner enables a location through Settings when ready. Issue #366 closed. Open: NVDA/VoiceOver and physical-printer passes (V2.0.17). Detail: `docs/features/v2-0-14-kiosk-attendance/HANDOFF.md` ("Phase 4 release record", "Scheduler activation").
