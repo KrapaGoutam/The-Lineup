@@ -1,0 +1,181 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(21);
+
+-- V2.0.15 Phase 2: tasks_can_view / tasks_is_manager now evaluate the caller's level once.
+-- This test proves the DECISIONS are unchanged by comparing the shipped functions with
+-- reference oracles that reproduce the previous bodies verbatim (migration 20261107160548
+-- tasks_is_manager; tasks_can_view from the same migration family), over every
+-- (user x task) pair of a cast that covers every authority path.
+--
+-- Cast (org 1: locations A and B; org 2: location C):
+--   Mona  manager at A            Dee  assistant manager at A     Ann, Bea  staff at A
+--   Cal   staff at B only         Bo   manager at B only          Gus  owner (overall role)
+--   Ned   NO live session         Ban  banned manager at A        Ivy  INACTIVE staff at A
+--   Otto  owner of org 2 (location C)
+create function pg_temp.act(p text) returns void language plpgsql as $f$
+begin
+  execute 'reset role';
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', p, true);
+  perform set_config('request.jwt.claims', json_build_object('session_id', p)::text, true);
+end $f$;
+
+-- Reference oracles: the exact previous bodies.
+create function pg_temp.old_is_manager(p_org uuid, p_loc uuid) returns boolean language sql stable as $f$
+  select private.tasks_can_access_location(p_org, p_loc)
+    and private.tasks_profile_level(p_org, p_loc, (select auth.uid())) >= 2;
+$f$;
+create function pg_temp.old_can_view(p_task uuid) returns boolean language sql stable as $f$
+  select exists (
+    select 1 from public.tasks t
+    where t.id = p_task
+      and private.tasks_can_access_location(t.organization_id, t.location_id)
+      and (
+        pg_temp.old_is_manager(t.organization_id, t.location_id)
+        or t.kind <> 'task'
+        or t.assignment_mode in ('all_team', 'anyone')
+        or private.tasks_is_assignee(t.id)
+      ));
+$f$;
+
+insert into auth.users(id,email,banned_until) values
+ ('00000000-0000-4000-8000-000000100001','t100-mona@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100002','t100-ann@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100003','t100-bea@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100004','t100-cal@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100005','t100-otto@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100006','t100-dee@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100007','t100-bo@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100008','t100-gus@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100009','t100-ned@test.invalid',null),
+ ('00000000-0000-4000-8000-000000100010','t100-ban@test.invalid',now() + interval '1 day'),
+ ('00000000-0000-4000-8000-000000100011','t100-ivy@test.invalid',null);
+-- Everyone but Ned has a live session.
+insert into auth.sessions(id,user_id,created_at,updated_at)
+  select id,id,now(),now() from auth.users where email like 't100-%' and email <> 't100-ned@test.invalid';
+insert into public.profiles(id,display_name) select id,split_part(split_part(email,'-',2),'@',1) from auth.users where email like 't100-%';
+insert into public.organizations(id,name,slug,created_by) values
+ ('00000000-0000-4000-8000-000000100020','T100 org','t100-org','00000000-0000-4000-8000-000000100001'),
+ ('00000000-0000-4000-8000-000000100021','T100 other','t100-other','00000000-0000-4000-8000-000000100005');
+insert into public.locations(id,organization_id,name,time_zone) values
+ ('00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100020','A','America/Chicago'),
+ ('00000000-0000-4000-8000-000000100032','00000000-0000-4000-8000-000000100020','B','America/Chicago'),
+ ('00000000-0000-4000-8000-000000100033','00000000-0000-4000-8000-000000100021','C','America/Chicago');
+insert into public.memberships(organization_id,profile_id,roles) values
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100001',array['general_manager']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100002',array['server']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100003',array['server']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100004',array['server']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100006',array['shift_manager']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100007',array['general_manager']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100009',array['server']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100010',array['general_manager']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100021','00000000-0000-4000-8000-000000100005',array['owner']::public.app_role[]);
+-- Ivy: staff at A whose membership is INACTIVE (no access). Gus: overall owner (baseline 4).
+insert into auth.users(id,email) values ('00000000-0000-4000-8000-000000100012','t100-extra@test.invalid') on conflict do nothing;
+insert into public.memberships(organization_id,profile_id,roles,active) values
+ ('00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100011',array['server']::public.app_role[],false);
+insert into public.overall_roles(profile_id,role) values ('00000000-0000-4000-8000-000000100008','owner');
+insert into public.location_memberships(location_id,profile_id,role,active) values
+ ('00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100001','manager',true),
+ ('00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100002','staff',true),
+ ('00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100003','staff',true),
+ ('00000000-0000-4000-8000-000000100032','00000000-0000-4000-8000-000000100004','staff',true),
+ ('00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100006','assistant_manager',true),
+ ('00000000-0000-4000-8000-000000100032','00000000-0000-4000-8000-000000100007','manager',true),
+ ('00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100009','staff',true),
+ ('00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100010','manager',true),
+ ('00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100011','staff',false),
+ ('00000000-0000-4000-8000-000000100033','00000000-0000-4000-8000-000000100005','manager',true);
+
+-- An Opening checklist (a task of kind <> task needs its checklist instance).
+insert into public.checklist_templates(id,organization_id,location_id,kind,name,created_by) values
+ ('00000000-0000-4000-8000-000000100201','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100031','opening','T100 opening','00000000-0000-4000-8000-000000100001');
+insert into public.checklist_instances(id,organization_id,location_id,template_id,kind,name,service_date) values
+ ('00000000-0000-4000-8000-000000100202','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100031','00000000-0000-4000-8000-000000100201','opening','T100 opening',current_date);
+
+-- Tasks (inserted as the table owner). Ann is the assignee of the 'individual' task.
+insert into public.tasks(id,organization_id,location_id,kind,title,assignment_mode,created_by,checklist_instance_id) values
+ ('00000000-0000-4000-8000-000000100101','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100031','task','A individual','individual','00000000-0000-4000-8000-000000100001',null),
+ ('00000000-0000-4000-8000-000000100102','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100031','task','A all team','all_team','00000000-0000-4000-8000-000000100001',null),
+ ('00000000-0000-4000-8000-000000100103','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100031','task','A anyone','anyone','00000000-0000-4000-8000-000000100001',null);
+-- The Opening task needs its template-item bookkeeping; the fixture row is written with triggers
+-- off (table owner; CHECK constraints still apply) because only its kind matters here.
+set local session_replication_role = replica;
+insert into public.tasks(id,organization_id,location_id,kind,title,assignment_mode,created_by,checklist_instance_id) values
+ ('00000000-0000-4000-8000-000000100104','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100031','opening','A opening (individual mode)','individual','00000000-0000-4000-8000-000000100001','00000000-0000-4000-8000-000000100202');
+set local session_replication_role = origin;
+insert into public.tasks(id,organization_id,location_id,kind,title,assignment_mode,created_by,checklist_instance_id) values
+ ('00000000-0000-4000-8000-000000100105','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100032','task','B individual','individual','00000000-0000-4000-8000-000000100007',null),
+ ('00000000-0000-4000-8000-000000100106','00000000-0000-4000-8000-000000100021','00000000-0000-4000-8000-000000100033','task','C individual','individual','00000000-0000-4000-8000-000000100005',null);
+insert into public.task_assignments(task_id,profile_id,organization_id,assigned_by) values
+ ('00000000-0000-4000-8000-000000100101','00000000-0000-4000-8000-000000100002','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100001'),
+ ('00000000-0000-4000-8000-000000100105','00000000-0000-4000-8000-000000100004','00000000-0000-4000-8000-000000100020','00000000-0000-4000-8000-000000100007');
+
+-- 1. The matrix: every (user, task) decision equals the oracle -------------------------------
+create table pg_temp.matrix(who text, task_id uuid, new_v boolean, old_v boolean, new_m boolean, old_m boolean);
+do $$
+declare u record; t record;
+begin
+  execute 'reset role';
+  for u in select id::text as p, split_part(split_part(email,'-',2),'@',1) as nm from auth.users where email like 't100-%' and email <> 't100-extra@test.invalid' loop
+    -- Claims only (no role switch): the helpers are SECURITY DEFINER and read auth.uid() and
+    -- the session id from the claims, exactly as in a request; the owner role keeps the loop
+    -- itself free of RLS so every task is compared.
+    perform set_config('request.jwt.claim.sub', u.p, true);
+    perform set_config('request.jwt.claims', json_build_object('session_id', u.p)::text, true);
+    for t in select id, organization_id, location_id from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%' loop
+      insert into pg_temp.matrix values (u.nm, t.id,
+        private.tasks_can_view(t.id), pg_temp.old_can_view(t.id),
+        private.tasks_is_manager(t.organization_id, t.location_id), pg_temp.old_is_manager(t.organization_id, t.location_id));
+    end loop;
+  end loop;
+end $$;
+reset role;
+select is((select count(*)::int from pg_temp.matrix), 66, '11 users x 6 tasks are compared');
+select is((select count(*)::int from pg_temp.matrix where new_v is distinct from old_v), 0, 'tasks_can_view decides exactly as before for every user and task');
+select is((select count(*)::int from pg_temp.matrix where new_m is distinct from old_m), 0, 'tasks_is_manager decides exactly as before for every user and task');
+select ok((select count(*) from pg_temp.matrix where new_v) between 10 and 55, 'the matrix is not trivial: some pairs are visible and some are not');
+
+-- 2. Named expectations (so the oracle cannot be wrong in the same way) --------------------------
+select is((select new_v from pg_temp.matrix where who='ann' and task_id='00000000-0000-4000-8000-000000100101'), true, 'the assignee sees her individual task');
+select is((select new_v from pg_temp.matrix where who='bea' and task_id='00000000-0000-4000-8000-000000100101'), false, 'other staff do not see an individual task');
+select is((select new_v from pg_temp.matrix where who='bea' and task_id='00000000-0000-4000-8000-000000100102'), true, 'staff see an all-team task');
+select is((select new_v from pg_temp.matrix where who='bea' and task_id='00000000-0000-4000-8000-000000100104'), true, 'staff see an Opening task (kind <> task)');
+select is((select new_v from pg_temp.matrix where who='mona' and task_id='00000000-0000-4000-8000-000000100101'), true, 'the manager sees an individual task at her location');
+select is((select new_v from pg_temp.matrix where who='dee' and task_id='00000000-0000-4000-8000-000000100101'), true, 'the assistant manager sees an individual task');
+select is((select new_v from pg_temp.matrix where who='mona' and task_id='00000000-0000-4000-8000-000000100105'), false, 'a manager of A does not see location B (no access)');
+select is((select new_v from pg_temp.matrix where who='bo' and task_id='00000000-0000-4000-8000-000000100101'), false, 'a manager of B does not see location A');
+select is((select new_v from pg_temp.matrix where who='otto' and task_id='00000000-0000-4000-8000-000000100101'), false, 'another organization sees nothing');
+select is((select count(*)::int from pg_temp.matrix where who='ned' and (new_v or new_m)), 0, 'no live session: nothing is visible and nobody is a manager');
+select is((select count(*)::int from pg_temp.matrix where who='ban' and (new_v or new_m)), 0, 'a banned user sees nothing and is not a manager');
+select is((select count(*)::int from pg_temp.matrix where who='ivy' and new_v), 0, 'an inactive member sees nothing');
+select ok((select bool_and(new_v) from pg_temp.matrix where who='gus' and task_id::text like '%10010_' and task_id <> '00000000-0000-4000-8000-000000100106'), 'the overall owner keeps baseline access to organization locations');
+
+-- 2b. The POLICY (set-based tasks_select) shows exactly the rows the old per-row decision showed.
+create table pg_temp.seen(who text, task_id uuid);
+do $$
+declare u record; ids uuid[];
+begin
+  for u in select id::text as p, split_part(split_part(email,'-',2),'@',1) as nm from auth.users where email like 't100-%' and email <> 't100-extra@test.invalid' loop
+    execute 'reset role';
+    perform pg_temp.act(u.p);   -- authenticated role + claims: the real RLS path
+    select coalesce(array_agg(id), '{}') into ids from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%';
+    execute 'reset role';
+    insert into pg_temp.seen select u.nm, unnest(ids);
+  end loop;
+  execute 'reset role';
+end $$;
+reset role;
+select is((select count(*)::int from pg_temp.matrix m where m.old_v is distinct from exists (select 1 from pg_temp.seen s where s.who = m.who and s.task_id = m.task_id)), 0, 'the tasks_select policy shows exactly the rows the old per-row decision showed, for every user x task');
+select ok((select count(*) from pg_temp.seen) between 10 and 55, 'the policy comparison is not trivial');
+
+-- 3. Real RLS through the table: row counts as the authenticated role -------------------------
+select pg_temp.act('00000000-0000-4000-8000-000000100002');
+select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 4, 'Ann reads 4 tasks through RLS (individual, all-team, anyone, opening)');
+select pg_temp.act('00000000-0000-4000-8000-000000100001');
+select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 4, 'Mona reads the 4 tasks of location A through RLS');
+
+select * from finish();
+rollback;
