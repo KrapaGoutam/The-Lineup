@@ -1,14 +1,12 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(8);
+select plan(7);
 
-select has_index('public', 'tasks', 'tasks_active_register_idx', 'active-register index exists');
 select has_index('public', 'tasks', 'tasks_completed_history_idx', 'completed-history index exists');
 select has_index('public', 'audit_events', 'audit_events_entity_idx', 'audit entity index exists');
+select hasnt_index('public', 'tasks', 'tasks_active_register_idx', 'the unproven active-register index is not shipped');
 
-select ok((select i.indisvalid and i.indisready from pg_index i join pg_class c on c.oid = i.indexrelid
-           where c.relname = 'tasks_active_register_idx'), 'active-register index is valid');
 select ok((select i.indisvalid and i.indisready from pg_index i join pg_class c on c.oid = i.indexrelid
            where c.relname = 'tasks_completed_history_idx'), 'completed-history index is valid');
 select ok((select i.indisvalid and i.indisready from pg_index i join pg_class c on c.oid = i.indexrelid
