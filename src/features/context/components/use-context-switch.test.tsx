@@ -91,4 +91,37 @@ describe("useContextSwitch notifications (V2-003.005)", () => {
     });
     expect(sync.publishContextEvent).toHaveBeenCalledTimes(1);
   });
+
+  it("F-01: a server action that never answers ends in the failure message and releases the lock", async () => {
+    vi.useFakeTimers();
+    try {
+      actions.setActiveContextAction.mockImplementationOnce(
+        () => new Promise(() => {}),
+      );
+      const { result } = renderHook(() => useContextSwitch());
+      let first!: Promise<void>;
+      act(() => {
+        first = result.current.switchTo(TARGET);
+      });
+      expect(result.current.switchingTo).not.toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(16_000);
+        await first;
+      });
+      expect(result.current.switchError).toBe(SWITCH_FAILURE_MESSAGE);
+      expect(result.current.switchingTo).toBeNull();
+      expect(router.push).not.toHaveBeenCalled();
+      // The lock is released: a retry reaches the server again.
+      actions.setActiveContextAction.mockResolvedValueOnce({
+        ok: true,
+        destination: "/r/the-monks?location=d",
+      });
+      await act(async () => {
+        await result.current.switchTo(TARGET);
+      });
+      expect(actions.setActiveContextAction).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
