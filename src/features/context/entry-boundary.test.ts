@@ -55,10 +55,18 @@ describe("entry-boundary static guards", () => {
     }
   });
 
-  it("identity comes only from supabase.auth.getUser()", () => {
+  it("identity comes only from supabase.auth.getUser(), through the per-request verified-user memo", () => {
     const source = read("src/features/context/data/active-context.ts");
-    expect(source).toMatch(/auth\.getUser\(\)/);
-    expect(source).not.toMatch(/getSession\(|getClaims\(|jwt-decode|atob\(/);
+    expect(source).toMatch(/getVerifiedUser\(supabase\)/);
+    expect(source).not.toMatch(
+      /getSession\(|getClaims\(|jwt-decode|atob\(|auth\.getUser\(\)/,
+    );
+    // V2.0.15 F-06: the memo still verifies with the Auth server (getUser) and only reads
+    // the cookie's access token as a cache key; it never takes identity from the session.
+    const memo = read("src/lib/supabase/verified-user.ts");
+    expect(memo).toMatch(/auth\.getUser\(\)/);
+    expect(memo).toMatch(/session\?\.access_token/);
+    expect(memo).not.toMatch(/session\??\.user|getClaims\(|jwt-decode|atob\(/);
   });
 
   it("V2-003.003: the legacy follow-up helper never picks the oldest location and the redirect is built only from verified data", () => {

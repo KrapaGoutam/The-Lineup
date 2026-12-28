@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "./server";
+import { getVerifiedUser } from "./verified-user";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -38,7 +39,7 @@ export type SessionInvalidResult = {
 export async function requireLiveSession(
   supabase: SupabaseClient,
 ): Promise<SessionInvalidResult | null> {
-  const { data } = await supabase.auth.getUser();
+  const { data } = await getVerifiedUser(supabase);
   if (data.user) return null;
   return {
     ok: false,
