@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState, useTransition } from "react";
 
 import { setActiveContextAction } from "@/features/context/actions/context-actions";
+import { withDeadline } from "@/lib/deadline";
 import { publishContextEvent } from "@/features/context/components/context-sync-channel";
 import type { AvailableContextSummary } from "@/features/context/domain/active-context";
 
@@ -52,11 +53,15 @@ export function useContextSwitch(): {
       setTarget(next);
       setSubmitting(true);
       try {
-        const result = await setActiveContextAction({
-          organizationId: next.organizationId,
-          locationId: next.locationId,
-          tab: carriedTab(),
-        });
+        // A hung server action must not leave the picker "switching" forever
+        // (and `inFlight` set): bound it, then report the same failure.
+        const result = await withDeadline(
+          setActiveContextAction({
+            organizationId: next.organizationId,
+            locationId: next.locationId,
+            tab: carriedTab(),
+          }),
+        );
         if (!result.ok) {
           setTarget(null);
           setSwitchError(SWITCH_FAILURE_MESSAGE);

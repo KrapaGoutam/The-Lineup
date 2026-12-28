@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { History, Minus, Plus } from "lucide-react";
 import {
   useEffect,
@@ -86,7 +87,16 @@ import {
   hasExplicitInventoryState,
   readViewPayload,
 } from "../domain/saved-views";
-import { CoolerLayoutView } from "./cooler-layout/cooler-layout-view";
+import type { CoolerLayoutView } from "./cooler-layout/cooler-layout-view";
+
+// V2.0.15 (F-05): the cooler layout editor is large and only opened on demand.
+const LazyCoolerLayoutView = dynamic(
+  () =>
+    import("./cooler-layout/cooler-layout-view").then(
+      (m) => m.CoolerLayoutView,
+    ),
+  { loading: () => <p role="status">Loading layout…</p> },
+);
 
 export function InventoryView({
   snapshot,
@@ -499,7 +509,7 @@ export function InventoryView({
       </div>
 
       {viewMode === "cooler" ? (
-        <CoolerLayoutView
+        <LazyCoolerLayoutView
           snapshot={snapshot}
           locationId={locationId}
           locationName={locationName}

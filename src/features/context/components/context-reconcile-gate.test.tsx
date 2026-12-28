@@ -295,3 +295,30 @@ describe("ContextReconcileGate (V2-003.005 history / publishing)", () => {
     );
   });
 });
+
+describe("hung confirmation (V2.0.15 C2)", () => {
+  it("a setActiveContextAction that never settles ends in the retryable failed screen, workspace still closed", async () => {
+    vi.useFakeTimers();
+    try {
+      actions.setActiveContextAction.mockImplementation(
+        () => new Promise(() => {}),
+      );
+      render(
+        <ContextReconcileGate target={TARGET}>
+          {workspace}
+        </ContextReconcileGate>,
+      );
+      expect(screen.getByTestId("context-reconciling")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(16_000);
+      });
+      expect(
+        screen.getByTestId("context-reconcile-failed"),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("workspace")).toBeNull();
+      expect(sync.publishContextEvent).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

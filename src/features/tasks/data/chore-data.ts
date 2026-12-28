@@ -109,49 +109,61 @@ export async function getChoreSnapshot(
   if (boards.length === 0) return { boards: [] };
   const boardIds = boards.map((b) => b.id);
 
-  const cycles = await readAll<ChoreCycleRow>((from, to) =>
-    supabase
-      .from("chore_cycles")
-      .select(CHORE_CYCLE_COLUMNS)
-      .in("board_id", boardIds)
-      .eq("status", "open")
-      .range(from, to)
-      .overrideTypes<ChoreCycleRow[], { merge: false }>(),
-  );
-  const columns = await readAll<ChoreColumnRow>((from, to) =>
-    supabase
-      .from("chore_columns")
-      .select(CHORE_COLUMN_COLUMNS)
-      .in("board_id", boardIds)
-      .is("archived_at", null)
-      .order("sort_order", { ascending: true })
-      .range(from, to)
-      .overrideTypes<ChoreColumnRow[], { merge: false }>(),
-  );
-  const rows = await readAll<ChoreRowRow>((from, to) =>
-    supabase
-      .from("chore_rows")
-      .select(CHORE_ROW_COLUMNS)
-      .in("board_id", boardIds)
-      .is("archived_at", null)
-      .order("sort_order", { ascending: true })
-      .range(from, to)
-      .overrideTypes<ChoreRowRow[], { merge: false }>(),
-  );
-  if (!cycles || !columns || !rows) return null;
-
-  const rowIds = rows.map((r) => r.id);
-  const rowColumns =
-    rowIds.length === 0
-      ? []
-      : await readAll<ChoreRowColumnRow>((from, to) =>
+  // V2.0.15 (F-03): these five reads all depend only on the board ids, so they run
+  // together (they used to run one after another). Completions need the open
+  // cycle ids, so they follow.
+  const [cycles, columns, rows, rowColumns, assignments] = await Promise.all([
+    readAll<ChoreCycleRow>((from, to) =>
+      supabase
+        .from("chore_cycles")
+        .select(CHORE_CYCLE_COLUMNS)
+        .in("board_id", boardIds)
+        .eq("status", "open")
+        .range(from, to)
+        .overrideTypes<ChoreCycleRow[], { merge: false }>(),
+    ),
+    readAll<ChoreColumnRow>((from, to) =>
+      supabase
+        .from("chore_columns")
+        .select(CHORE_COLUMN_COLUMNS)
+        .in("board_id", boardIds)
+        .is("archived_at", null)
+        .order("sort_order", { ascending: true })
+        .range(from, to)
+        .overrideTypes<ChoreColumnRow[], { merge: false }>(),
+    ),
+    readAll<ChoreRowRow>((from, to) =>
+      supabase
+        .from("chore_rows")
+        .select(CHORE_ROW_COLUMNS)
+        .in("board_id", boardIds)
+        .is("archived_at", null)
+        .order("sort_order", { ascending: true })
+        .range(from, to)
+        .overrideTypes<ChoreRowRow[], { merge: false }>(),
+    ),
+    readAll<ChoreRowColumnRow>((from, to) =>
+      supabase
+        .from("chore_row_columns")
+        .select(CHORE_ROW_COLUMN_COLUMNS)
+        .in("board_id", boardIds)
+        .range(from, to)
+        .overrideTypes<ChoreRowColumnRow[], { merge: false }>(),
+    ),
+    viewer.isManager
+      ? readAll<ChoreAssignmentRow>((from, to) =>
           supabase
-            .from("chore_row_columns")
-            .select(CHORE_ROW_COLUMN_COLUMNS)
+            .from("chore_column_assignments")
+            .select(CHORE_ASSIGNMENT_COLUMNS)
             .in("board_id", boardIds)
+            .order("id", { ascending: true })
             .range(from, to)
-            .overrideTypes<ChoreRowColumnRow[], { merge: false }>(),
-        );
+            .overrideTypes<ChoreAssignmentRow[], { merge: false }>(),
+        )
+      : Promise.resolve([] as ChoreAssignmentRow[]),
+  ]);
+  if (!cycles || !columns || !rows || !rowColumns || !assignments) return null;
+
   // Only the OPEN cycle's completions are part of the live board.
   const cycleIds = cycles.map((c) => c.id);
   const completions =
@@ -165,18 +177,7 @@ export async function getChoreSnapshot(
             .range(from, to)
             .overrideTypes<ChoreCompletionRow[], { merge: false }>(),
         );
-  const assignments = viewer.isManager
-    ? await readAll<ChoreAssignmentRow>((from, to) =>
-        supabase
-          .from("chore_column_assignments")
-          .select(CHORE_ASSIGNMENT_COLUMNS)
-          .in("board_id", boardIds)
-          .order("id", { ascending: true })
-          .range(from, to)
-          .overrideTypes<ChoreAssignmentRow[], { merge: false }>(),
-      )
-    : [];
-  if (!rowColumns || !completions || !assignments) return null;
+  if (!completions) return null;
 
   const mapped = mapChoreBoards({
     boards,

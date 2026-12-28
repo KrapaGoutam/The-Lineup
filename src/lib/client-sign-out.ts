@@ -9,6 +9,7 @@
  * `settleSignOut()` before it submits a passcode, so the two requests are
  * strictly ordered: sign-out, then sign-in.
  */
+import { fetchWithTimeout } from "@/lib/deadline";
 import { publishContextEvent } from "@/features/context/components/context-sync-channel";
 
 let inFlight: Promise<void> | null = null;
@@ -16,9 +17,10 @@ let inFlight: Promise<void> | null = null;
 export function requestSignOut(): Promise<void> {
   const run: Promise<void> = (async () => {
     try {
-      await fetch("/api/auth/signout", { method: "POST" });
+      await fetchWithTimeout("/api/auth/signout", { method: "POST" });
     } catch {
-      // Network failure: the server still rejects/expires the session on its
+      // Network failure or timeout (V2.0.15: a hung request is aborted so the
+      // next sign-in is never blocked behind it): the server still rejects/expires the session on its
       // own; the UI has already returned to the login screen.
     }
     // V2-003.005: other tabs re-verify against the server (they learn nothing
