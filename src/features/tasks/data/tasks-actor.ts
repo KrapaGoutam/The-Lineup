@@ -18,16 +18,20 @@ export async function getTasksActor(restaurantSlug: string) {
   )
     return null;
 
-  const user = await getEntryUser(result.context);
-  if (!user || user.profileId !== result.context.profileId) return null;
   const scope = toVerifiedLocationScope(result.context);
   // A Preview on the unmigrated DEV schema must refuse before old Tasks RPCs.
   // This read also validates the live SQL session and exact location authority.
+  // V2.0.15: the entry-user read and the authority RPC are independent once the context
+  // is resolved, so they share one round trip; BOTH must pass or the actor is refused.
   const supabase = await createClient();
-  const authorized = await supabase.rpc("tasks_location_authorized", {
-    p_organization_id: scope.organizationId,
-    p_location_id: scope.locationId,
-  });
+  const [user, authorized] = await Promise.all([
+    getEntryUser(result.context),
+    supabase.rpc("tasks_location_authorized", {
+      p_organization_id: scope.organizationId,
+      p_location_id: scope.locationId,
+    }),
+  ]);
+  if (!user || user.profileId !== result.context.profileId) return null;
   if (authorized.error || authorized.data !== true) return null;
   return {
     organizationId: result.context.organizationId,
