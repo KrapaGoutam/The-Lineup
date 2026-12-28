@@ -60,6 +60,8 @@ export function SettingsPage({
   recoveryTeam = [],
   onResetPasscode,
   onRefreshModules,
+  refreshingModules = false,
+  refreshModulesFailed = false,
 }: {
   isManager: boolean;
   demoMode: boolean;
@@ -83,6 +85,9 @@ export function SettingsPage({
     newPasscode?: string;
   }) => Promise<ResetPasscodeResult>;
   onRefreshModules?: () => void;
+  /** V2.0.15 F-01: a module refresh is in flight / did not settle in time. */
+  refreshingModules?: boolean;
+  refreshModulesFailed?: boolean;
 }) {
   const [subview, setSubview] = useState<"main" | "locations" | "kiosks">(
     "main",
@@ -190,9 +195,24 @@ export function SettingsPage({
                 : "Contact your manager to enable operational modules. Your account controls remain available below."}
             </p>
             {onRefreshModules ? (
-              <Button variant="secondary" onClick={onRefreshModules}>
-                Refresh module availability
+              <Button
+                variant="secondary"
+                onClick={onRefreshModules}
+                disabled={refreshingModules && !refreshModulesFailed}
+                aria-busy={refreshingModules}
+              >
+                {refreshingModules && !refreshModulesFailed
+                  ? "Checking availability…"
+                  : refreshModulesFailed
+                    ? "Try again"
+                    : "Refresh module availability"}
               </Button>
+            ) : null}
+            {refreshModulesFailed ? (
+              <p role="alert" className="text-destructive text-sm">
+                Module availability could not be refreshed in time. Check your
+                connection and try again.
+              </p>
             ) : null}
           </CardContent>
         </Card>
