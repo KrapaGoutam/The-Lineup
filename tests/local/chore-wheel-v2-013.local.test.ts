@@ -301,25 +301,12 @@ it("staff cannot tick someone else's column, change the structure, or spoof an a
   expect(reload.completions).toHaveLength(1);
 });
 
-it("a manager can correct another person's cell only after the board explicitly allows it, and is recorded as the actor", async () => {
-  const denied = await mgr({
-    type: "cellSet",
-    boardId,
-    rowId: rowAll,
-    columnId: colStaff,
-    done: false,
-  });
-  expect(denied.ok).toBe(false);
+it("a manager can correct another person's cell on the active run without the board override, and is recorded as the actor (post-#364 contract)", async () => {
+  // V2.0.15: the approved rule since PR #364 (migration 20261123090000_chore_manager_active_cell_authority): a
+  // manager / assistant manager acts on any APPLICABLE cell of the ACTIVE run without the
+  // per-board switch. The switch still gates corrections to a CLOSED run, unchanged.
   const cur = await board(fx.manager, "manager", "Daily Refill & Prep");
-  await must1(
-    mgr(
-      settings("Daily Refill & Prep", {
-        boardId,
-        managerOverride: true,
-        expectedVersion: cur.version,
-      }),
-    ),
-  );
+  expect(cur.managerOverride).toBe(false);
   await must1(
     mgr({
       type: "cellSet",

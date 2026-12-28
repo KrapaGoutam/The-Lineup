@@ -2,8 +2,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { localDbContainer } from "./support/db-container";
+
 const runFile = promisify(execFile);
-const container = "supabase_db_restaurant-roster";
+const container = localDbContainer();
 const org = "00000000-0000-4000-8000-000000084101";
 const ownerA = "00000000-0000-4000-8000-000000084001";
 const ownerB = "00000000-0000-4000-8000-000000084002";

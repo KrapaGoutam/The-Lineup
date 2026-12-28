@@ -1,4 +1,5 @@
 import { execFileSync, execSync, spawnSync } from "node:child_process";
+import { localDbContainer } from "./support/db-container";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -30,8 +31,7 @@ import {
  * It never reads or writes a hosted project. Evidence JSON goes to REHEARSAL_OUT when set.
  */
 
-const DB_CONTAINER =
-  process.env.REHEARSAL_DB_CONTAINER ?? "supabase_db_restaurant-roster";
+const DB_CONTAINER = process.env.REHEARSAL_DB_CONTAINER ?? localDbContainer();
 const BASELINE_VERSION = "20261111120000";
 const FINAL_VERSION = "20261113100000";
 const MIGRATIONS = [

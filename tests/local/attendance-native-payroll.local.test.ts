@@ -9,12 +9,14 @@ import {
   type PayrollFixture,
 } from "./support/payroll-fixture";
 
+import { localDbContainer } from "./support/db-container";
+
 // Disposable loopback stack only (the shared fixture refuses hosted URLs).
 // The ledger is intentionally permanent: reset the local DB after this suite.
 const run = promisify(execFile);
 const dockerArgs = [
   "exec",
-  "supabase_db_restaurant-roster",
+  localDbContainer(),
   "psql",
   "-U",
   "postgres",
