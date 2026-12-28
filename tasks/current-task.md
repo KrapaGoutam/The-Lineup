@@ -1,4 +1,4 @@
-# V2.0.15 Phase 1 — Stability and Performance — PR #374 DRAFT, hosted DEV validated (CONDITIONAL: freeze root cause unverified)
+# V2.0.15 Phase 1 — Stability and Performance — owner-accepted CONDITIONAL PASS, hosted module acceptance PASS, merge to development in progress
 
 Branch `feature/v2-0-15-stability-performance` (worktree `.tmp/v2-0-15-p1`), base development 29cf2b1d. Production / main untouched. DEV ledger 109 (two read-path indexes). Evidence: docs/features/v2-0-15-stability-performance/PHASE1-CLOSEOUT.md.
 
@@ -10,7 +10,8 @@ Branch `feature/v2-0-15-stability-performance` (worktree `.tmp/v2-0-15-p1`), bas
 - [x] F-05 partial (two lazy views)
 - [x] Local gates: check, Vitest, build, Playwright desktop, pgTAP, real-JWT suites
 - [x] Push, PR, DEV backup + isolated rehearsal + apply (108->109), hosted recovery acceptance, measured comparison
-- [ ] Exact-head CI green on the final head, owner decision on CONDITIONAL PASS, then merge to development
+- [x] Owner accepted CONDITIONAL PASS; synthetic DEV modules + hosted acceptance + PIN sign-in verified
+- [ ] Exact-head CI green on the final head, merge to development, post-merge smoke. NEXT: Phase 2 planning (not started)
 - [ ] Owner decisions: hosted migration, F-04/F-06 follow-up
 
 ## Current State & Next Step

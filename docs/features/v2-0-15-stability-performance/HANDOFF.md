@@ -30,3 +30,7 @@ Branch `feature/v2-0-15-stability-performance` (base `development` `29cf2b1d`), 
 1. Hosted DEV migration `20261229090000`: APPLIED (approved; fresh DPAPI backup 726,822 bytes, isolated restore parity PASS, rehearsal PASS, dry-run listed exactly one pending). DEV ledger 109, PROD 108. Rollback: `DROP INDEX` both (rehearsed).
 2. To prove the owner's freeze is fixed (not just the unbounded waits removed): the exact stuck wording, and a Network/console capture or GoTrue logs at the time.
 3. F-04 / F-06 / F-03 sweep relocation: confirm they should be designed in a measured follow-up inside Phase 1, or move to Phase 2.
+
+## Closeout addendum (2026-12-28)
+
+Owner accepted the CONDITIONAL PASS (original freeze root cause unverified). Hosted module acceptance, PIN sign-in verification (the earlier "pepper mismatch" claim was a misdiagnosis), timings, retained synthetic fixture and the revised roadmap are in PHASE1-CLOSEOUT.md sections 7-11. DEV ledger 109, PROD 108, main unchanged. Next action after merge: Phase 2 planning (not started).
