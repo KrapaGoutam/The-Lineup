@@ -1,6 +1,13 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
@@ -345,7 +352,7 @@ export function AllocationWorkspace({
   tipsAuditLog,
   demoMode,
   restaurantSlug,
-  initialContext = null,
+  initialContext: parentContext = null,
   onSessionInvalid,
   expectedContext = null,
   locationName = null,
@@ -378,6 +385,19 @@ export function AllocationWorkspace({
 }) {
   const router = useRouter();
   const isManager = user.role !== "server";
+  // V2.0.15 F-04: a live (Realtime / refocus) refresh reads ONLY the allocation context through
+  // the existing authorised action instead of re-running the whole page loader (schedule, tips,
+  // module and context lists). The result overrides the parent's snapshot only while the parent
+  // has not delivered a newer one, so a full refresh (context switch, mutation revalidation)
+  // always wins.
+  const [liveOverride, setLiveOverride] = useState<{
+    base: AllocationContext | null;
+    ctx: AllocationContext;
+  } | null>(null);
+  const initialContext =
+    liveOverride && liveOverride.base === parentContext
+      ? liveOverride.ctx
+      : parentContext;
   const [history, setHistory] = useState<BoardHistory>(() =>
     demoMode
       ? buildInitialHistory()
@@ -534,6 +554,61 @@ export function AllocationWorkspace({
     setCanRedo(result.data.canRedo);
   }
 
+  const parentContextRef = useRef(parentContext);
+  const liveInFlight = useRef(false);
+  const liveQueued = useRef(false);
+  useEffect(() => {
+    parentContextRef.current = parentContext;
+  });
+  const refreshLive = useCallback(async () => {
+    if (demoMode) return;
+    // Coalesce: one read at a time; a burst of events costs at most one follow-up read.
+    if (liveInFlight.current) {
+      liveQueued.current = true;
+      return;
+    }
+    liveInFlight.current = true;
+    try {
+      do {
+        liveQueued.current = false;
+        try {
+          const result = await getAllocationContextForDateAction({
+            restaurantSlug,
+            serviceDate: todayDate,
+            expectedContext: expectedContext ?? undefined,
+          });
+          if (
+            result.ok &&
+            !result.data.isHistorical &&
+            result.data.serviceDate === todayDate
+          ) {
+            setLiveOverride({
+              base: parentContextRef.current,
+              ctx: result.data,
+            });
+          } else if (!result.ok && result.sessionInvalid) {
+            onSessionInvalid();
+          } else {
+            // Anything unexpected (stale workspace, day rollover, error): the
+            // full authoritative refresh.
+            router.refresh();
+          }
+        } catch {
+          router.refresh();
+        }
+      } while (liveQueued.current);
+    } finally {
+      liveInFlight.current = false;
+    }
+  }, [
+    demoMode,
+    restaurantSlug,
+    todayDate,
+    expectedContext,
+    onSessionInvalid,
+    router,
+  ]);
+
   // Realtime: every board-mutating RPC inserts a board_events row
   // regardless of which table it actually changed, so subscribing to that
   // one table, filtered to this session, is sufficient to learn about every
@@ -550,7 +625,7 @@ export function AllocationWorkspace({
     userId: user.profileId,
     organizationId: user.organizationId,
     serviceSessionId,
-    onInvalidate: () => router.refresh(),
+    onInvalidate: () => void refreshLive(),
   });
 
   // Production stability hotfix (multi-device sync, reconnect safety):
@@ -573,7 +648,7 @@ export function AllocationWorkspace({
       const now = Date.now();
       if (now - lastRefreshAt < 2000) return;
       lastRefreshAt = now;
-      router.refresh();
+      void refreshLive();
     }
     function onVisibilityChange() {
       if (document.visibilityState === "visible") revalidateIfDue();
@@ -586,7 +661,7 @@ export function AllocationWorkspace({
       window.removeEventListener("focus", revalidateIfDue);
       window.removeEventListener("online", revalidateIfDue);
     };
-  }, [demoMode, router]);
+  }, [demoMode, refreshLive]);
 
   const visibleColumns = useMemo(
     () =>
