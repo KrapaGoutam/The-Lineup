@@ -135,3 +135,24 @@ SHA-256 `da5ac2a15bf283222fdbb850ddabb4ac523e5da37366d715824ce9729a643200`. Host
   pass, scalability/caching assessment, readiness-checklist reconciliation, consolidated final gate.
 - **CI note:** the previous head failed only `format:check` on this progress document (fixed with
   Prettier; always run `npx prettier --write` on docs before pushing).
+
+## 8. Checkpoint 3 (2026-12-29) — migration applied to hosted DEV, verification, remaining work
+
+- **Applied:** `20261230090000_v2_0_15_tasks_rls_single_level_eval.sql` (SHA-256
+  `da5ac2a15bf283222fdbb850ddabb4ac523e5da37366d715824ce9729a643200`) to DEV only, via
+  `supabase db push --linked` from `...\V2-0-15-P2-20261228\apply` after a dry run listing exactly this
+  one migration. DEV 109 -> 110 (recorded once); PROD still 108; main and development unchanged.
+  The backup `dev-20261229T002708Z.zip.dpapi` stayed valid (only auth session rows changed between
+  backup and apply). Log: `apply-push.log`.
+- Everything about verification, measurements and finding dispositions is in **PHASE2-READINESS.md**.
+- Commits this round: verified-user unhandled-rejection fix; pgTAP 0100 21 -> 52; F-04 scoped live
+  refresh; F-07 truncation notice; History bundle trace; security headers; the chore-snapshot-in-bundle
+  experiment and its revert (45e0e70).
+- Hosted harness additions (untracked, `.tmp/v2-0-15-p1/`): `hosted-probe.mjs`, `probe2.mjs`,
+  `probe3.mjs`, `tests/hosted-p15/p2-hung.spec.ts`; `p2-hist.spec.ts` marker changed to "first
+  `history-task-row` painted and no 'Loading history'" (the earlier '63 tasks' marker could match other
+  views).
+- Run-recipe traps learned: JS `String.replace` collapses `$$` (restore `do $$` blocks after generated
+  edits); archived locations need `active=false` (CHECK); the Management API throttles (HTTP 429) around
+  one call per ~450 ms; Vercel Hobby runtime logs keep 1 hour only; `Refresh module availability`
+  renders only for a location with no enabled module (use the fixture's second location).
