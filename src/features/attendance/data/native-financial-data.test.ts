@@ -51,6 +51,7 @@ interface Calls {
   rpc: { fn: string; args: unknown }[];
   filters: { op: string; col: string; val: unknown }[];
   limit?: number;
+  ranges: [number, number][];
   orders: string[];
   selected?: string;
 }
@@ -62,7 +63,7 @@ function double(opts: {
   queryError?: { code: string } | null;
   throws?: boolean;
 }) {
-  const calls: Calls = { rpc: [], filters: [], orders: [] };
+  const calls: Calls = { rpc: [], filters: [], orders: [], ranges: [] };
   const builder: Record<string, unknown> = {};
   const chain = (op: string) => (col: string, val: unknown) => {
     calls.filters.push({ op, col, val });
@@ -70,6 +71,14 @@ function double(opts: {
   };
   builder.select = (s: string) => {
     calls.selected = s;
+    return builder;
+  };
+  // PostgREST behaviour that the reader must survive: every response is capped at
+  // `max_rows` (1000) whatever range is asked for, and `count: "exact"` reports the total.
+  let range: [number, number] | null = null;
+  builder.range = (from: number, to: number) => {
+    range = [from, to];
+    calls.ranges.push([from, to]);
     return builder;
   };
   builder.eq = chain("eq");
@@ -86,9 +95,15 @@ function double(opts: {
   };
   builder.then = (resolve: (v: unknown) => unknown) => {
     if (opts.throws) throw new Error("boom");
+    const all = opts.rows ?? [];
+    const [from, to] = range ?? [0, all.length - 1];
+    const data = opts.rows
+      ? all.slice(from, Math.min(to + 1, from + 1000))
+      : opts.rows;
     return Promise.resolve({
-      data: opts.rows ?? [],
+      data: data ?? [],
       error: opts.queryError ?? null,
+      count: all.length,
     }).then(resolve);
   };
   const client = {
@@ -252,17 +267,31 @@ describe("readNativeFinancialAttendance — outcomes are distinct", () => {
     expect(res).toMatchObject({ status: "OK", records: [], truncated: false });
   });
 
-  it("flags truncation instead of cutting silently, and drops the probe row", async () => {
+  it("flags truncation instead of cutting silently, and returns exactly the cap", async () => {
     const rows = Array.from(
       { length: NATIVE_FINANCIAL_ROW_LIMIT + 1 },
       (_, i) => summary({ session_id: `s${i}` }),
     );
-    const { client, calls } = double({ rows });
+    const { client } = double({ rows });
     const res = await readNativeFinancialAttendance(client, PARAMS);
-    expect(calls.limit).toBe(NATIVE_FINANCIAL_ROW_LIMIT + 1);
     if (res.status !== "OK") throw new Error("expected OK");
     expect(res.truncated).toBe(true);
     expect(res.records).toHaveLength(NATIVE_FINANCIAL_ROW_LIMIT);
+  });
+
+  // V2.0.15 F-02 regression: with a 1000-row server cap the old `limit(5001)` probe saw
+  // at most 1000 rows, so a 2,500-session period came back "complete" with 1,500 sessions
+  // of hours missing. Every row must now arrive, across several pages.
+  it("returns ALL rows of a period larger than the server's 1000-row response cap", async () => {
+    const rows = Array.from({ length: 2500 }, (_, i) =>
+      summary({ session_id: `s${i}` }),
+    );
+    const { client, calls } = double({ rows });
+    const res = await readNativeFinancialAttendance(client, PARAMS);
+    if (res.status !== "OK") throw new Error("expected OK");
+    expect(res.truncated).toBe(false);
+    expect(res.records).toHaveLength(2500);
+    expect(calls.ranges.length).toBeGreaterThanOrEqual(3);
   });
 
   it("surfaces unresolved, voided and open sessions rather than omitting them", async () => {

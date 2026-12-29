@@ -11,12 +11,13 @@ import {
 import type { Designation } from "@/features/auth/domain/passcode";
 import type { ResolvedActiveContext } from "@/features/context/domain/active-context";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/verified-user";
 
 export async function getCurrentUser(
   restaurantSlug: string,
 ): Promise<SignedInUser | null> {
   const supabase = await createClient();
-  const { data: authData } = await supabase.auth.getUser();
+  const { data: authData } = await getVerifiedUser(supabase);
   if (!authData.user) return null;
 
   const { data: organization } = await supabase

@@ -90,3 +90,34 @@ describe("sign-out notification (V2-003.005)", () => {
     expect(sync.publishContextEvent).toHaveBeenCalledWith("signed_out");
   });
 });
+
+describe("hung sign-out (V2.0.15 C1)", () => {
+  it("a sign-out request that never answers is aborted, so the next sign-in is never held forever", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              init.signal?.addEventListener("abort", () =>
+                reject(new DOMException("aborted", "AbortError")),
+              );
+            }),
+        ),
+      );
+      void requestSignOut();
+      let settled = false;
+      void settleSignOut().then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(settled).toBe(false); // still inside the deadline
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(settled).toBe(true);
+      expect(sync.publishContextEvent).toHaveBeenCalledWith("signed_out");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

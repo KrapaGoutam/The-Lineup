@@ -1,5 +1,6 @@
 import "server-only";
 
+import { readAllPages } from "@/lib/postgrest-paging";
 import type { VerifiedLocationScope } from "@/features/context/domain/active-context";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,24 +31,32 @@ export async function getTaskHistory(
   const location = { id: scope.locationId, time_zone: scope.timeZone };
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tasks")
-    .select(TASK_HISTORY_COLUMNS)
-    .eq("organization_id", organizationId)
-    .eq("location_id", location.id)
-    .eq("status", "completed")
-    .not("completed_at", "is", null)
-    .order("completed_at", { ascending: false })
-    .limit(MAX_HISTORY_TASKS + 1)
-    .overrideTypes<TaskHistoryRow[], { merge: false }>();
-  if (error) {
-    console.error("getTaskHistory: tasks", error);
+  // V2.0.15 (F-02): `.limit(1001)` can never reveal truncation because PostgREST caps
+  // each response at `max_rows` (1000). Page with an exact count so "truncated" is true
+  // exactly when more than MAX_HISTORY_TASKS completed tasks exist (id breaks ties so
+  // pages never overlap or skip).
+  const paged = await readAllPages<TaskHistoryRow>(
+    (from, to) =>
+      supabase
+        .from("tasks")
+        .select(TASK_HISTORY_COLUMNS, { count: "exact" })
+        .eq("organization_id", organizationId)
+        .eq("location_id", location.id)
+        .eq("status", "completed")
+        .not("completed_at", "is", null)
+        .order("completed_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to)
+        .overrideTypes<TaskHistoryRow[], { merge: false }>(),
+    { maxRows: MAX_HISTORY_TASKS },
+  );
+  if (!paged.ok) {
+    console.error("getTaskHistory: tasks");
     return null;
   }
 
-  const all = data ?? [];
-  const truncated = all.length > MAX_HISTORY_TASKS;
-  const rows = all.slice(0, MAX_HISTORY_TASKS);
+  const truncated = paged.truncated;
+  const rows = paged.rows;
 
   const people = await getTasksPeople(scope);
   if (!people) return null;

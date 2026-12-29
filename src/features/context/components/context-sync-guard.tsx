@@ -15,6 +15,11 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  AUTH_REQUEST_TIMEOUT_MS,
+  VERIFY_TIMEOUT_MS,
+  withDeadline,
+} from "@/lib/deadline";
 import { verifyWorkspaceContextAction } from "@/features/context/actions/context-actions";
 import { currentNavigationOrigin } from "@/features/context/components/history-traversal";
 import { noteWorkspaceOpened } from "@/features/context/components/prior-session";
@@ -134,9 +139,12 @@ export function ContextSyncGuard({
   const ask = useCallback(async () => {
     if (!expectation) return null;
     try {
-      return await verifyWorkspaceContextAction(expectation);
+      return await withDeadline(
+        verifyWorkspaceContextAction(expectation),
+        VERIFY_TIMEOUT_MS,
+      );
     } catch {
-      return null; // network / server outage: no conclusion
+      return null; // network / server outage or timeout: no conclusion
     }
   }, [expectation]);
 
@@ -315,6 +323,15 @@ function StalePanel({
       alive = false;
     };
   }, [switchingTo, switchError, ask, onRecovered]);
+
+  // V2.0.15: a refresh that never settles (hung request) must not leave the
+  // button disabled forever. After the deadline the panel returns to its
+  // retryable "failed" state; it never opens the workspace.
+  useEffect(() => {
+    if (phase !== "refreshing") return;
+    const timer = setTimeout(() => setPhase("failed"), AUTH_REQUEST_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [phase]);
 
   // After the refresh settles: if this very workspace is still the verified
   // one (a different one would have re-keyed and unmounted us), re-seed from

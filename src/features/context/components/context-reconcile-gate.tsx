@@ -9,6 +9,7 @@ import {
   clearActiveContextAction,
   setActiveContextAction,
 } from "@/features/context/actions/context-actions";
+import { withDeadline } from "@/lib/deadline";
 import { publishContextEvent } from "@/features/context/components/context-sync-channel";
 import { currentNavigationOrigin } from "@/features/context/components/history-traversal";
 import {
@@ -93,10 +94,12 @@ export function ContextReconcileGate({
       }
       let ok = false;
       try {
-        const result = await setActiveContextAction({
-          organizationId: target.organizationId,
-          locationId: target.locationId,
-        });
+        const result = await withDeadline(
+          setActiveContextAction({
+            organizationId: target.organizationId,
+            locationId: target.locationId,
+          }),
+        );
         ok = result.ok;
       } catch {
         ok = false;

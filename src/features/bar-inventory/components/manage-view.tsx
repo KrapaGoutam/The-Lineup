@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +27,15 @@ import {
   FilterableTable,
   type TableColumn,
 } from "./table-kit/filterable-table";
-import { ImportView, type ImportApi } from "./import-view";
+import type { ImportApi } from "./import-view";
+
+// V2.0.15 (F-05): the import tool is a 1,800-line, manager-only, rarely used screen
+// (it also pulls in the spreadsheet reader). It is fetched when the Import section is
+// opened instead of shipping in the first bundle for every user.
+const ImportView = dynamic(
+  () => import("./import-view").then((m) => m.ImportView),
+  { loading: () => <p role="status">Loading import…</p> },
+);
 import { FreshnessRules } from "./freshness-rules";
 
 type Section = "products" | "vendors" | "categories" | "import" | "freshness";

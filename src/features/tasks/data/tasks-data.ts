@@ -65,70 +65,41 @@ export async function getTasksSnapshot(
   const people = await getTasksPeople(scope);
   if (!people) return null;
 
-  // Start today's checklists if nobody has yet. Idempotent and best-effort:
-  // the snapshot below is still correct (just without a new day) if it fails.
-  const generated = await supabase.rpc("checklist_generate_daily", {
+  // V2.0.15 (F-03): the five reconcile sweeps are independent, idempotent and
+  // best-effort, and every one of them already tolerates a concurrent run (two
+  // people open Tasks at shift start), so they now run TOGETHER instead of one
+  // after another: one round trip's latency instead of five. They still all
+  // finish before any snapshot read below, so a reminder / notification / chore
+  // run that just fell due is in this snapshot. A failure is logged and only
+  // means no new row this load; the next load (any member, any tab) retries.
+  //   - checklist_generate_daily: start today's checklists if nobody has yet.
+  //   - task_opening_reminders_sweep: open / +15 / +30 reminders (database clock
+  //     and location time zone, at most one per recipient and stage).
+  //   - task_notifications_sweep: due soon / overdue.
+  //   - task_recurrence_generate: keep the recurring-task horizon filled.
+  //   - chore_cycles_sweep: V2.0.13 chore boards of THIS verified location (close
+  //     a complete auto-reset run, expire a stale one, open the current period's).
+  //     On-demand reconcile, NOT an unattended scheduler.
+  const sweepArgs = {
     p_organization_id: organizationId,
     p_location_id: location.id,
-  });
-  if (generated.error) {
-    console.error(
-      "getTasksSnapshot: checklist_generate_daily",
-      generated.error,
-    );
-  }
-
-  // Opening reminders (open / +15 / +30): the database decides from its own
-  // clock and the location time zone, and stores at most one per recipient and
-  // stage. Idempotent and best-effort, and run before the notification read so
-  // a reminder that just fell due is in this snapshot. A failure only means no
-  // new reminder this load; the next load (any member, any tab) tries again.
-  const reminded = await supabase.rpc("task_opening_reminders_sweep", {
-    p_organization_id: organizationId,
-    p_location_id: location.id,
-  });
-  if (reminded.error) {
-    console.error(
-      "getTasksSnapshot: task_opening_reminders_sweep",
-      reminded.error,
-    );
-  }
-
-  // Time-driven notifications (due soon / overdue): idempotent, best-effort.
-  const swept = await supabase.rpc("task_notifications_sweep", {
-    p_organization_id: organizationId,
-    p_location_id: location.id,
-  });
-  if (swept.error) {
-    console.error("getTasksSnapshot: task_notifications_sweep", swept.error);
-  }
-
-  // Keep the recurring-task horizon filled (idempotent, best-effort).
-  const recurring = await supabase.rpc("task_recurrence_generate", {
-    p_organization_id: organizationId,
-    p_location_id: location.id,
-  });
-  if (recurring.error) {
-    console.error(
-      "getTasksSnapshot: task_recurrence_generate",
-      recurring.error,
-    );
-  }
-
-  // V2.0.13 chore boards of THIS (verified) location: close a complete auto-reset run,
-  // expire a stale daily / weekly run, open the current period's run. The database
-  // decides from its own clock and the LOCATION's time zone, checks membership itself,
-  // names no board / time / outcome, skips boards another transaction is working on,
-  // and is idempotent, so repeated or concurrent loads are harmless. Best-effort like
-  // the sweeps above: a failure (including a database that does not have the chore
-  // tables yet) is logged and never blocks Tasks. This is an on-demand reconcile, NOT
-  // an unattended scheduler: nothing rolls over while nobody loads Tasks / Chore Wheel.
-  const choreSweep = await supabase.rpc("chore_cycles_sweep", {
-    p_organization_id: organizationId,
-    p_location_id: location.id,
-  });
-  if (choreSweep.error) {
-    console.error("getTasksSnapshot: chore_cycles_sweep", choreSweep.error);
+  };
+  const sweeps = await Promise.all(
+    (
+      [
+        "checklist_generate_daily",
+        "task_opening_reminders_sweep",
+        "task_notifications_sweep",
+        "task_recurrence_generate",
+        "chore_cycles_sweep",
+      ] as const
+    ).map(async (name) => ({
+      name,
+      result: await supabase.rpc(name, sweepArgs),
+    })),
+  );
+  for (const { name, result } of sweeps) {
+    if (result.error) console.error(`getTasksSnapshot: ${name}`, result.error);
   }
 
   const historyFrom = addDaysToDate(
@@ -136,7 +107,18 @@ export async function getTasksSnapshot(
     -(manager ? MANAGER_HISTORY_DAYS : STAFF_HISTORY_DAYS),
   );
 
-  const [tasksResult, categoriesResult, roster] = await Promise.all([
+  // V2.0.15 (F-03): every read that does not depend on another read's rows runs
+  // in one parallel stage. Only checklist ITEMS (need the instance ids) and
+  // EVENTS (need the task + item ids) have to wait.
+  const [
+    tasksResult,
+    categoriesResult,
+    instanceResult,
+    templatesResult,
+    notificationResult,
+    unreadResult,
+    seriesResult,
+  ] = await Promise.all([
     supabase
       .from("tasks")
       .select(`${TASK_ROW_COLUMNS}${TASK_STEP_EMBED}`)
@@ -147,67 +129,31 @@ export async function getTasksSnapshot(
       .is("archived_at", null)
       .or(`status.in.(open,in_progress,blocked),updated_at.gte.${cutoff}`)
       .order("created_at", { ascending: false })
-      .limit(MAX_TASKS)
+      .limit(MAX_TASKS + 1)
       .overrideTypes<TaskRow[], { merge: false }>(),
     supabase
       .from("task_categories")
       .select("slug, name")
       .order("sort_order", { ascending: true }),
-    Promise.resolve(people),
-  ]);
-
-  if (tasksResult.error || !roster) {
-    console.error("getTasksSnapshot: tasks", tasksResult.error);
-    return null;
-  }
-  const rows = tasksResult.data ?? [];
-
-  const instanceResult = await supabase
-    .from("checklist_instances")
-    .select("id, kind, name, service_date")
-    .eq("organization_id", organizationId)
-    .eq("location_id", location.id)
-    .gte("service_date", historyFrom)
-    .order("service_date", { ascending: false })
-    .order("name", { ascending: true })
-    .limit(200);
-  if (instanceResult.error) {
-    console.error("getTasksSnapshot: instances", instanceResult.error);
-  }
-  const instanceRows = instanceResult.data ?? [];
-  let itemRows: TaskRow[] = [];
-  if (instanceRows.length > 0) {
-    const { data, error } = await supabase
-      .from("tasks")
-      .select(TASK_ROW_COLUMNS)
+    supabase
+      .from("checklist_instances")
+      .select("id, kind, name, service_date")
       .eq("organization_id", organizationId)
       .eq("location_id", location.id)
-      .in(
-        "checklist_instance_id",
-        instanceRows.map((row) => row.id),
-      )
-      .order("sort_order", { ascending: true })
-      .limit(2000)
-      .overrideTypes<TaskRow[], { merge: false }>();
-    if (error) console.error("getTasksSnapshot: checklist items", error);
-    itemRows = data ?? [];
-  }
-
-  let templateRows: TemplateRow[] = [];
-  if (manager) {
-    const { data, error } = await supabase
-      .from("checklist_templates")
-      .select(TEMPLATE_ROW_COLUMNS)
-      .eq("organization_id", organizationId)
-      .eq("location_id", location.id)
-      .order("kind", { ascending: true })
+      .gte("service_date", historyFrom)
+      .order("service_date", { ascending: false })
       .order("name", { ascending: true })
-      .overrideTypes<TemplateRow[], { merge: false }>();
-    if (error) console.error("getTasksSnapshot: templates", error);
-    templateRows = data ?? [];
-  }
-
-  const [notificationResult, unreadResult] = await Promise.all([
+      .limit(200),
+    manager
+      ? supabase
+          .from("checklist_templates")
+          .select(TEMPLATE_ROW_COLUMNS)
+          .eq("organization_id", organizationId)
+          .eq("location_id", location.id)
+          .order("kind", { ascending: true })
+          .order("name", { ascending: true })
+          .overrideTypes<TemplateRow[], { merge: false }>()
+      : Promise.resolve(null),
     supabase
       .from("task_notifications")
       .select(NOTIFICATION_ROW_COLUMNS)
@@ -224,23 +170,59 @@ export async function getTasksSnapshot(
       .eq("organization_id", organizationId)
       .eq("location_id", location.id)
       .is("read_at", null),
+    manager
+      ? supabase
+          .from("task_recurrence_rules")
+          .select(SERIES_ROW_COLUMNS)
+          .eq("organization_id", organizationId)
+          .eq("location_id", location.id)
+          .eq("active", true)
+          .order("created_at", { ascending: true })
+          .overrideTypes<SeriesRow[], { merge: false }>()
+      : Promise.resolve(null),
   ]);
+
+  const roster = people;
+  if (tasksResult.error || !roster) {
+    console.error("getTasksSnapshot: tasks", tasksResult.error);
+    return null;
+  }
+  // One extra row is requested so a full page can be told apart from an exactly-full one.
+  const allRows = tasksResult.data ?? [];
+  const tasksTruncated = allRows.length > MAX_TASKS;
+  const rows = tasksTruncated ? allRows.slice(0, MAX_TASKS) : allRows;
+  if (instanceResult.error) {
+    console.error("getTasksSnapshot: instances", instanceResult.error);
+  }
+  const instanceRows = instanceResult.data ?? [];
+  if (templatesResult?.error) {
+    console.error("getTasksSnapshot: templates", templatesResult.error);
+  }
+  const templateRows: TemplateRow[] = templatesResult?.data ?? [];
   if (notificationResult.error) {
     console.error("getTasksSnapshot: notifications", notificationResult.error);
   }
+  if (seriesResult?.error) {
+    console.error("getTasksSnapshot: series", seriesResult.error);
+  }
+  const seriesRows: SeriesRow[] = seriesResult?.data ?? [];
 
-  let seriesRows: SeriesRow[] = [];
-  if (manager) {
+  let itemRows: TaskRow[] = [];
+  if (instanceRows.length > 0) {
     const { data, error } = await supabase
-      .from("task_recurrence_rules")
-      .select(SERIES_ROW_COLUMNS)
+      .from("tasks")
+      .select(TASK_ROW_COLUMNS)
       .eq("organization_id", organizationId)
       .eq("location_id", location.id)
-      .eq("active", true)
-      .order("created_at", { ascending: true })
-      .overrideTypes<SeriesRow[], { merge: false }>();
-    if (error) console.error("getTasksSnapshot: series", error);
-    seriesRows = data ?? [];
+      .in(
+        "checklist_instance_id",
+        instanceRows.map((row) => row.id),
+      )
+      .order("sort_order", { ascending: true })
+      .limit(2000)
+      .overrideTypes<TaskRow[], { merge: false }>();
+    if (error) console.error("getTasksSnapshot: checklist items", error);
+    itemRows = data ?? [];
   }
 
   let eventRows: TaskEventRow[] = [];
@@ -295,6 +277,7 @@ export async function getTasksSnapshot(
     today,
     generatedAt: now.toISOString(),
     tasks,
+    tasksTruncated,
     checklists,
     notifications: (notificationResult.data ?? []).map(mapNotificationRow),
     unreadCount: unreadResult.count ?? 0,

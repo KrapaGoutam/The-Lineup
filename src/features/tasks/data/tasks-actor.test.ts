@@ -62,8 +62,9 @@ it("a missing migration on Preview refuses before any old-schema operational RPC
 it("a revoked SQL session or changed identity fails closed", async () => {
   mocks.rpc.mockResolvedValue({ data: false, error: null });
   expect(await getTasksActor("restaurant")).toBeNull();
-  mocks.rpc.mockClear();
+  // V2.0.15: the identity read and the (read-only) authority RPC run together; a changed
+  // identity still refuses even when the RPC would have said yes.
+  mocks.rpc.mockResolvedValue({ data: true, error: null });
   mocks.entry.mockResolvedValue({ profileId: "other" });
   expect(await getTasksActor("restaurant")).toBeNull();
-  expect(mocks.rpc).not.toHaveBeenCalled();
 });

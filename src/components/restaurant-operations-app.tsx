@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useBoundedRefresh } from "@/lib/use-bounded-refresh";
 import {
   Banknote,
   CalendarDays,
@@ -153,6 +154,7 @@ import {
   type ChangePasscodeResult,
 } from "./passcode-change-dialog";
 import { Button } from "./ui/button";
+import { VerifyingLocationNotice } from "./verifying-location-notice";
 import { Card, CardContent, CardHeader } from "./ui/card";
 import { Input } from "./ui/input";
 import { Dialog } from "./ui/dialog";
@@ -687,6 +689,7 @@ function RestaurantOperationsAppInner({
   onAuthBoundary,
 }: RestaurantOperationsAppProps & { onAuthBoundary: () => void }) {
   const router = useRouter();
+  const moduleRefresh = useBoundedRefresh();
   const { switchingTo, switchTo, switchError, dismissSwitchError } =
     useContextSwitch();
   // V2-003.005: the (profile, organization, location) this render was built
@@ -1121,14 +1124,7 @@ function RestaurantOperationsAppInner({
   }
 
   if (!urlContextMatches) {
-    return (
-      <main className="grid min-h-dvh place-items-center p-4">
-        <p role="status">Loading verified location…</p>
-        <Button variant="secondary" onClick={() => router.refresh()}>
-          Reload location
-        </Button>
-      </main>
-    );
+    return <VerifyingLocationNotice onReload={() => router.refresh()} />;
   }
 
   const isManager = user.role !== "server";
@@ -2559,7 +2555,9 @@ function RestaurantOperationsAppInner({
                 recoveryUser={user}
                 recoveryTeam={activeTeam}
                 onResetPasscode={resetMemberPasscode}
-                onRefreshModules={() => router.refresh()}
+                onRefreshModules={moduleRefresh.refresh}
+                refreshingModules={moduleRefresh.pending}
+                refreshModulesFailed={moduleRefresh.timedOut}
                 onSignOut={signOut}
                 onBack={() => setTab(navigation.fallback)}
               />

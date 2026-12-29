@@ -46,3 +46,11 @@ Other Phase 2 decisions: PIN limiter race fixed in this phase (`kiosk_pin_attemp
 | SA  | System actor          | A dedicated, banned, password-less auth user and profile (`00000000-0000-4000-8000-00000000a0c0`) is the actor on automatic clock-out events (`source = system`). It holds no membership, cannot sign in, and is excluded from employee lists. The audit table's actor-authority trigger is unchanged: audit rows use a null actor with `actor = system` in the payload, while the immutable attendance event carries the system actor. |
 
 Engine safeguards: one shared evaluator for the engine, the in-lock recheck and the preview; per-employee advisory lock (`try`, skipped when busy); per-session failure isolation with 3 attempts before a permanent `ENGINE_ERROR` exception; one item per session (unique), upserted only while `retrying`; single-flight run lock; 200-session bound per tick; runs older than 90 days pruned.
+
+## Owner-approved Phase 4 decisions (2026-12-27)
+
+- Approval 1 (Production migration): apply exactly the three SHA-verified migrations through the guarded Management API route, before any merge. Granted.
+- Approval 2 (main merge and deployment): merge `development` `8976cebe` into `main` after the database is verified at 108, then allow the automatic Vercel deployment. Granted.
+- Approval 3 (scheduler registration) and Approval 4 (global switch): granted after the owner confirmed the authenticated Production smoke; executed 2026-12-27.
+- Approval 5 (any real workspace): not authorized.
+- Recovery posture accepted: forward-fix; provider backup/PITR unverified, hosted in-place restore unproven.
