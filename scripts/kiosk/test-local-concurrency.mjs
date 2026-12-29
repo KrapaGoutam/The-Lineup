@@ -9,7 +9,7 @@ const exec = promisify(execFile);
 const args = [
   "exec",
   "-i",
-  "supabase_db_restaurant-roster",
+  process.env.LOCAL_DB_CONTAINER ?? "supabase_db_restaurant-roster",
   "psql",
   "-X",
   "-U",

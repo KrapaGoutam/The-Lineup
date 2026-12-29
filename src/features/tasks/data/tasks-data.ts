@@ -129,7 +129,7 @@ export async function getTasksSnapshot(
       .is("archived_at", null)
       .or(`status.in.(open,in_progress,blocked),updated_at.gte.${cutoff}`)
       .order("created_at", { ascending: false })
-      .limit(MAX_TASKS)
+      .limit(MAX_TASKS + 1)
       .overrideTypes<TaskRow[], { merge: false }>(),
     supabase
       .from("task_categories")
@@ -187,7 +187,10 @@ export async function getTasksSnapshot(
     console.error("getTasksSnapshot: tasks", tasksResult.error);
     return null;
   }
-  const rows = tasksResult.data ?? [];
+  // One extra row is requested so a full page can be told apart from an exactly-full one.
+  const allRows = tasksResult.data ?? [];
+  const tasksTruncated = allRows.length > MAX_TASKS;
+  const rows = tasksTruncated ? allRows.slice(0, MAX_TASKS) : allRows;
   if (instanceResult.error) {
     console.error("getTasksSnapshot: instances", instanceResult.error);
   }
@@ -274,6 +277,7 @@ export async function getTasksSnapshot(
     today,
     generatedAt: now.toISOString(),
     tasks,
+    tasksTruncated,
     checklists,
     notifications: (notificationResult.data ?? []).map(mapNotificationRow),
     unreadCount: unreadResult.count ?? 0,

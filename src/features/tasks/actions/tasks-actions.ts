@@ -28,6 +28,7 @@ import {
   type TasksSnapshot,
 } from "@/features/tasks/domain/task-types";
 import { getTasksActor } from "@/features/tasks/data/tasks-actor";
+import { startPerfTrace } from "@/lib/perf-trace";
 import { requireLiveSession } from "@/lib/supabase/require-live-session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -493,33 +494,47 @@ export async function getTaskHistoryFeedAction(input: {
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "That request is invalid." };
 
-  const supabase = await createClient();
-  const invalid = await requireLiveSession(supabase);
-  if (invalid) return invalid;
+  const trace = startPerfTrace("tasks.historyFeed");
+  let outcome: "ok" | "denied" | "error" = "denied";
+  try {
+    const supabase = await createClient();
+    const invalid = await requireLiveSession(supabase);
+    trace.mark("session");
+    if (invalid) return invalid;
 
-  const caller = await resolveCaller(parsed.data.restaurantSlug);
-  if (!caller) {
-    return { ok: false, error: "You need to sign in to see task history." };
+    const caller = await resolveCaller(parsed.data.restaurantSlug);
+    trace.mark("actor");
+    if (!caller) {
+      return { ok: false, error: "You need to sign in to see task history." };
+    }
+
+    const workspace = await checkWorkspace(parsed.data.expectedContext, caller);
+    if (!workspace.ok) return workspace.result;
+
+    const blocked = await guardModule({
+      module: "tasks",
+      organizationId: caller.organizationId,
+      location: workspace.location,
+    });
+    trace.mark("guard");
+    if (blocked) return blocked;
+
+    const feed = await getTaskHistoryFeed(
+      caller.organizationId,
+      caller.scope,
+      parsed.data.month,
+      isTasksManager(caller.viewer.designation),
+    );
+    trace.mark("feed");
+    if (!feed) {
+      outcome = "error";
+      return { ok: false, error: "Task history could not be loaded." };
+    }
+    outcome = "ok";
+    return { ok: true, data: feed };
+  } finally {
+    trace.end(outcome);
   }
-
-  const workspace = await checkWorkspace(parsed.data.expectedContext, caller);
-  if (!workspace.ok) return workspace.result;
-
-  const blocked = await guardModule({
-    module: "tasks",
-    organizationId: caller.organizationId,
-    location: workspace.location,
-  });
-  if (blocked) return blocked;
-
-  const feed = await getTaskHistoryFeed(
-    caller.organizationId,
-    caller.scope,
-    parsed.data.month,
-    isTasksManager(caller.viewer.designation),
-  );
-  if (!feed) return { ok: false, error: "Task history could not be loaded." };
-  return { ok: true, data: feed };
 }
 
 /**

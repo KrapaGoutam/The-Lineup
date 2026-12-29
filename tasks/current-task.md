@@ -1,3 +1,28 @@
+# V2.0.15 Phase 2 — Production hardening — GATES PASSED, merging to development (2026-12-29)
+
+Phase 2 checkpoint 3 (2026-12-29): migration 20261230090000 APPLIED to hosted DEV (ledger 110, PROD 108); verification, performance, assessments and final gate in PHASE2-PROGRESS.md sections 8-9 and PHASE2-READINESS.md. Phase 3 not started.
+
+Branch `feature/v2-0-15-production-hardening` (worktree `.tmp/v2-0-15-p2`), draft PR #375 into development, base d37d69a5. Production / main untouched (PROD 108, main 4927f69f). DEV ledger 109. Full record: docs/features/v2-0-15-stability-performance/PHASE2-PROGRESS.md.
+
+- [x] Checkpoint verified (dev d37d69a5, main 4927f69f, ledgers, worktree)
+- [x] History bottleneck root cause (client queue + server data phase + per-row RLS, measured)
+- [x] F-06 request-scoped getUser memo (app-level; Auth-server reduction not measured)
+- [x] F-01 module availability refresh bounded (unit-tested; hosted hung-refresh check not run)
+- [x] Chore Wheel stale test fixed; race test passes; local DB container resolver; pgTAP 0098 port fix
+- [x] Migration 20261230090000 written + pgTAP 0100 + local timing (49x); full pgTAP and local task suites pass
+- [ ] Hosted DEV migration: fresh backup, isolated restore, rehearsal 109->110, OWNER APPROVAL, apply, re-measure
+- [ ] History client: single action for feed + runs; focus refresh must not queue ahead
+- [ ] F-04, F-07/F-08, bundle, security/dependency, scalability, reliability, observability, checklist reconciliation
+- [ ] Consolidated final gate, exact-head CI, Preview, review, merge to development
+
+## Phase 2 checkpoint 2 (2026-12-29): independent RLS review PASS; DEV backup + isolated 109->110 rehearsal PASS; awaiting owner apply approval for 20261230090000 (SHA da5ac2a1...3200). Next: stop open-time snapshot actions queueing ahead of History, F-04, F-07/F-08, final gate. See PHASE2-PROGRESS.md sections 6-7.
+
+## Current State & Next Step
+
+Everything above [x] is committed and pushed (HEAD f01f096 + this docs commit). NEXT: prepare the backup/rehearsal for migration 20261230090000 (adapt the Phase 1 scripts in %LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-15-P1-20261228, baseline ledger 109) and ask the owner for apply approval. supabase/config.toml is locally modified (uncommitted, do not add).
+
+---
+
 # V2.0.15 Phase 1 — Stability and Performance — owner-accepted CONDITIONAL PASS, hosted module acceptance PASS, merge to development in progress
 
 Branch `feature/v2-0-15-stability-performance` (worktree `.tmp/v2-0-15-p1`), base development 29cf2b1d. Production / main untouched. DEV ledger 109 (two read-path indexes). Evidence: docs/features/v2-0-15-stability-performance/PHASE1-CLOSEOUT.md.

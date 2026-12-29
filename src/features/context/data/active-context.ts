@@ -32,6 +32,7 @@ import {
   parseActiveContextCookie,
 } from "@/features/context/domain/context-cookie";
 import { createClient } from "@/lib/supabase/server";
+import { getVerifiedUser } from "@/lib/supabase/verified-user";
 import type { Database } from "@/types/database.generated";
 
 /**
@@ -217,7 +218,7 @@ async function authenticate(
   const {
     data: { user },
     error: authError,
-  } = await supabase.auth.getUser();
+  } = await getVerifiedUser(supabase);
 
   if (authError || !user) {
     const status = (authError as { status?: number } | null)?.status ?? 0;

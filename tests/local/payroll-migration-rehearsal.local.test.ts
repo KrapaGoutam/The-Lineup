@@ -27,6 +27,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { execSync } from "node:child_process";
+import { localDbContainer } from "./support/db-container";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -438,7 +439,7 @@ describe("Payroll Historical Populated-Data Migration Compatibility Rehearsal", 
     const migrationSql = fs.readFileSync(migrationPath, "utf-8");
 
     // Execute migration SQL into PostgreSQL database container
-    const cmd = `docker exec -i supabase_db_restaurant-roster psql -U postgres -d postgres`;
+    const cmd = `docker exec -i ${localDbContainer()} psql -U postgres -d postgres`;
     const res = execSync(cmd, {
       input: migrationSql,
       encoding: "utf-8",

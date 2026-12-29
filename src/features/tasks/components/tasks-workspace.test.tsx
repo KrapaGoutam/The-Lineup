@@ -7,10 +7,13 @@ import { zonedWallTimeFromInstant } from "@/lib/timezone";
 
 import {
   applyCommand,
+  buildSnapshot,
   emptyTasksState,
   type TasksState,
 } from "../domain/task-engine";
 import { ctxFor, TEAM, viewer } from "../domain/task-test-helpers";
+import type { TasksController } from "../hooks/use-tasks-controller";
+import { TasksWorkspace } from "./tasks-workspace";
 import { TasksModule } from "./tasks-module";
 
 const TZ = "America/Chicago";
@@ -136,5 +139,44 @@ describe("Tasks workspace (demo engine)", () => {
     expect(
       within(dialog).getByRole("button", { name: /Reassign/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Tasks workspace snapshot completeness (V2.0.15 F-07)", () => {
+  function controllerFor(truncated: boolean) {
+    const ctx = ctxFor("mona");
+    const snapshot = {
+      ...buildSnapshot(emptyTasksState(), {
+        ...ctx,
+        organizationId: "org",
+        locationId: "loc",
+        today: "2026-12-29",
+      }),
+      tasksTruncated: truncated,
+    };
+    return {
+      snapshot,
+      now: new Date(),
+      loading: false,
+      loadError: null,
+      pendingIds: new Set<string>(),
+      viewer: viewer("mona"),
+      run: async () => ({ ok: true as const }),
+      refresh: async () => undefined,
+      loadHistory: async () => ({ ok: false as const, error: "n/a" }),
+      loadHistoryFeed: async () => ({ ok: false as const, error: "n/a" }),
+    } as unknown as TasksController;
+  }
+
+  it("says so when the active task list was cut at the snapshot bound", () => {
+    render(<TasksWorkspace controller={controllerFor(true)} />);
+    expect(screen.getByTestId("tasks-truncated")).toHaveTextContent(
+      "Showing the 500 newest active tasks",
+    );
+  });
+
+  it("stays silent when the list is complete", () => {
+    render(<TasksWorkspace controller={controllerFor(false)} />);
+    expect(screen.queryByTestId("tasks-truncated")).not.toBeInTheDocument();
   });
 });

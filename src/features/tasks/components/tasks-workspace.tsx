@@ -310,6 +310,17 @@ export function TasksWorkspace({
         </div>
       ) : null}
 
+      {snapshot?.tasksTruncated ? (
+        <div
+          role="status"
+          data-testid="tasks-truncated"
+          className="border-border bg-muted/50 rounded-xl border px-3.5 py-2.5 text-sm"
+        >
+          Showing the 500 newest active tasks. Older open tasks are not shown
+          here; finish or archive some, or use History to find them.
+        </div>
+      ) : null}
+
       {controller.loadError && !snapshot ? (
         <div className="border-border rounded-2xl border p-6 text-center">
           <p className="text-sm">{controller.loadError}</p>

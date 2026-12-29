@@ -308,7 +308,9 @@ select is(private.kiosk_auto_clock_out_run('manual') ->> 'skipped', 'global_off'
 select is((select count(*)::int from public.kiosk_auto_clock_out_items), 0, 'no item written while the global switch is off');
 update public.kiosk_auto_clock_out_control set enabled = true;
 
-select extensions.dblink_connect('k98_lock', 'host=host.docker.internal port=54322 dbname=postgres user=postgres password=postgres');
+-- V2.0.15: the lock session connects to THIS database by its own address and port (was a hard-coded host
+-- port that only matched the default local stack).
+select extensions.dblink_connect('k98_lock', format('host=%s port=%s dbname=postgres user=postgres password=postgres', host(inet_server_addr()), current_setting('port')));
 -- single flight: another connection already holds the global run lock
 select pg_temp.hold('kiosk-auto-clock-out:run');
 select is(private.kiosk_auto_clock_out_run('manual') ->> 'skipped', 'busy', 'an overlapping run exits immediately');
