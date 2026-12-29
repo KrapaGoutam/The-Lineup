@@ -25,6 +25,7 @@ import type {
   ChoreSnapshot,
 } from "@/features/tasks/domain/chore-types";
 import { isTasksManager } from "@/features/tasks/domain/task-types";
+import { startPerfTrace } from "@/lib/perf-trace";
 import { requireLiveSession } from "@/lib/supabase/require-live-session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -442,46 +443,56 @@ export async function getHistoryBundleAction(input: {
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "That request is invalid." };
-  const reader = await readerFor(parsed.data);
-  if (!reader.ok) return reader.result;
-  const blocked = await guardModule({
-    module: "tasks",
-    organizationId: reader.caller.organizationId,
-    location: reader.location,
-  });
-  if (blocked) return blocked;
-  const { caller } = reader;
-  const [tasks, runs] = await Promise.all([
-    parsed.data.tasks
-      ? getTaskHistoryFeed(
-          caller.organizationId,
-          caller.scope,
-          parsed.data.month,
-          isTasksManager(caller.viewer.designation),
-        ).catch(() => null)
-      : undefined,
-    parsed.data.runs
-      ? getChoreHistory(caller.organizationId, caller.scope, {
-          month: parsed.data.month,
-          boardId: parsed.data.boardId,
-        }).catch(() => null)
-      : undefined,
-  ]);
-  return {
-    ok: true,
-    tasks:
-      tasks === undefined
-        ? null
-        : tasks
-          ? { ok: true, data: tasks }
-          : { ok: false, error: "Task history could not be loaded." },
-    runs:
-      runs === undefined
-        ? null
-        : runs
-          ? { ok: true, data: runs }
-          : { ok: false, error: "Chore history could not be loaded." },
-  };
+  const trace = startPerfTrace("tasks.historyBundle");
+  let outcome: "ok" | "denied" | "error" = "denied";
+  try {
+    const reader = await readerFor(parsed.data);
+    trace.mark("preamble");
+    if (!reader.ok) return reader.result;
+    const blocked = await guardModule({
+      module: "tasks",
+      organizationId: reader.caller.organizationId,
+      location: reader.location,
+    });
+    if (blocked) return blocked;
+    trace.mark("guard");
+    const { caller } = reader;
+    const [tasks, runs] = await Promise.all([
+      parsed.data.tasks
+        ? getTaskHistoryFeed(
+            caller.organizationId,
+            caller.scope,
+            parsed.data.month,
+            isTasksManager(caller.viewer.designation),
+          ).catch(() => null)
+        : undefined,
+      parsed.data.runs
+        ? getChoreHistory(caller.organizationId, caller.scope, {
+            month: parsed.data.month,
+            boardId: parsed.data.boardId,
+          }).catch(() => null)
+        : undefined,
+    ]);
+    trace.mark("reads");
+    outcome = "ok";
+    return {
+      ok: true,
+      tasks:
+        tasks === undefined
+          ? null
+          : tasks
+            ? { ok: true, data: tasks }
+            : { ok: false, error: "Task history could not be loaded." },
+      runs:
+        runs === undefined
+          ? null
+          : runs
+            ? { ok: true, data: runs }
+            : { ok: false, error: "Chore history could not be loaded." },
+    };
+  } finally {
+    trace.end(outcome);
+  }
 }
 
 /** One finished run with its frozen matrix and corrections (managers only). */
