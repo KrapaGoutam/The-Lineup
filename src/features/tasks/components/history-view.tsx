@@ -132,8 +132,10 @@ export function HistoryView({
   const runLoader = useRef(chores?.loadHistory);
   const eventsSink = useRef(onFeedEvents);
   const bundleLoader = useRef(controller.loadHistoryBundle);
+  const choresRef = useRef(chores);
   useEffect(() => {
     bundleLoader.current = controller.loadHistoryBundle;
+    choresRef.current = chores;
     feedLoader.current = controller.loadHistoryFeed;
     runLoader.current = chores?.loadHistory;
     eventsSink.current = onFeedEvents;
@@ -167,12 +169,25 @@ export function HistoryView({
         current.state === "ready" ? current : { state: "loading" },
       );
     }
+    // The live Chore Wheel snapshot rides along when it is not loaded yet (one fewer action).
+    const needSnapshot =
+      choresRef.current !== undefined && choresRef.current.snapshot === null;
     void load({
       month: monthParam,
       boardId: boardParam,
       tasks: wantTasks,
       runs: wantRuns,
+      choreSnapshot: needSnapshot,
     }).then((result) => {
+      const c = choresRef.current;
+      if (c && needSnapshot) {
+        // Adopt the bundled snapshot; on any failure fall back to the regular load.
+        if (result.ok && result.choreSnapshot?.ok) {
+          c.seedSnapshot(result.choreSnapshot.data);
+        } else {
+          c.ensureLoaded();
+        }
+      }
       if (!live) return;
       if (!result.ok) {
         if (wantTasks) setTaskLoad({ state: "error", message: result.error });
@@ -232,8 +247,9 @@ export function HistoryView({
   }, [wantTasks, bundled, monthParam, snapshot, retry]);
 
   useEffect(() => {
-    chores?.ensureLoaded();
-  }, [chores]);
+    // Bundled mode loads (or seeds) the chore snapshot with the History bundle.
+    if (!bundled) chores?.ensureLoaded();
+  }, [chores, bundled]);
   useEffect(() => {
     if (!wantRuns || bundled) return;
     let live = true;

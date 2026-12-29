@@ -20,7 +20,10 @@ import {
   sweepNotifications,
   type TasksState,
 } from "@/features/tasks/domain/task-engine";
-import type { ChoreHistoryData } from "@/features/tasks/domain/chore-types";
+import type {
+  ChoreHistoryData,
+  ChoreSnapshot,
+} from "@/features/tasks/domain/chore-types";
 import type { FeedTask } from "@/features/tasks/domain/history-feed";
 import {
   demoHistoryEntries,
@@ -50,6 +53,10 @@ export type TaskHistoryFeedResult =
   | { ok: false; error: string };
 
 export type HistoryBundleResult = {
+  choreSnapshot?:
+    | { ok: true; data: ChoreSnapshot }
+    | { ok: false; error: string }
+    | null;
   tasks: TaskHistoryFeedResult | null;
   runs:
     | { ok: true; data: ChoreHistoryData }
@@ -87,6 +94,7 @@ export type TasksController = {
     boardId: string | null;
     tasks: boolean;
     runs: boolean;
+    choreSnapshot?: boolean;
   }) => Promise<
     ({ ok: true } & HistoryBundleResult) | { ok: false; error: string }
   >;
@@ -366,6 +374,7 @@ export function useTasksController({
       boardId: string | null;
       tasks: boolean;
       runs: boolean;
+      choreSnapshot?: boolean;
     }) => {
       try {
         const result = await getHistoryBundleAction({
@@ -374,7 +383,12 @@ export function useTasksController({
           ...args,
         });
         if (result.ok) {
-          return { ok: true as const, tasks: result.tasks, runs: result.runs };
+          return {
+            ok: true as const,
+            tasks: result.tasks,
+            runs: result.runs,
+            choreSnapshot: result.choreSnapshot,
+          };
         }
         if (result.sessionInvalid) onSessionInvalid?.();
         if (result.contextStale) onContextStale?.();

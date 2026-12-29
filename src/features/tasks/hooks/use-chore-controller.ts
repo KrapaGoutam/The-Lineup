@@ -50,6 +50,11 @@ export type ChoreController = {
   pendingCells: ReadonlySet<string>;
   /** First use of the Chore Wheel loads it; later calls are no-ops. */
   ensureLoaded: () => void;
+  /**
+   * V2.0.15 Phase 2: adopt a snapshot the History bundle already fetched, so opening the
+   * Chore Wheel data does not cost a second server action. Marks the controller loaded.
+   */
+  seedSnapshot: (snapshot: ChoreSnapshot) => void;
   run: (command: ChoreCommand) => Promise<ChoreRunResult>;
   /** Tick / untick one cell. Reverts the display and reports on failure. */
   setCell: (
@@ -156,7 +161,9 @@ export function useChoreController({
 
   useEffect(() => {
     if (demo || !enabled) return;
-    void Promise.resolve().then(refresh);
+    if (Date.now() - lastFetch.current >= FOCUS_REFRESH_MIN_MS) {
+      void Promise.resolve().then(refresh);
+    }
     const onFocus = () => {
       if (document.visibilityState === "hidden") return;
       if (Date.now() - lastFetch.current < FOCUS_REFRESH_MIN_MS) return;
@@ -297,6 +304,13 @@ export function useChoreController({
   );
 
   const ensureLoaded = useCallback(() => setEnabled(true), []);
+  const seedSnapshot = useCallback((next: ChoreSnapshot) => {
+    // Counts as a fetch: the enable effect below skips its immediate refresh.
+    lastFetch.current = Date.now();
+    setRemote(next);
+    setLoadError(null);
+    setEnabled(true);
+  }, []);
 
   // Demo twin of the on-load sweep the real snapshot read runs: roll the boards of
   // this location forward once when the Chore Wheel is first opened.
@@ -380,6 +394,7 @@ export function useChoreController({
     viewer,
     pendingCells: pending,
     ensureLoaded,
+    seedSnapshot,
     run,
     setCell,
     refresh,

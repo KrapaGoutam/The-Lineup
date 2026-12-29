@@ -477,6 +477,7 @@ describe("HistoryView data states", () => {
       boardId: null,
       tasks: true,
       runs: false,
+      choreSnapshot: false,
     });
     expect(feed).not.toHaveBeenCalled();
   });
@@ -515,5 +516,89 @@ describe("HistoryView data states", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(bundle).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("seeds the chore controller from the bundle instead of a second action, and falls back on failure", async () => {
+    const snapshotData = { boards: [], timeZone: TZ } as never;
+    const mk = (choreSnapshot: unknown) =>
+      vi
+        .fn<NonNullable<TasksController["loadHistoryBundle"]>>()
+        .mockResolvedValue({
+          ok: true,
+          tasks: {
+            ok: true,
+            data: { truncated: false, events: [], tasks: [] },
+          },
+          runs: { ok: true, data: { runs: [], truncated: false } },
+          choreSnapshot,
+        } as never);
+    const chores = () =>
+      ({
+        snapshot: null,
+        ensureLoaded: vi.fn(),
+        seedSnapshot: vi.fn(),
+        loadHistory: vi.fn(),
+      }) as never;
+    // Success: seeded, no separate load.
+    const ok = chores();
+    const bundleOk = mk({ ok: true, data: snapshotData });
+    render(
+      <HistoryView
+        controller={
+          {
+            ...controller(vi.fn()),
+            loadHistoryBundle: bundleOk,
+          } as unknown as TasksController
+        }
+        chores={ok}
+        {...props}
+      />,
+    );
+    await waitFor(() => expect(bundleOk).toHaveBeenCalled());
+    expect(bundleOk).toHaveBeenCalledWith(
+      expect.objectContaining({ choreSnapshot: true }),
+    );
+    await waitFor(() =>
+      expect(
+        (ok as { seedSnapshot: unknown }).seedSnapshot,
+      ).toHaveBeenCalledWith(snapshotData),
+    );
+    expect(
+      (ok as { ensureLoaded: unknown }).ensureLoaded,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the regular chore load when the bundled snapshot failed", async () => {
+    const bundle = vi
+      .fn<NonNullable<TasksController["loadHistoryBundle"]>>()
+      .mockResolvedValue({
+        ok: true,
+        tasks: { ok: true, data: { truncated: false, events: [], tasks: [] } },
+        runs: { ok: true, data: { runs: [], truncated: false } },
+        choreSnapshot: {
+          ok: false,
+          error: "Chore boards could not be loaded.",
+        },
+      } as never);
+    const chores = {
+      snapshot: null,
+      ensureLoaded: vi.fn(),
+      seedSnapshot: vi.fn(),
+      loadHistory: vi.fn(),
+    };
+    render(
+      <HistoryView
+        controller={
+          {
+            ...controller(vi.fn()),
+            loadHistoryBundle: bundle,
+          } as unknown as TasksController
+        }
+        chores={chores as never}
+        {...props}
+      />,
+    );
+    await waitFor(() => expect(chores.ensureLoaded).toHaveBeenCalledTimes(1));
+    expect(chores.seedSnapshot).not.toHaveBeenCalled();
   });
 });

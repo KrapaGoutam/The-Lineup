@@ -25,6 +25,7 @@ import type {
   ChoreSnapshot,
 } from "@/features/tasks/domain/chore-types";
 import { isTasksManager } from "@/features/tasks/domain/task-types";
+import { startPerfTrace } from "@/lib/perf-trace";
 import { requireLiveSession } from "@/lib/supabase/require-live-session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -417,6 +418,11 @@ export type HistoryBundleActionResult =
         | { ok: true; data: ChoreHistoryData }
         | { ok: false; error: string }
         | null;
+      /** Only when asked for: the live Chore Wheel snapshot (saves a separate action). */
+      choreSnapshot:
+        | { ok: true; data: ChoreSnapshot }
+        | { ok: false; error: string }
+        | null;
     }
   | { ok: false; error: string; sessionInvalid?: true; contextStale?: true };
 
@@ -427,6 +433,7 @@ export async function getHistoryBundleAction(input: {
   boardId: string | null;
   tasks: boolean;
   runs: boolean;
+  choreSnapshot?: boolean;
 }): Promise<HistoryBundleActionResult> {
   const parsed = z
     .object({
@@ -439,49 +446,73 @@ export async function getHistoryBundleAction(input: {
       boardId: z.string().trim().min(1).max(64).nullable(),
       tasks: z.boolean(),
       runs: z.boolean(),
+      choreSnapshot: z.boolean().optional(),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: "That request is invalid." };
-  const reader = await readerFor(parsed.data);
-  if (!reader.ok) return reader.result;
-  const blocked = await guardModule({
-    module: "tasks",
-    organizationId: reader.caller.organizationId,
-    location: reader.location,
-  });
-  if (blocked) return blocked;
-  const { caller } = reader;
-  const [tasks, runs] = await Promise.all([
-    parsed.data.tasks
-      ? getTaskHistoryFeed(
-          caller.organizationId,
-          caller.scope,
-          parsed.data.month,
-          isTasksManager(caller.viewer.designation),
-        ).catch(() => null)
-      : undefined,
-    parsed.data.runs
-      ? getChoreHistory(caller.organizationId, caller.scope, {
-          month: parsed.data.month,
-          boardId: parsed.data.boardId,
-        }).catch(() => null)
-      : undefined,
-  ]);
-  return {
-    ok: true,
-    tasks:
-      tasks === undefined
-        ? null
-        : tasks
-          ? { ok: true, data: tasks }
-          : { ok: false, error: "Task history could not be loaded." },
-    runs:
-      runs === undefined
-        ? null
-        : runs
-          ? { ok: true, data: runs }
-          : { ok: false, error: "Chore history could not be loaded." },
-  };
+  const trace = startPerfTrace("tasks.historyBundle");
+  let outcome: "ok" | "denied" | "error" = "denied";
+  try {
+    const reader = await readerFor(parsed.data);
+    trace.mark("preamble");
+    if (!reader.ok) return reader.result;
+    const blocked = await guardModule({
+      module: "tasks",
+      organizationId: reader.caller.organizationId,
+      location: reader.location,
+    });
+    if (blocked) return blocked;
+    trace.mark("guard");
+    const { caller } = reader;
+    const [tasks, runs, snapshot] = await Promise.all([
+      parsed.data.tasks
+        ? getTaskHistoryFeed(
+            caller.organizationId,
+            caller.scope,
+            parsed.data.month,
+            isTasksManager(caller.viewer.designation),
+          ).catch(() => null)
+        : undefined,
+      parsed.data.runs
+        ? getChoreHistory(caller.organizationId, caller.scope, {
+            month: parsed.data.month,
+            boardId: parsed.data.boardId,
+          }).catch(() => null)
+        : undefined,
+      parsed.data.choreSnapshot
+        ? getChoreSnapshot(
+            caller.organizationId,
+            reader.viewer,
+            caller.scope,
+          ).catch(() => null)
+        : undefined,
+    ]);
+    trace.mark("reads");
+    outcome = "ok";
+    return {
+      ok: true,
+      choreSnapshot:
+        snapshot === undefined
+          ? null
+          : snapshot
+            ? { ok: true, data: snapshot }
+            : { ok: false, error: "Chore boards could not be loaded." },
+      tasks:
+        tasks === undefined
+          ? null
+          : tasks
+            ? { ok: true, data: tasks }
+            : { ok: false, error: "Task history could not be loaded." },
+      runs:
+        runs === undefined
+          ? null
+          : runs
+            ? { ok: true, data: runs }
+            : { ok: false, error: "Chore history could not be loaded." },
+    };
+  } finally {
+    trace.end(outcome);
+  }
 }
 
 /** One finished run with its frozen matrix and corrections (managers only). */
