@@ -13,6 +13,8 @@ Branch `feature/v2-0-15-production-hardening` (worktree `.tmp/v2-0-15-p2`), draf
 - [ ] F-04, F-07/F-08, bundle, security/dependency, scalability, reliability, observability, checklist reconciliation
 - [ ] Consolidated final gate, exact-head CI, Preview, review, merge to development
 
+## Phase 2 checkpoint 2 (2026-12-29): independent RLS review PASS; DEV backup + isolated 109->110 rehearsal PASS; awaiting owner apply approval for 20261230090000 (SHA da5ac2a1...3200). Next: stop open-time snapshot actions queueing ahead of History, F-04, F-07/F-08, final gate. See PHASE2-PROGRESS.md sections 6-7.
+
 ## Current State & Next Step
 
 Everything above [x] is committed and pushed (HEAD f01f096 + this docs commit). NEXT: prepare the backup/rehearsal for migration 20261230090000 (adapt the Phase 1 scripts in %LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-15-P1-20261228, baseline ledger 109) and ask the owner for apply approval. supabase/config.toml is locally modified (uncommitted, do not add).

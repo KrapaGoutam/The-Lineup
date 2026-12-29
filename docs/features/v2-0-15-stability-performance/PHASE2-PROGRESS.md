@@ -109,3 +109,29 @@ SHA-256 `da5ac2a15bf283222fdbb850ddabb4ac523e5da37366d715824ce9729a643200`. Host
 - **Hosted apply command (NOT executed):** DEV migration path of record is the Management API /
   CLI push used in Phase 1 (see `apply/` in the P1 backup folder). Post-apply checks: ledger 110,
   helper ACLs, 0100-equivalent probes as a real session, History timing re-measure.
+
+## 7. Checkpoint 2 — History client consolidation, status of remaining items
+
+- **History client (commit 4781700):** new server action `getHistoryBundleAction` (in
+  `chore-actions.ts`) runs the session / caller / workspace / module checks once and reads the task
+  feed and finished chore runs in parallel; each half succeeds or fails alone. `use-tasks-controller`
+  exposes `loadHistoryBundle` (absent in demo mode); `history-view` uses it when present and keeps
+  the two old loaders for demo. The first arrival of the chore snapshot no longer triggers a second
+  read. Tests: 341 task Vitest pass (two new component tests). Not covered: a server-action unit
+  test of the bundle with real chore data (the authorization path is the same `readerFor` +
+  `guardModule` + RLS-scoped reads as the two actions it replaces).
+- **Hosted DEV measurement of the bundle** (Preview 6k26c7px1, manager fixture, n=9 opens, `hist-bundle.json`
+  in the P2 backup dir): when the bundle runs first, History is ready in **1.78-1.93 s** with
+  **one** History action (~1.4-1.9 s, still dominated by the RLS data read). In 4 of 9 opens a
+  queued snapshot action (~0.75-1.0 s) and an in-flight earlier action (~1.4-1.7 s) ran before it
+  and the total was 4.5-6.0 s. Median 4.5 s: **no median improvement is claimed**; the queue state
+  (focus / snapshot actions the client fires on open) still decides the tail. Remaining client
+  work: stop the open-time snapshot refreshes from queueing ahead of History reads.
+- **Expected effect of migration 20261230090000:** removes ~1.1 s of the ~1.4-1.9 s bundle
+  (server phase measured on DEV) — to be measured after approval, not claimed.
+- **Not done in this checkpoint:** F-04 (consumer map: 10 `router.refresh()` sites in
+  `allocation-workspace.tsx` inventoried, no safe scoped-refresh design yet), F-07/F-08 (caps,
+  keyset pagination, sweep relocation), remaining unbounded client waits, dependency/security
+  pass, scalability/caching assessment, readiness-checklist reconciliation, consolidated final gate.
+- **CI note:** the previous head failed only `format:check` on this progress document (fixed with
+  Prettier; always run `npx prettier --write` on docs before pushing).
