@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(41);
 
 -- V2.0.15 Phase 2: tasks_can_view / tasks_is_manager now evaluate the caller's level once.
 -- This test proves the DECISIONS are unchanged by comparing the shipped functions with
@@ -176,6 +176,59 @@ select pg_temp.act('00000000-0000-4000-8000-000000100002');
 select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 4, 'Ann reads 4 tasks through RLS (individual, all-team, anyone, opening)');
 select pg_temp.act('00000000-0000-4000-8000-000000100001');
 select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 4, 'Mona reads the 4 tasks of location A through RLS');
+
+-- 4. Independent-review additions -------------------------------------------------------------
+-- 4a. Inactive / archived location: hidden under the old path, must stay hidden under the new.
+select pg_temp.act('00000000-0000-4000-8000-000000100001');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100031'), 4, 'baseline: Mona sees the 4 tasks of A');
+reset role; update public.locations set active=false where id='00000000-0000-4000-8000-000000100031';
+select pg_temp.act('00000000-0000-4000-8000-000000100001');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100031'), 0, 'an inactive location hides its tasks from a manager');
+select pg_temp.act('00000000-0000-4000-8000-000000100008');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100031'), 0, 'an inactive location hides its tasks from the overall owner');
+reset role;
+select is(pg_temp.old_can_view('00000000-0000-4000-8000-000000100101'), false, 'the old path also hid the inactive location (no regression)');
+reset role; update public.locations set active=false, archived_at=now() where id='00000000-0000-4000-8000-000000100031';
+select pg_temp.act('00000000-0000-4000-8000-000000100008');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100031'), 0, 'an archived location hides its tasks from the overall owner');
+reset role; update public.locations set archived_at=null, active=true where id='00000000-0000-4000-8000-000000100031';
+
+-- 4b. Expired session and another user's session id.
+reset role; update auth.sessions set not_after = now() - interval '1 minute' where id='00000000-0000-4000-8000-000000100001';
+select pg_temp.act('00000000-0000-4000-8000-000000100001');
+select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 0, 'an expired session sees nothing');
+reset role; update auth.sessions set not_after = null where id='00000000-0000-4000-8000-000000100001';
+reset role; set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000100001',true);
+select set_config('request.jwt.claims',json_build_object('session_id','00000000-0000-4000-8000-000000100002')::text,true);
+select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 0, 'another user''s session id grants nothing');
+
+-- 4c. Overall manager / assistant_manager with NO membership (the overall_roles-only candidate route).
+reset role;
+insert into auth.users(id,email) values ('00000000-0000-4000-8000-000000100013','t100-ovm@test.invalid'),('00000000-0000-4000-8000-000000100014','t100-ova@test.invalid');
+insert into auth.sessions(id,user_id,created_at,updated_at) values ('00000000-0000-4000-8000-000000100013','00000000-0000-4000-8000-000000100013',now(),now()),('00000000-0000-4000-8000-000000100014','00000000-0000-4000-8000-000000100014',now(),now());
+insert into public.profiles(id,display_name) values ('00000000-0000-4000-8000-000000100013','ovm'),('00000000-0000-4000-8000-000000100014','ova');
+insert into public.overall_roles(profile_id,role) values ('00000000-0000-4000-8000-000000100013','manager'),('00000000-0000-4000-8000-000000100014','assistant_manager');
+select pg_temp.act('00000000-0000-4000-8000-000000100013');
+select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 6, 'an overall manager without membership sees every active location across organizations');
+select pg_temp.act('00000000-0000-4000-8000-000000100014');
+select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 6, 'an overall assistant manager (level 2) sees every active location');
+
+-- 4d. Helper ACLs, hardening and direct invocation.
+reset role;
+select ok(has_function_privilege('authenticated','private.tasks_caller_levels()','execute'), 'tasks_caller_levels: authenticated may execute');
+select ok(not has_function_privilege('anon','private.tasks_caller_levels()','execute'), 'tasks_caller_levels: anon may not');
+select ok(has_function_privilege('authenticated','private.tasks_caller_assigned(uuid)','execute'), 'tasks_caller_assigned: authenticated may execute');
+select ok(not has_function_privilege('anon','private.tasks_caller_assigned(uuid)','execute'), 'tasks_caller_assigned: anon may not');
+select ok(not has_function_privilege('authenticated','private.tasks_is_assignee(uuid)','execute'), 'tasks_is_assignee stays unexposed (0026 protection)');
+select ok((select bool_and(prosecdef and proconfig @> array['search_path=""']) from pg_proc where oid in ('private.tasks_caller_levels()'::regprocedure,'private.tasks_caller_assigned(uuid)'::regprocedure)), 'both helpers are SECURITY DEFINER with a pinned empty search_path');
+select pg_temp.act('00000000-0000-4000-8000-000000100002');
+select is((select count(*)::int from private.tasks_caller_levels() where lvl>=2), 0, 'staff has no manager-level rows');
+select is((select count(*)::int from private.tasks_caller_levels() where location_id='00000000-0000-4000-8000-000000100033'), 0, 'Ann has no row for another organization''s location');
+select is(private.tasks_caller_assigned('00000000-0000-4000-8000-000000100101'), true, 'the caller sees their own assignment');
+select is(private.tasks_caller_assigned('00000000-0000-4000-8000-000000100105'), false, 'it does not reveal someone else''s assignment');
+select pg_temp.act('00000000-0000-4000-8000-000000100009');
+select is((select count(*)::int from private.tasks_caller_levels()), 0, 'no live session: no levels');
 
 select * from finish();
 rollback;

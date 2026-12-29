@@ -25,15 +25,15 @@ Migration `supabase/migrations/20261230090000_v2_0_15_tasks_rls_single_level_eva
 
 ## 3. Other work done (commits on the branch)
 
-| Item | Status | Detail |
-|---|---|---|
-| F-06 request-scoped `getUser()` | **Done, scoped** | `src/lib/supabase/verified-user.ts`: React per-request cache keyed by the cookie access token; sign-in/out/refresh change the token so a changed identity cannot hit an older answer; failures never cached; used only in `requireLiveSession`, the active-context resolver and `getCurrentUser`. Application-level only: **Auth-server request reduction not measured** (Management logs unavailable). Source-text identity guard (`entry-boundary.test.ts`) updated to require the memo still verifies via `auth.getUser()` and never trusts `session.user`. 6 unit tests. |
-| Tasks actor reads | Done | `getTasksActor` resolves the entry user and the authority RPC together (both must pass). pgTAP/unit assertion about call order replaced by the real contract (mismatch still refuses). |
-| F-01 module availability refresh | Done, unit level | `useBoundedRefresh` + Settings button states (pending, 15 s timeout "Try again" with alert). Hosted check with a hung refresh not run. |
-| Observability | Started | `src/lib/perf-trace.ts` structured one-line phase timing (no identifiers/payloads), used by the History feed action. |
-| Chore Wheel test 1 (stale manager correction) | **Fixed** | Now asserts the post-#364 contract (manager acts on an active-run cell without the override; actor and `manager_correction` recorded; earlier completion untouched). |
-| Chore Wheel test 2 (race) | **Correction to Phase 1**: that test has no container dependency; it passed 5/5 full-file runs on a clean isolated stack. The hardcoded container name is in four other local suites and one script; replaced by `tests/local/support/db-container.ts` (env `LOCAL_DB_CONTAINER`, else `supabase_db_<project_id>`). |
-| pgTAP 0098 | Fixed | dblink lock connection no longer hardcodes host port 54322. |
+| Item                                          | Status                                                                                                                                                                                                                                                                                                              | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-06 request-scoped `getUser()`               | **Done, scoped**                                                                                                                                                                                                                                                                                                    | `src/lib/supabase/verified-user.ts`: React per-request cache keyed by the cookie access token; sign-in/out/refresh change the token so a changed identity cannot hit an older answer; failures never cached; used only in `requireLiveSession`, the active-context resolver and `getCurrentUser`. Application-level only: **Auth-server request reduction not measured** (Management logs unavailable). Source-text identity guard (`entry-boundary.test.ts`) updated to require the memo still verifies via `auth.getUser()` and never trusts `session.user`. 6 unit tests. |
+| Tasks actor reads                             | Done                                                                                                                                                                                                                                                                                                                | `getTasksActor` resolves the entry user and the authority RPC together (both must pass). pgTAP/unit assertion about call order replaced by the real contract (mismatch still refuses).                                                                                                                                                                                                                                                                                                                                                                                       |
+| F-01 module availability refresh              | Done, unit level                                                                                                                                                                                                                                                                                                    | `useBoundedRefresh` + Settings button states (pending, 15 s timeout "Try again" with alert). Hosted check with a hung refresh not run.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Observability                                 | Started                                                                                                                                                                                                                                                                                                             | `src/lib/perf-trace.ts` structured one-line phase timing (no identifiers/payloads), used by the History feed action.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Chore Wheel test 1 (stale manager correction) | **Fixed**                                                                                                                                                                                                                                                                                                           | Now asserts the post-#364 contract (manager acts on an active-run cell without the override; actor and `manager_correction` recorded; earlier completion untouched).                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Chore Wheel test 2 (race)                     | **Correction to Phase 1**: that test has no container dependency; it passed 5/5 full-file runs on a clean isolated stack. The hardcoded container name is in four other local suites and one script; replaced by `tests/local/support/db-container.ts` (env `LOCAL_DB_CONTAINER`, else `supabase_db_<project_id>`). |
+| pgTAP 0098                                    | Fixed                                                                                                                                                                                                                                                                                                               | dblink lock connection no longer hardcodes host port 54322.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## 4. NOT done (carry forward, in priority order)
 
@@ -47,3 +47,65 @@ Migration `supabase/migrations/20261230090000_v2_0_15_tasks_rls_single_level_eva
 - `supabase/config.toml` is edited **locally and uncommitted** (project_id `lineup-v2015-p2`, ports 593xx) so the isolated stack does not collide with other stacks. Never `git add` it. Stack: `npx supabase start` / `stop --no-backup` in this worktree; container `supabase_db_lineup-v2015-p2`.
 - Hosted harness (untracked, in `.tmp/v2-0-15-p1/tests/hosted-p15/`): `p2-hist.spec.ts` times History server actions; `p2-ids.spec.ts` maps action ids to names. Evidence and SQL probes in `%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-15-P2` (`hist-*.json`, `explain*.cjs`, `timing*.sql`).
 - Deployments: base `the-lineup-8uuvsjzdn-onepiece11.vercel.app` (d37d69a); candidate with phase logging `the-lineup-m8sbb7yua-onepiece11.vercel.app` (904db4a).
+
+## 6. Checkpoint 2 — independent RLS review, DEV backup, isolated rehearsal (2026-12-29 UTC)
+
+Candidate migration (UNCHANGED after review): `20261230090000_v2_0_15_tasks_rls_single_level_eval.sql`
+SHA-256 `da5ac2a15bf283222fdbb850ddabb4ac523e5da37366d715824ce9729a643200`. Hosted DEV ledger 109
+(latest 20261229090000), PROD 108, both re-read read-only. **NOT applied to hosted DEV.**
+
+- **Independent review (read-only subagent): PASS, no P0/P1.** Every route to level > 0 in
+  `tasks_profile_level` (overall role, or active membership in the location's organization) is
+  covered by the candidate-location filter; inactive/archived locations are hidden by both the old
+  and new path. Helpers: SECURITY DEFINER, `search_path=''`, STABLE, revoked from public/anon,
+  identity only from `auth.uid()`; `tasks_is_assignee` ACL untouched (pgTAP 0026 holds).
+  Only permissive policy is `tasks_select`; the RESTRICTIVE `tasks_module_enforcement` is unchanged.
+  Optional P3 (live-session check inside `tasks_caller_assigned`) was **measured and rejected**:
+  it makes staff reads ~7x slower (390 ms vs 58 ms at 3,075 rows) and the policy path is already
+  gated by `tasks_caller_levels()`. Direct invocation reveals only the caller's own data.
+- **pgTAP 0100 extended 21 -> 41** (inactive/archived location, expired session, foreign session
+  id, overall manager / assistant manager without membership, helper ACLs, direct invocation).
+  Full local suite: 103 files PASS (4,662 assertions) after a fresh `db reset`.
+  Not covered by 0100 (stated limits): single-location compatibility fallback, recurring/completed
+  task states, module-disabled interaction (the policy does not read status; restrictive policy
+  is untouched and covered by existing module-enforcement suites).
+- **Backup tooling** (`%LOCALAPPDATA%\TheLineup-DEV-Backups\V2-0-15-P2-20261228\`): Phase 1 scripts
+  copied; hardcoded 108 / 20261228090000 replaced by REQUIRED env vars `LINEUP_EXPECTED_LEDGER` /
+  `LINEUP_EXPECTED_LATEST` (scripts throw if unset; project-ref guard, DPAPI encryption, checksum
+  and manifest verification, isolation guard all kept). Baseline `source-before.json` captured
+  read-only (109 / 20261229090000, 151 table digests).
+- **Fresh encrypted DEV backup:** `dev-20261229T002708Z.zip.dpapi`, 764,486 bytes, encrypted SHA-256
+  `72a4005956d93502631d92605f9b62e92551c3a67182a9a36a67b78b5f6db90e`; six components verified.
+  `verify.ps1` PASS (149 tables). Limits: Storage object bytes, platform settings/secrets and
+  custom role passwords are not in a logical dump.
+- **Isolated restore** (container `lineup-v2015-p2-restore-20261228`, network none, tmpfs, no ports):
+  `validate.ps1` DATA_PARITY_PASS, 149 tables row-digest equal, FK anti-joins pass; function /
+  policy / function-ACL / RLS catalogs equal DEV. `relation_acls` differs exactly as in Phase 1
+  (owner mapping in the restore), identical in both rehearsals.
+- **Rehearsal 109 -> 110** (clone DB `p2_post` from `p2_pre`): applied the exact file by SHA;
+  ledger 110 / 20261230090000; the only table content change is `schema_migrations`; helper owners
+  `postgres`; ACLs as designed.
+- **Authorization equivalence on restored real DEV data:** 133 users x 150 tasks = 19,950 pairs,
+  synthetic live session per user: `tasks_can_view`, `tasks_is_manager` and the real `tasks_select`
+  policy as `authenticated` vs the old oracle: **0 mismatches** each (1,267 visible pairs, 24 users
+  with visibility, 11 managers).
+- **Rollback rehearsal:** restoring the old function bodies/policy (from `pg_get_functiondef` of the
+  pre-migration DB) and dropping the two helpers yields per-function and per-policy hashes identical
+  to the pre-migration database (transaction rolled back afterwards).
+- **Database timing under real RLS** (restored DEV data, tasks copied into one location inside a
+  rolled-back transaction, `EXPLAIN ANALYZE`, natural plans, 3 runs each):
+
+  | Rows at location | Role / query             | Before     | After    |
+  | ---------------- | ------------------------ | ---------- | -------- |
+  | 175              | manager count(\*)        | 293-447 ms | 7-9 ms   |
+  | 175              | manager feed (limit 201) | 335-425 ms | 6-9 ms   |
+  | 175              | staff count(\*)          | 335-381 ms | 6-8 ms   |
+  | 3,075            | manager count(\*)        | 3.9-5.3 s  | 56-78 ms |
+  | 3,075            | staff count(\*)          | 4.5-5.0 s  | 74-98 ms |
+
+  Local single-container figures, not hosted History page times.
+
+- Evidence files (not in repo): backup dir `equiv.sql`, `bench.sql`, `rb.sql`, `catalog` outputs.
+- **Hosted apply command (NOT executed):** DEV migration path of record is the Management API /
+  CLI push used in Phase 1 (see `apply/` in the P1 backup folder). Post-apply checks: ledger 110,
+  helper ACLs, 0100-equivalent probes as a real session, History timing re-measure.
