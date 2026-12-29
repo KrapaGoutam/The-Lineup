@@ -131,14 +131,83 @@ export function HistoryView({
   const feedLoader = useRef(controller.loadHistoryFeed);
   const runLoader = useRef(chores?.loadHistory);
   const eventsSink = useRef(onFeedEvents);
+  const bundleLoader = useRef(controller.loadHistoryBundle);
   useEffect(() => {
+    bundleLoader.current = controller.loadHistoryBundle;
     feedLoader.current = controller.loadHistoryFeed;
     runLoader.current = chores?.loadHistory;
     eventsSink.current = onFeedEvents;
   });
 
+  const choreSnapshot = chores?.snapshot ?? null;
+  // The first arrival of the chore snapshot only fills the in-progress runs; it must not
+  // trigger another read. Later snapshots (a chore was changed) do re-read the finished runs.
+  const [choreTick, setChoreTick] = useState(0);
+  const seenChore = useRef<typeof choreSnapshot>(null);
   useEffect(() => {
-    if (!wantTasks) return;
+    if (choreSnapshot === seenChore.current) return;
+    const first = seenChore.current === null;
+    seenChore.current = choreSnapshot;
+    if (!first && choreSnapshot !== null) setChoreTick((t) => t + 1);
+  }, [choreSnapshot]);
+  // Live mode: ONE server action loads both halves (each half reports on its own).
+  const bundled = controller.loadHistoryBundle !== undefined;
+  useEffect(() => {
+    const load = bundleLoader.current;
+    if (!load || (!wantTasks && !wantRuns)) return;
+    let live = true;
+    if (wantTasks) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTaskLoad((current) =>
+        current.state === "ready" ? current : { state: "loading" },
+      );
+    }
+    if (wantRuns) {
+      setRunLoad((current) =>
+        current.state === "ready" ? current : { state: "loading" },
+      );
+    }
+    void load({
+      month: monthParam,
+      boardId: boardParam,
+      tasks: wantTasks,
+      runs: wantRuns,
+    }).then((result) => {
+      if (!live) return;
+      if (!result.ok) {
+        if (wantTasks) setTaskLoad({ state: "error", message: result.error });
+        if (wantRuns) setRunLoad({ state: "error", message: result.error });
+        return;
+      }
+      if (result.tasks) {
+        const t = result.tasks;
+        if (t.ok) {
+          eventsSink.current?.(t.data.events);
+          setTaskLoad({
+            state: "ready",
+            tasks: t.data.tasks,
+            truncated: t.data.truncated,
+          });
+        } else {
+          setTaskLoad({ state: "error", message: t.error });
+        }
+      }
+      if (result.runs) {
+        const r = result.runs;
+        setRunLoad(
+          r.ok
+            ? { state: "ready", runs: r.data.runs, truncated: r.data.truncated }
+            : { state: "error", message: r.error },
+        );
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [wantTasks, wantRuns, monthParam, boardParam, snapshot, choreTick, retry]);
+
+  useEffect(() => {
+    if (!wantTasks || bundled) return;
     let live = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTaskLoad((current) =>
@@ -160,14 +229,13 @@ export function HistoryView({
     return () => {
       live = false;
     };
-  }, [wantTasks, monthParam, snapshot, retry]);
+  }, [wantTasks, bundled, monthParam, snapshot, retry]);
 
   useEffect(() => {
     chores?.ensureLoaded();
   }, [chores]);
-  const choreSnapshot = chores?.snapshot ?? null;
   useEffect(() => {
-    if (!wantRuns) return;
+    if (!wantRuns || bundled) return;
     let live = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRunLoad((current) =>
@@ -190,7 +258,7 @@ export function HistoryView({
     return () => {
       live = false;
     };
-  }, [wantRuns, monthParam, boardParam, choreSnapshot, retry]);
+  }, [wantRuns, bundled, monthParam, boardParam, choreSnapshot, retry]);
 
   // In-progress runs come from the live Chore Wheel snapshot (same counting rules).
   const openRuns = useMemo<ChoreRunSummary[]>(() => {

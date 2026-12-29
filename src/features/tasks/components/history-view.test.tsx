@@ -433,4 +433,87 @@ describe("HistoryView data states", () => {
       await screen.findByText(/choose a month for older ones/),
     ).toBeInTheDocument();
   });
+  it("loads through ONE bundled action when the controller offers it (no separate feed call)", async () => {
+    const feed = vi.fn<TasksController["loadHistoryFeed"]>();
+    const bundle = vi
+      .fn<NonNullable<TasksController["loadHistoryBundle"]>>()
+      .mockResolvedValue({
+        ok: true,
+        runs: null,
+        tasks: {
+          ok: true,
+          data: {
+            truncated: false,
+            events: [],
+            tasks: [
+              {
+                task: done({
+                  id: "b1",
+                  title: "Sweep patio",
+                  completedAt: "2026-11-01T15:00:00Z",
+                }),
+                assignedAt: null,
+                archived: false,
+              },
+            ],
+          },
+        },
+      });
+    render(
+      <HistoryView
+        controller={
+          {
+            ...controller(feed),
+            loadHistoryBundle: bundle,
+          } as unknown as TasksController
+        }
+        {...props}
+      />,
+    );
+    expect(await screen.findByText("Sweep patio")).toBeInTheDocument();
+    expect(bundle).toHaveBeenCalledTimes(1);
+    expect(bundle).toHaveBeenCalledWith({
+      month: null,
+      boardId: null,
+      tasks: true,
+      runs: false,
+    });
+    expect(feed).not.toHaveBeenCalled();
+  });
+
+  it("a failed task half of the bundle shows the error and Try again re-reads", async () => {
+    const bundle = vi
+      .fn<NonNullable<TasksController["loadHistoryBundle"]>>()
+      .mockResolvedValueOnce({
+        ok: true,
+        runs: null,
+        tasks: { ok: false, error: "Task history could not be loaded." },
+      })
+      .mockResolvedValue({
+        ok: true,
+        runs: null,
+        tasks: {
+          ok: true,
+          data: { truncated: false, events: [], tasks: [] },
+        },
+      });
+    const user = userEvent.setup();
+    render(
+      <HistoryView
+        controller={
+          {
+            ...controller(vi.fn()),
+            loadHistoryBundle: bundle,
+          } as unknown as TasksController
+        }
+        {...props}
+      />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Task history could not be loaded.",
+    );
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(bundle).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

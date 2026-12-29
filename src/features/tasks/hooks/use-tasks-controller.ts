@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { getHistoryBundleAction } from "@/features/tasks/actions/chore-actions";
 import {
   getTaskHistoryAction,
   getTaskHistoryFeedAction,
@@ -19,6 +20,7 @@ import {
   sweepNotifications,
   type TasksState,
 } from "@/features/tasks/domain/task-engine";
+import type { ChoreHistoryData } from "@/features/tasks/domain/chore-types";
 import type { FeedTask } from "@/features/tasks/domain/history-feed";
 import {
   demoHistoryEntries,
@@ -47,6 +49,14 @@ export type TaskHistoryFeedResult =
     }
   | { ok: false; error: string };
 
+export type HistoryBundleResult = {
+  tasks: TaskHistoryFeedResult | null;
+  runs:
+    | { ok: true; data: ChoreHistoryData }
+    | { ok: false; error: string }
+    | null;
+};
+
 export type TaskHistoryLoadResult =
   | { ok: true; data: TaskHistoryData }
   | { ok: false; error: string };
@@ -67,6 +77,19 @@ export type TasksController = {
   loadHistory: () => Promise<TaskHistoryLoadResult>;
   /** V2.0.13 Batch C: tasks for the unified History, optionally bounded to a "YYYY-MM" month. */
   loadHistoryFeed: (month: string | null) => Promise<TaskHistoryFeedResult>;
+  /**
+   * V2.0.15 Phase 2: task feed + finished chore runs in ONE server action (one preamble,
+   * parallel reads, each half succeeds or fails alone). Absent in demo mode, where the
+   * History view uses the in-memory loaders.
+   */
+  loadHistoryBundle?: (args: {
+    month: string | null;
+    boardId: string | null;
+    tasks: boolean;
+    runs: boolean;
+  }) => Promise<
+    ({ ok: true } & HistoryBundleResult) | { ok: false; error: string }
+  >;
 };
 
 type DemoBinding = {
@@ -337,6 +360,32 @@ export function useTasksController({
     ],
   );
 
+  const loadHistoryBundle = useCallback(
+    async (args: {
+      month: string | null;
+      boardId: string | null;
+      tasks: boolean;
+      runs: boolean;
+    }) => {
+      try {
+        const result = await getHistoryBundleAction({
+          restaurantSlug,
+          expectedContext,
+          ...args,
+        });
+        if (result.ok) {
+          return { ok: true as const, tasks: result.tasks, runs: result.runs };
+        }
+        if (result.sessionInvalid) onSessionInvalid?.();
+        if (result.contextStale) onContextStale?.();
+        return { ok: false as const, error: result.error };
+      } catch {
+        return { ok: false as const, error: "History could not be loaded." };
+      }
+    },
+    [restaurantSlug, expectedContext, onSessionInvalid, onContextStale],
+  );
+
   const loadHistory = useCallback(async (): Promise<TaskHistoryLoadResult> => {
     if (demo) {
       // Same rows the Today / Opening / Closing screens already show this
@@ -387,5 +436,6 @@ export function useTasksController({
     refresh,
     loadHistory,
     loadHistoryFeed,
+    loadHistoryBundle: demo ? undefined : loadHistoryBundle,
   };
 }

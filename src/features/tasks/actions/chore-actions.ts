@@ -6,6 +6,10 @@ import { assertWorkspaceExpectation } from "@/features/context/data/workspace-ex
 import { STALE_CONTEXT_MESSAGE } from "@/features/context/domain/workspace-expectation";
 import { guardModule } from "@/features/modules/data/module-enforcement";
 import {
+  getTaskHistoryFeed,
+  type TaskHistoryFeed,
+} from "@/features/tasks/data/task-history-feed-data";
+import {
   getChoreHistory,
   getChoreRunDetail,
   getChoreSnapshot,
@@ -392,6 +396,92 @@ export async function getChoreHistoryAction(input: {
   );
   if (!data) return { ok: false, error: "Chore history could not be loaded." };
   return { ok: true, data };
+}
+
+/**
+ * V2.0.15 Phase 2: the unified History needs the task feed AND the finished chore runs.
+ * As two Server Actions they ran back to back (the client queues actions) and each repeated
+ * the session / caller / workspace / module checks. This single action runs those checks once
+ * and reads the two halves in parallel. Each half fails on its own (a failed half never hides
+ * the other), authorization is exactly that of the two actions it replaces (same reader,
+ * same module guard, same RLS-scoped reads), and nothing is written.
+ */
+export type HistoryBundleActionResult =
+  | {
+      ok: true;
+      tasks:
+        | { ok: true; data: TaskHistoryFeed }
+        | { ok: false; error: string }
+        | null;
+      runs:
+        | { ok: true; data: ChoreHistoryData }
+        | { ok: false; error: string }
+        | null;
+    }
+  | { ok: false; error: string; sessionInvalid?: true; contextStale?: true };
+
+export async function getHistoryBundleAction(input: {
+  restaurantSlug: string;
+  expectedContext?: unknown;
+  month: string | null;
+  boardId: string | null;
+  tasks: boolean;
+  runs: boolean;
+}): Promise<HistoryBundleActionResult> {
+  const parsed = z
+    .object({
+      restaurantSlug: slugSchema,
+      expectedContext: z.unknown(),
+      month: z
+        .string()
+        .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+        .nullable(),
+      boardId: z.string().trim().min(1).max(64).nullable(),
+      tasks: z.boolean(),
+      runs: z.boolean(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "That request is invalid." };
+  const reader = await readerFor(parsed.data);
+  if (!reader.ok) return reader.result;
+  const blocked = await guardModule({
+    module: "tasks",
+    organizationId: reader.caller.organizationId,
+    location: reader.location,
+  });
+  if (blocked) return blocked;
+  const { caller } = reader;
+  const [tasks, runs] = await Promise.all([
+    parsed.data.tasks
+      ? getTaskHistoryFeed(
+          caller.organizationId,
+          caller.scope,
+          parsed.data.month,
+          isTasksManager(caller.viewer.designation),
+        ).catch(() => null)
+      : undefined,
+    parsed.data.runs
+      ? getChoreHistory(caller.organizationId, caller.scope, {
+          month: parsed.data.month,
+          boardId: parsed.data.boardId,
+        }).catch(() => null)
+      : undefined,
+  ]);
+  return {
+    ok: true,
+    tasks:
+      tasks === undefined
+        ? null
+        : tasks
+          ? { ok: true, data: tasks }
+          : { ok: false, error: "Task history could not be loaded." },
+    runs:
+      runs === undefined
+        ? null
+        : runs
+          ? { ok: true, data: runs }
+          : { ok: false, error: "Chore history could not be loaded." },
+  };
 }
 
 /** One finished run with its frozen matrix and corrections (managers only). */
