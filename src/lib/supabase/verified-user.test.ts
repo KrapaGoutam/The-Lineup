@@ -83,4 +83,28 @@ describe("getVerifiedUser (V2.0.15 F-06)", () => {
     c.auth.getSession.mockRejectedValueOnce(new Error("cookie store"));
     expect((await getVerifiedUser(c as never)).data.user?.id).toBe("u1");
   });
+
+  it("a malformed Auth answer never becomes an unhandled rejection and is not memoised", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const getUser = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue(ok("u9"));
+    const c = {
+      auth: {
+        getSession: async () => ({
+          data: { session: { access_token: "tok-m" } },
+        }),
+        getUser,
+      },
+    };
+    await getVerifiedUser(c as never);
+    await new Promise((r) => setTimeout(r, 10));
+    const next = await getVerifiedUser(c as never);
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(getUser).toHaveBeenCalledTimes(2);
+    expect(next.data.user?.id).toBe("u9");
+  });
 });

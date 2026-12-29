@@ -50,7 +50,7 @@ export async function getVerifiedUser(
   memo.set(token, pending);
   void pending.then(
     (result) => {
-      if (result.error || !result.data.user) memo.delete(token);
+      if (!result?.data?.user || result.error) memo.delete(token);
     },
     () => memo.delete(token),
   );
