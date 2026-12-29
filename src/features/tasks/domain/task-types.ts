@@ -253,6 +253,11 @@ export type TasksSnapshot = {
   generatedAt: string;
   /** Normal (non-checklist) tasks, already limited to what this viewer may see. */
   tasks: TaskView[];
+  /**
+   * True when more active tasks exist than the snapshot's bound (500), so the list is NOT
+   * complete. The Today / My / All views say so instead of silently hiding the rest.
+   */
+  tasksTruncated?: boolean;
   /** Opening / Closing days, newest first (bounded history window). */
   checklists: ChecklistInstanceView[];
   /** The viewer's own notifications, newest first (bounded). */
