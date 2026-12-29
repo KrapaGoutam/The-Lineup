@@ -1,3 +1,19 @@
+# V2.0.15 Phase 3A — Production release readiness — CONDITIONAL READY, draft release PR (development -> main)
+
+Package: `docs/features/v2-0-15-stability-performance/PHASE3A-RELEASE-PACKAGE.md`. Evidence (encrypted/non-sensitive) in `%LOCALAPPDATA%\TheLineup-PROD-Backups\V2-0-15-RELEASE-20261229\`; tooling in `Restaurent\_release-backups\prod-v2015-tooling-2026-12-29\`.
+
+- [x] Checkpoint verified (SHAs, ledgers 108/110, deployments, CI, 2 pending migrations + SHA-256)
+- [x] Fresh encrypted PROD backup, isolated restore (row-level equal), 108 -> 110 rehearsal, 5 recovery scenarios, 2,076-pair authz equivalence
+- [x] Cross-browser demo matrix (4 projects), pgTAP 103/4,673, real-JWT per-file suites, kiosk UI 30/30, security + CWV + concurrency evidence
+- [ ] F-04 hosted Allocation walk (synthetic org has no floor layout); Safari / screen reader / physical device; CSP (separate enhancement)
+- [ ] Owner approval for Phase 3B (migrations first via apply-prod-v2015.mjs 1..2, then merge release PR). NOT granted. Nothing was applied to Production.
+
+## Current State & Next Step
+
+Phase 3A finished; wait for the owner's explicit approval of Phase 3B. Before applying: pin the release SHA in `apply-prod-v2015.mjs`, run `plan` and `verify`, re-run `verify-backup.ps1` for drift.
+
+---
+
 # V2.0.15 Phase 2 — Production hardening — GATES PASSED, merging to development (2026-12-29)
 
 Phase 2 checkpoint 3 (2026-12-29): migration 20261230090000 APPLIED to hosted DEV (ledger 110, PROD 108); verification, performance, assessments and final gate in PHASE2-PROGRESS.md sections 8-9 and PHASE2-READINESS.md. Phase 3 not started.

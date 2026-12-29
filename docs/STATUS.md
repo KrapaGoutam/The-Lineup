@@ -1,5 +1,9 @@
 # Project Status & Milestone Tracker
 
+## V2.0.15 Phase 3A — Production release readiness: CONDITIONAL READY (2026-12-29), awaiting owner approval; Production and main untouched
+
+Fresh encrypted Production backup (ledger 108), isolated restore (row-level equal), 108 -> 110 migration rehearsal with recovery scenarios, 2,076-pair authorization equivalence on the restored Production schema, cross-browser demo matrix (1,462 passed), real-stack kiosk UI 30/30, pgTAP 103 / 4,673. Gaps carried as conditions: F-04 hosted acceptance partial, no Safari / screen-reader / physical-device testing, CSP deferred. Evidence and procedure: `docs/features/v2-0-15-stability-performance/PHASE3A-RELEASE-PACKAGE.md`. DEV ledger 110, PROD 108, main `4927f69f`.
+
 ## V2.0.15 Phase 1 — Stability and Performance (PR #374; conditional acceptance by owner; DEV ledger 109; evidence in features/v2-0-15-stability-performance/PHASE1-CLOSEOUT.md)
 
 Bounded waits on the sign-in / workspace path (shared deadline helper, bounded proxy refresh, root error and loading boundaries), exact-count paging for payroll-feeding attendance and Task History (the old limit+1 probe could not fire at 1000 rows), parallel Tasks / Chore Wheel snapshot reads, two lazy-loaded Bar Inventory views, and one additive index migration (local only). Production, main and DEV (ledger 108) untouched. See `docs/features/v2-0-15-stability-performance/HANDOFF.md`.
