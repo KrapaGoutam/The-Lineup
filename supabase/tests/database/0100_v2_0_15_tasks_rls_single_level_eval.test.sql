@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(52);
 
 -- V2.0.15 Phase 2: tasks_can_view / tasks_is_manager now evaluate the caller's level once.
 -- This test proves the DECISIONS are unchanged by comparing the shipped functions with
@@ -229,6 +229,75 @@ select is(private.tasks_caller_assigned('00000000-0000-4000-8000-000000100101'),
 select is(private.tasks_caller_assigned('00000000-0000-4000-8000-000000100105'), false, 'it does not reveal someone else''s assignment');
 select pg_temp.act('00000000-0000-4000-8000-000000100009');
 select is((select count(*)::int from private.tasks_caller_levels()), 0, 'no live session: no levels');
+
+-- 5. Pre-apply gap closure: task states, revocation, module enforcement, compatibility fallback.
+-- The policy never reads status or recurrence columns, so this proves it empirically.
+-- 5a. Completed and cancelled tasks are decided exactly like open ones.
+reset role;
+update public.tasks set status='completed', completed_at=now(), completed_by='00000000-0000-4000-8000-000000100002' where id in ('00000000-0000-4000-8000-000000100101','00000000-0000-4000-8000-000000100105');
+update public.tasks set status='cancelled', cancelled_at=now(), cancelled_by='00000000-0000-4000-8000-000000100001' where id='00000000-0000-4000-8000-000000100103';
+create temp table seen5(who text, task_id uuid);
+do $$
+declare u text; ids uuid[];
+begin
+  foreach u in array array['02','01','04'] loop
+    execute 'reset role';
+    perform pg_temp.act('00000000-0000-4000-8000-0000001000'||u);
+    select coalesce(array_agg(id),'{}') into ids from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%';
+    execute 'reset role';
+    insert into seen5 select u, unnest(ids);
+  end loop;
+end $$;
+reset role;
+select is((select count(*)::int from public.tasks t where t.id::text like '00000000-0000-4000-8000-0000001001%' and (select count(*) from seen5 s where s.who='02' and s.task_id=t.id) <> 0 and not exists (select 1 from pg_temp.matrix m where m.who='ann' and m.task_id=t.id and m.old_v)), 0, 'completed/cancelled states: Ann sees nothing the old path denied');
+select is((select count(*)::int from pg_temp.matrix m where m.who in ('ann','mona','cal') and m.old_v and not exists (select 1 from seen5 s where s.task_id=m.task_id and s.who = case m.who when 'ann' then '02' when 'mona' then '01' else '04' end)), 0, 'completed/cancelled states: nothing the old path allowed is lost (Ann, Mona, Cal)');
+
+-- 5b. Revoked membership: access ends immediately.
+reset role; update public.memberships set active=false where profile_id='00000000-0000-4000-8000-000000100002';
+select pg_temp.act('00000000-0000-4000-8000-000000100002');
+select is((select count(*)::int from public.tasks where id::text like '00000000-0000-4000-8000-0000001001%'), 0, 'a revoked membership sees no tasks');
+reset role; select pg_temp.act('00000000-0000-4000-8000-000000100002'); reset role;
+select is(pg_temp.old_can_view('00000000-0000-4000-8000-000000100102'), false, 'the old path also denied the revoked member');
+reset role; update public.memberships set active=true where profile_id='00000000-0000-4000-8000-000000100002';
+
+-- 5c. Module enforcement: the RESTRICTIVE policy still ANDs with the new permissive policy.
+alter table public.module_enforcement_settings disable trigger user;
+update public.module_enforcement_settings set mode='active', activated_at=now(), activation_reference='t100' where singleton;
+select pg_temp.act('00000000-0000-4000-8000-000000100001');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100031'), 0, 'enforcement active and no Tasks module config: the restrictive policy hides the location');
+reset role;
+insert into public.location_module_configs(location_id,module_key,is_enabled) values ('00000000-0000-4000-8000-000000100031','tasks',true);
+select pg_temp.act('00000000-0000-4000-8000-000000100001');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100031'), 4, 'with the Tasks module enabled the manager sees the location again (completed/cancelled rows included)');
+reset role;
+update public.location_module_configs set is_enabled=false where location_id='00000000-0000-4000-8000-000000100031' and module_key='tasks';
+select pg_temp.act('00000000-0000-4000-8000-000000100001');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100031'), 0, 'a Disabled Tasks module hides the location again');
+reset role;
+update public.module_enforcement_settings set mode='staged', activated_at=null, activation_reference=null where singleton;
+alter table public.module_enforcement_settings enable trigger user;
+
+-- 5d. Single-location compatibility fallback: an org with NO location_memberships rows.
+insert into auth.users(id,email) values ('00000000-0000-4000-8000-000000100015','t100-fo@test.invalid'),('00000000-0000-4000-8000-000000100016','t100-fs@test.invalid');
+insert into auth.sessions(id,user_id,created_at,updated_at) values ('00000000-0000-4000-8000-000000100015','00000000-0000-4000-8000-000000100015',now(),now()),('00000000-0000-4000-8000-000000100016','00000000-0000-4000-8000-000000100016',now(),now());
+insert into public.profiles(id,display_name) values ('00000000-0000-4000-8000-000000100015','fo'),('00000000-0000-4000-8000-000000100016','fs');
+insert into public.organizations(id,name,slug,created_by) values ('00000000-0000-4000-8000-000000100022','T100 solo','t100-solo','00000000-0000-4000-8000-000000100015');
+insert into public.locations(id,organization_id,name,time_zone) values ('00000000-0000-4000-8000-000000100034','00000000-0000-4000-8000-000000100022','D','America/Chicago');
+insert into public.memberships(organization_id,profile_id,roles) values
+ ('00000000-0000-4000-8000-000000100022','00000000-0000-4000-8000-000000100015',array['owner']::public.app_role[]),
+ ('00000000-0000-4000-8000-000000100022','00000000-0000-4000-8000-000000100016',array['server']::public.app_role[]);
+insert into public.tasks(id,organization_id,location_id,kind,title,assignment_mode,created_by) values
+ ('00000000-0000-4000-8000-000000100107','00000000-0000-4000-8000-000000100022','00000000-0000-4000-8000-000000100034','task','D individual assigned','individual','00000000-0000-4000-8000-000000100015'),
+ ('00000000-0000-4000-8000-000000100108','00000000-0000-4000-8000-000000100022','00000000-0000-4000-8000-000000100034','task','D individual other','individual','00000000-0000-4000-8000-000000100015');
+insert into public.task_assignments(task_id,profile_id,organization_id,assigned_by) values ('00000000-0000-4000-8000-000000100107','00000000-0000-4000-8000-000000100016','00000000-0000-4000-8000-000000100022','00000000-0000-4000-8000-000000100015');
+select pg_temp.act('00000000-0000-4000-8000-000000100015');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100034'), 2, 'fallback: the membership owner (no location_memberships rows) sees both tasks');
+select pg_temp.act('00000000-0000-4000-8000-000000100016');
+select is((select count(*)::int from public.tasks where location_id='00000000-0000-4000-8000-000000100034'), 1, 'fallback: the server sees only the task assigned to them');
+reset role;
+select pg_temp.act('00000000-0000-4000-8000-000000100016'); reset role;
+select is(pg_temp.old_can_view('00000000-0000-4000-8000-000000100107'), true, 'the old path allowed the assigned server');
+select is(pg_temp.old_can_view('00000000-0000-4000-8000-000000100108'), false, 'the old path denied the unassigned task to the server');
 
 select * from finish();
 rollback;
