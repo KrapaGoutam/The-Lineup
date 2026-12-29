@@ -156,3 +156,11 @@ SHA-256 `da5ac2a15bf283222fdbb850ddabb4ac523e5da37366d715824ce9729a643200`. Host
   edits); archived locations need `active=false` (CHECK); the Management API throttles (HTTP 429) around
   one call per ~450 ms; Vercel Hobby runtime logs keep 1 hour only; `Refresh module availability`
   renders only for a location with no enabled module (use the fixture's second location).
+
+## 9. Consolidated final gate (2026-12-29, candidate 55d08b3)
+
+- Local: `npm run check` (prettier, eslint, typecheck) pass; Vitest 373 files / 4,984 passed, 7 skipped; cold `CI=1 npm run build` pass; `db reset` + full pgTAP 103 files / 4,673 assertions PASS.
+- CI on exact head: application, migrations-and-policies, browser-smoke (default Playwright config) all green; Vercel Preview green. Local Playwright suites beyond the CI smoke (per-module `playwright.*-local` configs, WebKit/Firefox matrix, kiosk) were NOT re-run in this phase; no screen-reader or physical-device testing was performed.
+- Hosted DEV acceptance on the matching Preview (real GoTrue sessions): recovery spec 9/9 PASS (single / multi-location / multi-org load and selection, expired refreshable and non-refreshable sessions, auth change during init, 4-tab concurrent init incl. expired access, inactivity resume, slow document, hung/failed server action, picker action hang/abort). Two stale harness expectations were corrected (not product changes): the classifier looked for a visible "Sign out" that now lives in a menu, and the modules spec expected "0 chore runs" while DEV now holds 1 (created by earlier hosted checks). Modules spec: task counts 63 / completed 60 / no duplicates / DB equals fixture / cross-location isolation all PASS.
+- Security headers verified live on the Preview (nosniff, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy).
+- Independent diff review of the security-sensitive changes (History bundle action, verified-user memo, F-04 scoped refresh, F-07): no findings; the bundle reuses `readerFor` + `guardModule` + the same RLS-scoped reads and is read-only.

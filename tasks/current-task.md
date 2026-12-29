@@ -1,4 +1,6 @@
-# V2.0.15 Phase 2 — Production hardening — IN PROGRESS (checkpoint 2026-12-28)
+# V2.0.15 Phase 2 — Production hardening — GATES PASSED, merging to development (2026-12-29)
+
+Phase 2 checkpoint 3 (2026-12-29): migration 20261230090000 APPLIED to hosted DEV (ledger 110, PROD 108); verification, performance, assessments and final gate in PHASE2-PROGRESS.md sections 8-9 and PHASE2-READINESS.md. Phase 3 not started.
 
 Branch `feature/v2-0-15-production-hardening` (worktree `.tmp/v2-0-15-p2`), draft PR #375 into development, base d37d69a5. Production / main untouched (PROD 108, main 4927f69f). DEV ledger 109. Full record: docs/features/v2-0-15-stability-performance/PHASE2-PROGRESS.md.
 
