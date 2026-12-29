@@ -1,5 +1,9 @@
 # Project Status & Milestone Tracker
 
+## V2.0.15 Phase 3B - RELEASED to Production (2026-12-29); PR #376 merged, PROD ledger 110
+
+Migrations `20261229090000` (indexes) and `20261230090000` (Tasks RLS single-level evaluation) applied to Production in order (108 -> 109 -> 110) with a SHA-pinned guarded script, then PR #376 merged to main (`56b91b5b`, tree identical to development `a4cd1dba`). Vercel Production deployment `dpl_9KrzBjLGgm9ZmEUEVLNQJXLBoScQ` READY; no runtime errors; security headers live. Scheduler `kiosk_auto_clock_out` unchanged and ran naturally after release. Authenticated Production smoke and an Allocation check remain owner steps. Record: `docs/features/v2-0-15-stability-performance/PHASE3B-RELEASE-RECORD.md`.
+
 ## V2.0.15 Phase 3A — Production release readiness: CONDITIONAL READY (2026-12-29), awaiting owner approval; Production and main untouched
 
 Fresh encrypted Production backup (ledger 108), isolated restore (row-level equal), 108 -> 110 migration rehearsal with recovery scenarios, 2,076-pair authorization equivalence on the restored Production schema, cross-browser demo matrix (1,462 passed), real-stack kiosk UI 30/30, pgTAP 103 / 4,673. Gaps carried as conditions: F-04 hosted acceptance partial, no Safari / screen-reader / physical-device testing, CSP deferred. Evidence and procedure: `docs/features/v2-0-15-stability-performance/PHASE3A-RELEASE-PACKAGE.md`. DEV ledger 110, PROD 108, main `4927f69f`.

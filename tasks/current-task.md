@@ -1,3 +1,15 @@
+# V2.0.15 Phase 3B - Production release - DONE (2026-12-29)
+
+Record: `docs/features/v2-0-15-stability-performance/PHASE3B-RELEASE-RECORD.md`. PROD ledger 110, DEV ledger 110, main `56b91b5b`, Production deployment `dpl_9KrzBjLGgm9ZmEUEVLNQJXLBoScQ` READY. App rollback target: `dpl_RB21eReqTroLrvs4E1udcriTmSCm`.
+
+- [x] Preflight, migrations 1 and 2 (step-checked), catalog verification, PR #376 merged, deployment verified, unauthenticated smoke, scheduler preserved
+- [ ] Owner: authenticated smoke and Allocation check (checklist in the record)
+- [ ] Owner: version-level issue decision (none titled V2.0.15 exists); V2.0.16 not started
+
+## Current State & Next Step
+
+Nothing pending in Production. Do NOT re-run the migrations.
+
 # V2.0.15 Phase 3A — Production release readiness — CONDITIONAL READY, draft release PR (development -> main)
 
 Package: `docs/features/v2-0-15-stability-performance/PHASE3A-RELEASE-PACKAGE.md`. Evidence (encrypted/non-sensitive) in `%LOCALAPPDATA%\TheLineup-PROD-Backups\V2-0-15-RELEASE-20261229\`; tooling in `Restaurent\_release-backups\prod-v2015-tooling-2026-12-29\`.
