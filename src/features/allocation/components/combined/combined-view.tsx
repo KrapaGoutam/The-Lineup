@@ -106,6 +106,7 @@ export function CombinedView({
   dateLoading,
   execute,
   onAssign,
+  onEndAndAssign,
   onUndo,
   onRedo,
 }: {
@@ -133,6 +134,7 @@ export function CombinedView({
   dateLoading?: boolean;
   execute: CombinedExecute;
   onAssign: CombinedAssign;
+  onEndAndAssign: CombinedAssign;
   onUndo: () => void;
   onRedo: () => void;
 }) {
@@ -231,25 +233,14 @@ export function CombinedView({
   }
 
   const mid = "gap-2 lg:min-h-0 lg:flex-1";
-  const floorPanel = (
-    <FloorPanel
-      className="lg:flex-1"
-      tables={readModel.tables}
-      offMapTables={readModel.offMapTables}
-      loadError={tablesLoadError}
-      selectedLabel={selection?.type === "table" ? selection.label : null}
-      disabled={disabled}
-      fitRatio={FIT_RATIO[mode]}
-      onSelectTable={selectTable}
-    />
-  );
-  const panel = (
+  const renderPanel = (className: string) => (
     <SelectedPanel
       target={target}
       servers={eligible}
       nextColumnId={nextColumnId}
       disabled={disabled}
       onAssign={(label, columnId) => onAssign({ label, columnId })}
+      onEndAndAssign={(label, columnId) => onEndAndAssign({ label, columnId })}
       onOpenPicker={openPicker}
       onTransfer={(roundId, from, to) =>
         execute({
@@ -269,7 +260,32 @@ export function CombinedView({
         execute({ type: "skip-turn", roundId, columnId })
       }
       onDismiss={() => setSelection(null)}
-      className="shrink-0"
+      className={className}
+    />
+  );
+  const panel = renderPanel("shrink-0");
+  // Contextual tray: over the floor on lg+, a sheet above the bottom nav below lg. It
+  // appears only with a selection, so the floor keeps the whole working area.
+  const tray = (placement: "top" | "bottom") =>
+    target.kind === "none"
+      ? null
+      : renderPanel(
+          cn(
+            "max-lg:fixed max-lg:inset-x-2 max-lg:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:shadow-2xl lg:absolute lg:inset-x-2 lg:z-20 lg:shadow-lg",
+            placement === "top" ? "lg:top-12" : "lg:bottom-2",
+          ),
+        );
+  const floorPanel = (
+    <FloorPanel
+      className="lg:flex-1"
+      tables={readModel.tables}
+      offMapTables={readModel.offMapTables}
+      loadError={tablesLoadError}
+      selectedLabel={selection?.type === "table" ? selection.label : null}
+      disabled={disabled}
+      fitRatio={FIT_RATIO[mode]}
+      onSelectTable={selectTable}
+      tray={tray}
     />
   );
   const toolbar = (
@@ -495,9 +511,8 @@ export function CombinedView({
       >
         {mode === "split" ? (
           <>
-            <div className="flex flex-col gap-2 lg:min-h-0">
+            <div className="relative flex flex-col gap-2 lg:min-h-0">
               {floorPanel}
-              {panel}
             </div>
             <div className="flex flex-col gap-2 lg:min-h-0">
               {toolbar}
@@ -506,9 +521,8 @@ export function CombinedView({
             </div>
           </>
         ) : mode === "floor" ? (
-          <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1">
+          <div className="relative flex flex-col gap-2 lg:min-h-0 lg:flex-1">
             {floorPanel}
-            {panel}
           </div>
         ) : (
           <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1">

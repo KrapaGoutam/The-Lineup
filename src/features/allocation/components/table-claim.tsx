@@ -138,20 +138,57 @@ export function useTableClaim({
     setPending(null);
   }
 
-  function endAndAssign() {
-    if (!pending) return;
+  /**
+   * Host Stand shortcut: the host already chose "End & assign to <server>" for a
+   * table another server holds, so the decision dialog adds nothing -- unless the
+   * situation is not the plain one. Plain = exactly one OTHER holder whose
+   * assignment is this one table: then this is the SAME single atomic assign the
+   * dialog's "End + Assign" sends (confirmTransfer + endWholeAssignment), never an
+   * end followed by a separate assign. Anything else (free, same-server, repeat, a
+   * combined holder spanning several tables) takes the existing path unchanged, so
+   * the host still sees what would be ended.
+   * Returns "committed" (the atomic write was sent), "presented" (a notice or the
+   * existing dialog is showing; nothing written yet) or "free" (assign normally).
+   */
+  function endAndAssignNow(
+    rawRequest: ClaimRequest,
+  ): "committed" | "presented" | "free" {
+    const request = { ...rawRequest, label: canonicalize(rawRequest.label) };
+    const verdict = classifyTableClaim(board, {
+      label: request.label,
+      columnId: request.columnId,
+      targetRoundId: request.roundId,
+    });
+    const plain =
+      verdict.kind === "held" &&
+      verdict.holders.length === 1 &&
+      verdict.holders[0].assignmentTables.length === 1;
+    if (!plain) return present(request, verdict) ? "presented" : "free";
+    return commitEndAndAssign({ ...request, endPrevious: false })
+      ? "committed"
+      : "free";
+  }
+
+  /** The ONE atomic End + Assign write, shared by the dialog and the tray shortcut. */
+  function commitEndAndAssign(request: ClaimRequest): boolean {
     const roundId =
-      pending.roundId ??
-      findEarliestEmptyRoundForColumn(board, pending.columnId)?.id;
-    if (!roundId) return;
+      request.roundId ??
+      findEarliestEmptyRoundForColumn(board, request.columnId)?.id;
+    if (!roundId) return false;
     onAssign({
-      label: pending.label,
-      columnId: pending.columnId,
+      label: request.label,
+      columnId: request.columnId,
       roundId,
       confirmTransfer: true,
       endWholeAssignment: true,
-      endPrevious: pending.endPrevious ?? false,
+      endPrevious: request.endPrevious ?? false,
     });
+    return true;
+  }
+
+  function endAndAssign() {
+    if (!pending) return;
+    commitEndAndAssign(pending);
     close();
   }
 
@@ -251,5 +288,5 @@ export function useTableClaim({
     </Dialog>
   );
 
-  return { intercept, presentServerConflict, dialog, pending };
+  return { intercept, endAndAssignNow, presentServerConflict, dialog, pending };
 }

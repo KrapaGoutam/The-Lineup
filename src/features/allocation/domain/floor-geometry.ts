@@ -150,22 +150,64 @@ export function deriveFloorGeometry(
       for (let c = c0; c <= c1; c++) filled[r]![c] = true;
     }
   }
-  const silhouette: FloorRect[] = [];
-  for (let r = 0; r < rows; r++) {
-    let c = 0;
-    while (c < cols) {
-      if (!filled[r]![c]) {
-        c++;
-        continue;
+  // Close small gaps (up to two cells) along rows and columns so the room reads as
+  // one solid shape rather than islands around each table.
+  const GAP = 2;
+  const close = (line: boolean[]) => {
+    // The frame edge counts as filled, so a thin strip between a table and the edge is room.
+    const padded = [true, ...line, true];
+    let last = 0;
+    for (let i = 1; i < padded.length; i++) {
+      if (!padded[i]) continue;
+      if (i - last > 1 && i - last - 1 <= GAP) {
+        for (let k = last + 1; k < i; k++) padded[k] = true;
       }
-      const start = c;
-      while (c < cols && filled[r]![c]) c++;
+      last = i;
+    }
+    for (let i = 0; i < line.length; i++) line[i] = padded[i + 1]!;
+  };
+  for (let r = 0; r < rows; r++) close(filled[r]!);
+  for (let c = 0; c < cols; c++) {
+    const column = filled.map((row) => row[c]!);
+    close(column);
+    column.forEach((value, r) => (filled[r]![c] = value));
+  }
+  // One rectangle per run, merged downwards while the run is identical (no seams).
+  const silhouette: FloorRect[] = [];
+  const open = new Map<
+    string,
+    { start: number; end: number; row0: number; rows: number }
+  >();
+  for (let r = 0; r <= rows; r++) {
+    const runs: { start: number; end: number }[] = [];
+    if (r < rows) {
+      let c = 0;
+      while (c < cols) {
+        if (!filled[r]![c]) {
+          c++;
+          continue;
+        }
+        const start = c;
+        while (c < cols && filled[r]![c]) c++;
+        runs.push({ start, end: c });
+      }
+    }
+    const keys = new Set(runs.map((run) => `${run.start}:${run.end}`));
+    for (const [key, run] of open) {
+      if (keys.has(key)) continue;
       silhouette.push({
-        x: ((start * cell) / fw) * 100,
-        y: ((r * cell) / fh) * 100,
-        w: (((c - start) * cell) / fw) * 100,
-        h: (cell / fh) * 100,
+        x: ((run.start * cell) / fw) * 100,
+        y: ((run.row0 * cell) / fh) * 100,
+        w: (((run.end - run.start) * cell) / fw) * 100,
+        h: ((run.rows * cell) / fh) * 100,
       });
+      open.delete(key);
+    }
+    for (const run of runs) {
+      const key = `${run.start}:${run.end}`;
+      const existing = open.get(key);
+      if (existing) existing.rows++;
+      else open.set(key, { ...run, row0: r, rows: 1 });
     }
   }
 

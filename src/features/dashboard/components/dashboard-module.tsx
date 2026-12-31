@@ -199,6 +199,11 @@ export function DashboardModule({
 
   const data = state.data;
   const busy = state.status === "loading";
+  const lowStockResult = data?.cards.lowStock;
+  const attentionShown =
+    availableTabs.includes(CARD_META.lowStock.tab) &&
+    lowStockResult?.status === "ok" &&
+    lowStockResult.data.critical + lowStockResult.data.low > 0;
 
   return (
     <div className="flex flex-col gap-6" data-testid="dashboard-module">
@@ -292,6 +297,7 @@ export function DashboardModule({
                       href={hrefFor(CARD_META[key].tab)}
                       onOpenTab={onOpenTab}
                       refreshing={busy}
+                      hideDetail={key === "lowStock" && attentionShown}
                     />
                   ),
                 )}
@@ -434,6 +440,7 @@ function KpiCard({
   href,
   onOpenTab,
   refreshing,
+  hideDetail,
 }: {
   cardKey: CardKey;
   result: CardResult<unknown>;
@@ -441,6 +448,8 @@ function KpiCard({
   href: string;
   onOpenTab: (tab: AppTab) => void;
   refreshing: boolean;
+  /** The detail line is shown elsewhere on the page (Needs attention): do not repeat it. */
+  hideDetail?: boolean;
 }) {
   const meta = CARD_META[cardKey];
   const Icon = meta.icon;
@@ -501,7 +510,7 @@ function KpiCard({
                 {figures.value}
               </p>
               <p className="text-sm font-medium">{figures.label}</p>
-              {figures.lines.map((line) => (
+              {(hideDetail ? [] : figures.lines).map((line) => (
                 <p key={line} className="text-muted-foreground text-xs">
                   {line}
                 </p>

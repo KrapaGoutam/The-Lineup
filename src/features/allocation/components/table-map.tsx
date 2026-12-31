@@ -53,7 +53,7 @@ function subscribeLandscape(onChange: () => void) {
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
-function useLandscapeBox(enabled: boolean): boolean {
+export function useLandscapeBox(enabled: boolean): boolean {
   return useSyncExternalStore(
     subscribeLandscape,
     () => enabled && window.matchMedia("(min-width: 1024px)").matches,

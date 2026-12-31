@@ -240,6 +240,39 @@ describe("Combined view: selected table actions", () => {
     ).toBeVisible();
   });
 
+  it("End & assign gives an occupied table to another server in one step (a new seating, the old entry ended)", async () => {
+    const user = await openCombined();
+    await user.click(
+      screen.getByRole("button", { name: "Table T6, available" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+    expect(metric("Dine-in today")).toBe("8");
+
+    await user.click(
+      records().getByRole("button", { name: "Table T6, Ava Brooks, active" }),
+    );
+    const panel = () =>
+      within(screen.getByRole("region", { name: "Selected table actions" }));
+    await user.selectOptions(
+      panel().getByRole("combobox", { name: "Server to give this table to" }),
+      "leo",
+    );
+    await user.click(
+      panel().getByRole("button", {
+        name: "End and assign T6 to Leo Park",
+      }),
+    );
+    // No decision dialog in between: one confirmed atomic write.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      records().getByRole("button", { name: "Table T6, Leo Park, active" }),
+    ).toBeVisible();
+    expect(
+      records().queryByRole("button", { name: "Table T6, Ava Brooks, active" }),
+    ).toBeNull();
+    expect(metric("Dine-in today")).toBe("9");
+  });
+
   it("transfers without a new seating, then ends the table (active record gone, cycle completed)", async () => {
     const user = await openCombined();
     await user.click(

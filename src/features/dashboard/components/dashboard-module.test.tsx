@@ -181,7 +181,14 @@ describe("DashboardModule", () => {
     expect(
       screen.getByTestId("dashboard-card-lowStock-value"),
     ).toHaveTextContent("5");
-    expect(screen.getByText("2 critical · 3 low")).toBeInTheDocument();
+    // The critical/low breakdown is shown once, in Needs attention (not repeated on the card).
+    expect(screen.queryByText("2 critical · 3 low")).toBeNull();
+    expect(
+      screen.getByTestId("dashboard-attention-critical"),
+    ).toHaveTextContent("2 products");
+    expect(screen.getByTestId("dashboard-attention-low")).toHaveTextContent(
+      "3 products",
+    );
     expect(loader).toHaveBeenCalledTimes(1); // no polling, no second read on mount
   });
 
