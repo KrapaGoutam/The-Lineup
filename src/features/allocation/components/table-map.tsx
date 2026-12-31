@@ -147,7 +147,7 @@ export function TableMap({
   const ratio = geometry.aspect;
   const tileSize = (isBar: boolean) =>
     isBar
-      ? `clamp(1.25rem, ${geometry.tileEdgePct.bar_seat}cqw, 2.25rem)`
+      ? `clamp(1.125rem, ${geometry.tileEdgePct.bar_seat}cqw, 2.25rem)`
       : `clamp(1.75rem, ${geometry.tileEdgePct.table}cqw, 2.75rem)`;
 
   return (

@@ -89,7 +89,8 @@ export function AllocationViewBar({
         align="end"
         triggerContent={
           <>
-            <MoreHorizontal aria-hidden="true" /> Other views
+            <MoreHorizontal aria-hidden="true" />
+            <span className="whitespace-nowrap">Other views</span>
           </>
         }
         items={[
