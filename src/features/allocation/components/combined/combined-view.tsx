@@ -271,7 +271,7 @@ export function CombinedView({
       ? null
       : renderPanel(
           cn(
-            "max-lg:fixed max-lg:inset-x-2 max-lg:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:shadow-2xl lg:absolute lg:inset-x-2 lg:z-20 lg:shadow-lg",
+            "max-lg:fixed max-lg:inset-x-2 max-lg:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:shadow-2xl lg:absolute lg:left-2 lg:right-2 lg:z-20 lg:max-w-md lg:shadow-lg",
             placement === "top" ? "lg:top-12" : "lg:bottom-2",
           ),
         );

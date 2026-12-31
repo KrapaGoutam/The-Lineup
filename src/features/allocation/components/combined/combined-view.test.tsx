@@ -273,6 +273,34 @@ describe("Combined view: selected table actions", () => {
     expect(metric("Dine-in today")).toBe("9");
   });
 
+  it("a rapid double activation of End & assign writes once and closes the tray", async () => {
+    const user = await openCombined();
+    await user.click(
+      screen.getByRole("button", { name: "Table T6, available" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+    await user.click(
+      records().getByRole("button", { name: "Table T6, Ava Brooks, active" }),
+    );
+    const tray = within(
+      screen.getByRole("region", { name: "Selected table actions" }),
+    );
+    await user.selectOptions(
+      tray.getByRole("combobox", { name: "Server to give this table to" }),
+      "leo",
+    );
+    await user.dblClick(
+      tray.getByRole("button", { name: "End and assign T6 to Leo Park" }),
+    );
+    expect(metric("Dine-in today")).toBe("9"); // one new seating, not two
+    expect(
+      records().getByRole("button", { name: "Table T6, Leo Park, active" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "Selected table actions" }),
+    ).toBeNull();
+  });
+
   it("transfers without a new seating, then ends the table (active record gone, cycle completed)", async () => {
     const user = await openCombined();
     await user.click(

@@ -102,16 +102,47 @@ export function SelectedPanel({
 
   // The target the panel is showing RIGHT NOW (read after an await).
   const liveKey = useRef(targetKey);
+  const targetTable = "label" in target ? (target.label ?? null) : null;
+  const liveTable = useRef(targetTable);
+  // A write is on its way: a second activation (double click / double tap) is ignored.
+  const inFlight = useRef(false);
   useEffect(() => {
     liveKey.current = targetKey;
-  }, [targetKey]);
+    liveTable.current = targetTable;
+  }, [targetKey, targetTable]);
 
-  async function run(action: () => Promise<ExecResult>, then?: () => void) {
+  async function run(
+    action: () => Promise<ExecResult>,
+    then?: () => void,
+    /**
+     * The action consumes this table's tray (End & assign): close it when the write
+     * succeeded even though the selection now shows the table's NEW state, so a quick
+     * second tap cannot act on a different, re-defaulted server.
+     */
+    consumesTable = false,
+  ) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     const startedOn = targetKey;
+    const startedTable = targetTable;
     setBusy(true);
     setError(null);
-    const result = await action();
-    setBusy(false);
+    let result: ExecResult;
+    try {
+      result = await action();
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+    if (
+      consumesTable &&
+      result.ok &&
+      !result.deferred &&
+      liveTable.current === startedTable
+    ) {
+      then?.();
+      return;
+    }
     // A late result must not touch a selection the host has moved on to,
     // and a deferred one (a decision dialog opened) wrote nothing yet.
     if (liveKey.current !== startedOn) return;
@@ -352,6 +383,7 @@ export function SelectedPanel({
                   run(
                     () => onEndAndAssign(target.label ?? "", reassignee),
                     onDismiss,
+                    true,
                   )
                 }
               >

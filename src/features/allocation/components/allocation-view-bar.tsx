@@ -18,7 +18,7 @@ const PRIMARY = ["combined", "grid", "floor"] as const;
 type PrimaryView = (typeof PRIMARY)[number];
 
 const SECONDARY_NAME: Record<Exclude<AllocationView, PrimaryView>, string> = {
-  picker: "Table picker",
+  picker: "Picker",
   servers: "Servers",
   dashboard: "Allocation dashboard",
 };
@@ -95,7 +95,7 @@ export function AllocationViewBar({
         items={[
           {
             id: "picker",
-            label: "Table picker",
+            label: "Picker",
             onSelect: () => onSelect("picker"),
           },
           {

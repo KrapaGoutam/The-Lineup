@@ -3,6 +3,39 @@ import { describe, expect, it } from "vitest";
 import { deriveFloorGeometry } from "./floor-geometry";
 import { DEMO_FLOOR_LAYOUT } from "./floor-layout";
 
+// The layout stored before this change (percent of a 16:9 frame; bar drawn as a row):
+// existing locations still hold coordinates like these until a separate, approved data
+// correction. They must keep rendering: every table present, none overlapping.
+const LEGACY_PERCENT_LAYOUT = [
+  { label: "T15", x: 22, y: 10, resourceType: "table" },
+  { label: "T16", x: 38, y: 10, resourceType: "table" },
+  { label: "T17", x: 54, y: 10, resourceType: "table" },
+  { label: "T18", x: 70, y: 10, resourceType: "table" },
+  { label: "T19", x: 86, y: 10, resourceType: "table" },
+  { label: "T14", x: 20, y: 34, resourceType: "table" },
+  { label: "T13", x: 34, y: 34, resourceType: "table" },
+  { label: "T12", x: 48, y: 34, resourceType: "table" },
+  { label: "T11", x: 62, y: 34, resourceType: "table" },
+  { label: "T10", x: 76, y: 34, resourceType: "table" },
+  { label: "T9", x: 90, y: 34, resourceType: "table" },
+  { label: "T6", x: 40, y: 56, resourceType: "table" },
+  { label: "T7", x: 55, y: 56, resourceType: "table" },
+  { label: "T8", x: 70, y: 56, resourceType: "table" },
+  { label: "T5", x: 8, y: 16, resourceType: "table" },
+  { label: "T4", x: 8, y: 30, resourceType: "table" },
+  { label: "T3", x: 8, y: 44, resourceType: "table" },
+  { label: "T2", x: 8, y: 58, resourceType: "table" },
+  { label: "T1", x: 8, y: 72, resourceType: "table" },
+  { label: "B1", x: 8, y: 90, resourceType: "bar_seat" },
+  { label: "B2", x: 19, y: 90, resourceType: "bar_seat" },
+  { label: "B3", x: 30, y: 90, resourceType: "bar_seat" },
+  { label: "B4", x: 41, y: 90, resourceType: "bar_seat" },
+  { label: "B5", x: 52, y: 90, resourceType: "bar_seat" },
+  { label: "B6", x: 63, y: 90, resourceType: "bar_seat" },
+  { label: "B7", x: 74, y: 90, resourceType: "bar_seat" },
+  { label: "B8", x: 85, y: 90, resourceType: "bar_seat" },
+];
+
 const L = DEMO_FLOOR_LAYOUT;
 
 function overlap(
@@ -145,6 +178,33 @@ describe("deriveFloorGeometry", () => {
     ]);
     expect(one.points.get("T1")).toEqual({ x: 50, y: 50 });
     expect(deriveFloorGeometry([]).points.size).toBe(0);
+  });
+
+  it("legacy stored coordinates (old demo/production layout) still render every table apart", () => {
+    const legacy = LEGACY_PERCENT_LAYOUT;
+    expect(legacy).toHaveLength(27);
+    for (const rotation of [0, 90] as const) {
+      const g = deriveFloorGeometry(legacy, { rotation });
+      expect(g.points.size).toBe(27);
+      const labels = [...g.points.keys()];
+      const edge = Math.min(g.tileEdgePct.table, g.tileEdgePct.bar_seat);
+      for (let i = 0; i < labels.length; i++) {
+        for (let j = i + 1; j < labels.length; j++) {
+          expect(
+            overlap(
+              g.points.get(labels[i]!)!,
+              g.points.get(labels[j]!)!,
+              g.aspect,
+              edge * 0.7,
+            ),
+          ).toBe(false);
+        }
+      }
+    }
+    // The legacy bar is a horizontal row; it is detected as a counter, drawn where stored.
+    const g = deriveFloorGeometry(legacy);
+    expect(g.counter).not.toBeNull();
+    expect(g.counter!.w).toBeGreaterThan(g.counter!.h * 3);
   });
 
   it("an unrelated table-only floor with no bar seats never gets a counter", () => {

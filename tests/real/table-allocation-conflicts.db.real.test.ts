@@ -179,6 +179,44 @@ describe("off-map: free-text labels are guarded like registered tables", () => {
   });
 });
 
+describe("Host Stand End & assign (V2.0.16 Phase 4A)", () => {
+  it("a duplicate submission of the same End & assign (double tap that reaches the server) leaves one active holder and no extra seating", async () => {
+    ok(await board.assign(fx.owner, m1, "95"));
+    const results = await Promise.all([
+      board.assign(fx.owner, m2, "95", { confirm: true, endWhole: true }),
+      board.assign(fx.owner, m2, "95", { confirm: true, endWhole: true }),
+    ]);
+    // At least the first wins; the second may be refused as same-server or be a no-op,
+    // but it can never create a second active entry.
+    expect(results.some((r) => r.error === null)).toBe(true);
+    const rows = (await board.entries()).filter((e) => e.table_label === "95");
+    const active = rows.filter((e) => e.status === "active");
+    expect(active).toHaveLength(1);
+    expect(active[0].rotation_member_id).toBe(m2);
+    // The displaced holder is kept as history, never lost or duplicated.
+    expect(
+      rows.filter((e) => e.rotation_member_id === m1 && e.status === "ended"),
+    ).toHaveLength(1);
+  });
+
+  it("a stale tray (the holder changed after it opened) is refused with the structured conflict, nothing is overwritten", async () => {
+    ok(await board.assign(fx.owner, m1, "94"));
+    // Another host moves the table before this host confirms an unconfirmed assign.
+    ok(
+      await board.assign(fx.manager, m3, "94", {
+        confirm: true,
+        endWhole: true,
+      }),
+    );
+    const detail = conflict(await board.assign(fx.owner, m2, "94"));
+    expect(detail.kind).toBe("held");
+    const active = (await board.entries()).filter(
+      (e) => e.table_label === "94" && e.status === "active",
+    );
+    expect(active.map((e) => e.rotation_member_id)).toEqual([m3]);
+  });
+});
+
 describe("permission parity", () => {
   it("every operating role gets the same decision from the same RPC", async () => {
     ok(await board.assign(fx.owner, m1, "6"));
