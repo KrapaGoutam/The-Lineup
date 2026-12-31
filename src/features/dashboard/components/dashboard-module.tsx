@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertTriangle,
   ArrowRight,
   CalendarSearch,
   FileBarChart,
@@ -33,6 +34,7 @@ import {
 import type {
   CardResult,
   DashboardData,
+  LowStockCard,
   QuickAction,
 } from "../domain/dashboard-model";
 
@@ -263,58 +265,135 @@ export function DashboardModule({
         </div>
       ) : null}
 
-      <section
-        aria-label="Today at a glance"
-        aria-busy={busy}
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {data === null
-          ? state.status === "error"
-            ? null
-            : CARD_ORDER.map((key) => <SkeletonCard key={key} />)
-          : CARD_ORDER.filter((key) => data.cards[key] !== undefined).map(
-              (key) => (
-                <KpiCard
-                  key={key}
-                  cardKey={key}
-                  // A module the shell will not open for this viewer is never linked (and its
-                  // numbers are not shown), even if the server read succeeded.
-                  result={
-                    availableTabs.includes(CARD_META[key].tab)
-                      ? (data.cards[key] as CardResult<never>)
-                      : { status: "module_off" }
-                  }
-                  data={data}
-                  href={hrefFor(CARD_META[key].tab)}
-                  onOpenTab={onOpenTab}
-                  refreshing={busy}
-                />
-              ),
-            )}
-      </section>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section
+            aria-label="Today at a glance"
+            aria-busy={busy}
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            {data === null
+              ? state.status === "error"
+                ? null
+                : CARD_ORDER.map((key) => <SkeletonCard key={key} />)
+              : CARD_ORDER.filter((key) => data.cards[key] !== undefined).map(
+                  (key) => (
+                    <KpiCard
+                      key={key}
+                      cardKey={key}
+                      // A module the shell will not open for this viewer is never linked (and its
+                      // numbers are not shown), even if the server read succeeded.
+                      result={
+                        availableTabs.includes(CARD_META[key].tab)
+                          ? (data.cards[key] as CardResult<never>)
+                          : { status: "module_off" }
+                      }
+                      data={data}
+                      href={hrefFor(CARD_META[key].tab)}
+                      onOpenTab={onOpenTab}
+                      refreshing={busy}
+                    />
+                  ),
+                )}
+          </section>
 
-      {data && Object.keys(data.cards).length === 0 ? (
-        <p
-          className="text-muted-foreground border-border rounded-xl border border-dashed px-4 py-6 text-sm"
-          data-testid="dashboard-no-cards"
-        >
-          There are no daily figures for your role at this branch. Use the
-          shortcuts below to open your work.
-        </p>
-      ) : null}
-
-      {data ? (
-        <QuickActions
-          actions={data.quickActions.filter(
-            (action) =>
-              action.target.kind !== "tab" ||
-              availableTabs.includes(action.target.tab),
-          )}
-          hrefFor={hrefFor}
-          onOpenTab={onOpenTab}
-        />
-      ) : null}
+          {data && Object.keys(data.cards).length === 0 ? (
+            <p
+              className="text-muted-foreground border-border rounded-xl border border-dashed px-4 py-6 text-sm"
+              data-testid="dashboard-no-cards"
+            >
+              There are no daily figures for your role at this branch. Use the
+              shortcuts below to open your work.
+            </p>
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          {data ? (
+            <NeedsAttention
+              result={
+                availableTabs.includes(CARD_META.lowStock.tab)
+                  ? (data.cards.lowStock ?? null)
+                  : null
+              }
+              href={hrefFor(CARD_META.lowStock.tab)}
+              onOpenTab={onOpenTab}
+            />
+          ) : null}
+          {data ? (
+            <QuickActions
+              actions={data.quickActions.filter(
+                (action) =>
+                  action.target.kind !== "tab" ||
+                  availableTabs.includes(action.target.tab),
+              )}
+              hrefFor={hrefFor}
+              onOpenTab={onOpenTab}
+            />
+          ) : null}
+        </div>
+      </div>
     </div>
+  );
+}
+
+/**
+ * Needs attention: derived ONLY from the existing Low Stock card (critical = at or below the
+ * cutoff, low = approaching it). No new reader, threshold or metric. Hidden when nothing is
+ * low, when the card is unavailable/off, or when the viewer cannot open Bar Inventory.
+ */
+function NeedsAttention({
+  result,
+  href,
+  onOpenTab,
+}: {
+  result: CardResult<LowStockCard> | null;
+  href: string;
+  onOpenTab: (tab: AppTab) => void;
+}) {
+  if (!result || result.status !== "ok") return null;
+  const { critical, low } = result.data;
+  if (critical + low === 0) return null;
+  return (
+    <section
+      aria-labelledby="dashboard-needs-attention"
+      className="border-warn/40 bg-warn/10 rounded-2xl border p-4"
+      data-testid="dashboard-needs-attention"
+    >
+      <h2
+        id="dashboard-needs-attention"
+        className="flex items-center gap-2 text-sm font-semibold"
+      >
+        <AlertTriangle aria-hidden="true" className="size-4" />
+        Needs attention
+      </h2>
+      <ul className="mt-3 space-y-1.5 text-sm">
+        {critical > 0 ? (
+          <li data-testid="dashboard-attention-critical">
+            <span className="font-semibold tabular-nums">{critical}</span>{" "}
+            {critical === 1 ? "product" : "products"} at or below the reorder
+            cutoff
+          </li>
+        ) : null}
+        {low > 0 ? (
+          <li data-testid="dashboard-attention-low">
+            <span className="font-semibold tabular-nums">{low}</span>{" "}
+            {low === 1 ? "product" : "products"} running low
+          </li>
+        ) : null}
+      </ul>
+      <a
+        href={href}
+        onClick={(event) => {
+          if (!isPlainClick(event)) return;
+          event.preventDefault();
+          onOpenTab(CARD_META.lowStock.tab);
+        }}
+        className="text-primary focus-visible:ring-ring mt-3 inline-flex min-h-9 items-center gap-1 rounded text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+      >
+        Open Bar Inventory
+        <ArrowRight aria-hidden="true" className="size-3.5" />
+      </a>
+    </section>
   );
 }
 
@@ -469,7 +548,7 @@ function QuickActions({
         </h2>
         <Badge tone="neutral">{actions.length}</Badge>
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
         {actions.map((action) => {
           const Icon = ACTION_ICONS[action.id] ?? ArrowRight;
           const href =

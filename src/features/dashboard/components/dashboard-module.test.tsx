@@ -99,6 +99,60 @@ function mount(
 }
 
 describe("DashboardModule", () => {
+  describe("Needs attention (derived only from the Low Stock card)", () => {
+    const lowStock = (d: {
+      needsOrdering: number;
+      critical: number;
+      low: number;
+    }) => data({ cards: { lowStock: { status: "ok", data: d } } });
+
+    it("lists critical and low counts and opens Bar Inventory", async () => {
+      const onOpenTab = vi.fn();
+      mount(
+        async () => ok(lowStock({ needsOrdering: 3, critical: 1, low: 2 })),
+        {
+          onOpenTab,
+        },
+      );
+      const panel = await screen.findByTestId("dashboard-needs-attention");
+      expect(panel).toHaveTextContent(
+        "1 product at or below the reorder cutoff",
+      );
+      expect(panel).toHaveTextContent("2 products running low");
+      fireEvent.click(
+        screen.getByText("Open Bar Inventory", { selector: "a" }),
+      );
+      expect(onOpenTab).toHaveBeenCalledWith("barInventory");
+    });
+
+    it("is absent when nothing is low, unavailable, or the module is not openable", async () => {
+      const view = mount(async () =>
+        ok(lowStock({ needsOrdering: 0, critical: 0, low: 0 })),
+      );
+      await screen.findByTestId("dashboard-card-lowStock");
+      expect(screen.queryByTestId("dashboard-needs-attention")).toBeNull();
+      view.unmount();
+      mount(async () =>
+        ok(
+          data({ cards: { lowStock: { status: "unavailable", reason: "x" } } }),
+        ),
+      );
+      await screen.findByTestId("dashboard-card-lowStock");
+      expect(screen.queryByTestId("dashboard-needs-attention")).toBeNull();
+    });
+
+    it("is hidden when the viewer cannot open Bar Inventory", async () => {
+      mount(
+        async () => ok(lowStock({ needsOrdering: 3, critical: 3, low: 0 })),
+        {
+          availableTabs: ALL_TABS.filter((tab) => tab !== "barInventory"),
+        },
+      );
+      await screen.findByTestId("dashboard-card-lowStock");
+      expect(screen.queryByTestId("dashboard-needs-attention")).toBeNull();
+    });
+  });
+
   it("shows the branch, the local date and all four KPI figures from one read", async () => {
     const loader = vi.fn(async () => ok(data()));
     mount(loader);
