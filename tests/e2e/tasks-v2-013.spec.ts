@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openTasksView } from "./support/tasks-nav";
 
 // V2.0.13 Batch A browser coverage in demo mode (the in-memory engine mirrors
 // the RPCs; the database and real-JWT boundary are covered by pgTAP 0092 and
@@ -17,7 +18,7 @@ async function signIn(page: Page, passcode: string) {
 async function openTab(page: Page, name: string) {
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
-  await page.getByRole("button", { name, exact: true }).click();
+  await openTasksView(page, name);
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -45,7 +46,7 @@ test("a manager builds a checklist task, ticks steps, changes status and archive
   await expect(dialog).toBeHidden();
 
   // All Tasks: the row shows checklist progress, and search reaches steps.
-  await page.getByRole("button", { name: "All Tasks", exact: true }).click();
+  await openTasksView(page, "All Tasks");
   const register = page.getByRole("region", { name: "All tasks" });
   await register.getByRole("searchbox", { name: "Search tasks" }).fill("lassi");
   const row = register.getByTestId("task-row").filter({
@@ -64,7 +65,7 @@ test("a manager builds a checklist task, ticks steps, changes status and archive
   await expect(register.getByText("E2E opening kitchen")).toBeVisible();
 
   // Checklists tab: tick a step; the task itself is not completed.
-  await page.getByRole("button", { name: "Checklists", exact: true }).click();
+  await openTasksView(page, "Checklists");
   const card = page
     .getByTestId("checklist-card")
     .filter({ hasText: "E2E opening kitchen" });
@@ -78,7 +79,7 @@ test("a manager builds a checklist task, ticks steps, changes status and archive
   await expectNoHorizontalScroll(page);
 
   // The task has history now: Delete archives it instead of erasing it.
-  await page.getByRole("button", { name: "All Tasks", exact: true }).click();
+  await openTasksView(page, "All Tasks");
   await register
     .getByRole("button", { name: "Delete: E2E opening kitchen" })
     .click();
@@ -105,7 +106,7 @@ test("staff see All Tasks and Checklists without manager controls and can tick t
   await expect(register.getByRole("button", { name: /^Edit:/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /New task/ })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Checklists", exact: true }).click();
+  await openTasksView(page, "Checklists");
   await expect(page.getByRole("button", { name: /New checklist/ })).toHaveCount(
     0,
   );

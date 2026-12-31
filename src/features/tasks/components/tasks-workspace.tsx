@@ -1,13 +1,19 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Bell, Plus, RefreshCw } from "lucide-react";
+import { Bell, ChevronDown, Plus, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 import type { TaskCommand } from "../domain/task-commands";
-import { ALL_STAFF_SCOPE, type TodayScope } from "../domain/task-rules";
+import {
+  ALL_STAFF_SCOPE,
+  summarizeToday,
+  taskProgress,
+  type TodayScope,
+} from "../domain/task-rules";
 import {
   DEFAULT_TASK_CATEGORIES,
   isTasksManager,
@@ -109,6 +115,7 @@ export function TasksWorkspace({
   const [notice, setNotice] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [showInbox, setShowInbox] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   // Tasks → Manage has the existing setup panels plus the chore board settings.
   const [manageSection, setManageSection] = useState<
     "setup" | ChoreSettingsSection
@@ -188,6 +195,60 @@ export function TasksWorkspace({
     ] as { label: string; ids: TasksTab[] }[]
   ).map((g) => ({ ...g, ids: g.ids.filter(available) }));
 
+  // Counts come only from data the module has already loaded (no extra query).
+  const counts = ((): Partial<Record<TasksTab, string>> => {
+    if (!snapshot) return {};
+    const summary = summarizeToday(
+      snapshot.tasks,
+      viewer,
+      controller.now,
+      snapshot.today,
+    );
+    const routine = (kind: "opening" | "closing") => {
+      const instances = snapshot.checklists.filter(
+        (c) => c.kind === kind && c.serviceDate === snapshot.today,
+      );
+      if (instances.length === 0) return undefined;
+      const p = taskProgress(instances.flatMap((c) => c.items));
+      return `${p.done}/${p.total}`;
+    };
+    return {
+      mine: summary.myOpen > 0 ? String(summary.myOpen) : undefined,
+      assigned: manager ? String(summary.teamOpen) : undefined,
+      opening: routine("opening"),
+      closing: routine("closing"),
+    };
+  })();
+
+  const viewButton = (id: TasksTab, variant: "rail" | "sheet") => (
+    <button
+      key={id}
+      type="button"
+      aria-current={tab === id ? "page" : undefined}
+      onClick={() => {
+        setTab(id);
+        setSwitcherOpen(false);
+      }}
+      className={cn(
+        "focus-visible:ring-ring flex min-h-11 items-center justify-between gap-3 rounded-xl px-4 text-left text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2",
+        tab === id
+          ? "bg-primary/12 text-primary ring-primary/40 ring-1"
+          : "text-foreground hover:bg-muted",
+        variant === "sheet" && "w-full",
+      )}
+    >
+      <span>{TAB_LABELS[id]}</span>
+      {counts[id] ? (
+        <span
+          aria-hidden="true"
+          className="text-muted-foreground text-xs font-medium tabular-nums"
+        >
+          {counts[id]}
+        </span>
+      ) : null}
+    </button>
+  );
+
   return (
     <section
       aria-label="Tasks"
@@ -252,40 +313,53 @@ export function TasksWorkspace({
 
       <nav
         aria-label="Tasks sections"
-        className="lg:border-border lg:bg-card -mx-1 overflow-x-auto px-1 lg:sticky lg:top-4 lg:col-start-1 lg:row-span-6 lg:row-start-2 lg:mx-0 lg:overflow-visible lg:rounded-2xl lg:border lg:p-2"
+        className="border-border bg-card hidden lg:sticky lg:top-4 lg:col-start-1 lg:row-span-6 lg:row-start-2 lg:block lg:rounded-2xl lg:border lg:p-2"
       >
-        <div className="flex gap-1.5 lg:flex-col lg:gap-0.5">
-          {groups.map((group, gi) => (
-            <div
-              key={group.label}
-              className={cn(
-                "flex gap-1.5 lg:flex-col lg:gap-0.5",
-                gi > 0 && "lg:mt-2",
-              )}
-            >
-              <span className="text-muted-foreground hidden px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase lg:block">
-                {group.label}
-              </span>
-              {group.ids.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={tab === id ? "page" : undefined}
-                  onClick={() => setTab(id)}
-                  className={cn(
-                    "focus-visible:ring-ring min-h-11 rounded-xl px-4 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2 lg:text-left",
-                    tab === id
-                      ? "bg-primary text-primary-foreground lg:bg-primary/12 lg:text-primary lg:ring-primary/40 lg:ring-1"
-                      : "border-border bg-surface text-foreground hover:bg-muted border lg:border-transparent lg:bg-transparent",
-                  )}
-                >
-                  {TAB_LABELS[id]}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
+        {groups.map((group, gi) => (
+          <div
+            key={group.label}
+            className={cn("flex flex-col gap-0.5", gi > 0 && "mt-2")}
+          >
+            <span className="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase">
+              {group.label}
+            </span>
+            {group.ids.map((id) => viewButton(id, "rail"))}
+          </div>
+        ))}
       </nav>
+
+      <div className="lg:hidden">
+        <button
+          type="button"
+          aria-label={`View: ${TAB_LABELS[tab]}`}
+          aria-haspopup="dialog"
+          onClick={() => setSwitcherOpen(true)}
+          className="border-border bg-card focus-visible:ring-ring flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-4 text-left text-sm font-semibold outline-none focus-visible:ring-2"
+        >
+          <span>{TAB_LABELS[tab]}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className="text-muted-foreground size-4"
+          />
+        </button>
+        <Sheet
+          open={switcherOpen}
+          onClose={() => setSwitcherOpen(false)}
+          title="Tasks views"
+          side="bottom"
+        >
+          <div className="flex flex-col gap-2 pb-2">
+            {groups.map((group) => (
+              <div key={group.label} className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground px-4 pb-1 text-[11px] font-semibold tracking-wider uppercase">
+                  {group.label}
+                </span>
+                {group.ids.map((id) => viewButton(id, "sheet"))}
+              </div>
+            ))}
+          </div>
+        </Sheet>
+      </div>
 
       {notice ? (
         <div
@@ -404,7 +478,7 @@ export function TasksWorkspace({
                 manager
                   ? (boardId) => {
                       setManageBoardId(boardId);
-                      setManageSection("boards");
+                      setManageSection(boardId ? "editor" : "boards");
                       setTab("manage");
                     }
                   : undefined
@@ -426,6 +500,7 @@ export function TasksWorkspace({
                     {(
                       [
                         "setup",
+                        "editor",
                         "boards",
                         "people",
                         "chores",

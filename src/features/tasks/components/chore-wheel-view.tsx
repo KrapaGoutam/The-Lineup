@@ -5,6 +5,7 @@ import { Check, Settings2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 import { recurrenceSummary } from "../domain/chore-cycles";
@@ -159,11 +160,18 @@ export function ChoreWheelView({
     );
   }
 
+  // Only continuous boards open the next run in the same transaction, so only they get
+  // the "Run complete" card. Daily / weekly boards go to the between-runs state.
   const completedHere =
     justCompleted !== null &&
     justCompleted.boardId === board.id &&
+    board.recurrenceIntent === "continuous";
+  const nextRun =
+    completedHere &&
     board.cycle !== null &&
-    board.cycle.sequence !== justCompleted.sequence;
+    board.cycle.sequence !== justCompleted?.sequence
+      ? board.cycle.sequence
+      : null;
   const progress = boardProgress(board);
   const live = isBoardLive(board);
   const peopleCount = liveColumns(board).length;
@@ -199,6 +207,20 @@ export function ChoreWheelView({
           <span />
         )}
         <div className="flex items-center gap-2">
+          {boards.length > 1 ? (
+            <Select
+              aria-label="All boards"
+              value={board.id}
+              onChange={(e) => setSelected(e.target.value)}
+              className="min-h-10 w-auto max-w-56"
+            >
+              {boards.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
           {!live ? <Badge tone="warning">Turned off</Badge> : null}
           {viewer.isManager && onManage ? (
             <Button
@@ -325,7 +347,7 @@ export function ChoreWheelView({
         </div>
       ) : null}
 
-      {!board.cycle ? null : completedHere ? (
+      {completedHere ? (
         <section
           aria-label="Run complete"
           data-testid="chore-run-complete-hold"
@@ -340,8 +362,8 @@ export function ChoreWheelView({
           <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
             Every required chore is ticked. The run is saved with who ticked
             what.
-            {board.recurrenceIntent === "continuous"
-              ? ` Run ${board.cycle.sequence} is ready with the same board and all boxes empty.`
+            {nextRun !== null
+              ? ` Run ${nextRun} is ready with the same board and all boxes empty.`
               : ""}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -357,11 +379,11 @@ export function ChoreWheelView({
               data-testid="chore-continue"
               onClick={() => setJustCompleted(null)}
             >
-              Start on run {board.cycle.sequence}
+              {nextRun !== null ? `Continue to run ${nextRun}` : "Continue"}
             </Button>
           </div>
         </section>
-      ) : phone ? (
+      ) : !board.cycle ? null : phone ? (
         <ChorePersonList
           board={board}
           viewer={viewer}

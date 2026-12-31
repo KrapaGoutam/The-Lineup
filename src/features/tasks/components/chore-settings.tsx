@@ -14,6 +14,7 @@ import { ChoreAccessSection, ChoreRulesSection } from "./chore-rules-section";
 import { ChoreRowsSection } from "./chore-rows-section";
 
 export type ChoreSettingsSection =
+  | "editor"
   | "boards"
   | "people"
   | "chores"
@@ -21,6 +22,7 @@ export type ChoreSettingsSection =
   | "access";
 
 export const CHORE_SETTINGS_LABELS: Record<ChoreSettingsSection, string> = {
+  editor: "Board editor",
   boards: "Boards",
   people: "People / Columns",
   chores: "Chores / Rows",
@@ -146,6 +148,52 @@ export function ChoreSettings({
               Board: <strong>{board.name}</strong>
             </p>
           )}
+          {section === "editor" ? (
+            // One workspace for the selected board. Each panel still saves through its own
+            // existing operation (there is no combined "save board" on the server), so each
+            // keeps its own save, validation and error states.
+            <div className="space-y-4" data-testid="chore-editor">
+              <div className="grid items-start gap-6 2xl:grid-cols-2">
+                <div className="space-y-6">
+                  <ChoreRowsSection
+                    key={board.id}
+                    controller={controller}
+                    board={board}
+                  />
+                  <ChoreRulesSection
+                    key={board.id}
+                    controller={controller}
+                    board={board}
+                  />
+                </div>
+                <div className="space-y-6">
+                  <ChorePeopleSection
+                    key={board.id}
+                    controller={controller}
+                    board={board}
+                    team={team}
+                  />
+                  <ChoreAccessSection
+                    key={board.id}
+                    controller={controller}
+                    board={board}
+                  />
+                </div>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                Duplicate, switch on or off and archive boards in{" "}
+                <button
+                  type="button"
+                  aria-label="Go to the Boards section"
+                  className="text-foreground underline"
+                  onClick={() => onSectionChange("boards")}
+                >
+                  Boards
+                </button>
+                . Close or start a run from the board itself in Chore Wheel.
+              </p>
+            </div>
+          ) : null}
           {section === "people" ? (
             <ChorePeopleSection
               key={board.id}

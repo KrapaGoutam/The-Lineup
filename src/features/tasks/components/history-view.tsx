@@ -338,7 +338,10 @@ export function HistoryView({
   const narrowed = filterCount > 0 || filters.search.trim() !== "";
   const newestKey = groups[0]?.key;
   const isOpen = (key: string) =>
-    toggled.get(key) ?? (narrowed || key === newestKey);
+    toggled.get(key) ??
+    // The newest month, and the current month even when a task due later (next month)
+    // sits above it, so today's completed work is never hidden behind a collapsed group.
+    (narrowed || key === newestKey || key === snapshot?.today.slice(0, 7));
   const toggleMonth = (key: string) =>
     setToggled((current) => new Map(current).set(key, !isOpen(key)));
 

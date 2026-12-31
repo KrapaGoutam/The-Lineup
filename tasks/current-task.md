@@ -1,6 +1,6 @@
-# V2.0.16 Phase 4B - redesign implemented, PR #379 open for owner review (2026-12-31)
+# V2.0.16 Phase 4B - COMPLETE, closeout (2026-12-31)
 
-Phase 4A is MERGED (0f176e7, PR #378). 4B redesign (Tasks rail/Today/rows, Chore Wheel header/tiles/run-complete card, Schedule shift cards) is on the branch; the earlier "core implemented" claim was premature and is withdrawn. Evidence: full vitest, 125 targeted e2e on three profiles plus desktop full suite 372, 25 local real-database chore tests. Deviations and E1/E2/E3 status are in docs/STATUS.md. Next: owner review; do not merge or start 4C without approval.
+Phase 4A merged (0f176e7). 4B refinements done (mobile Tasks view sheet, Board editor, All boards selector, continue-to-run card). Details and open items in docs/STATUS.md. Next: Phase 4C only after owner authorization.
 
 ## (previous) Phase 4A - IMPLEMENTED (2026-12-31)
 
