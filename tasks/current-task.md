@@ -1,6 +1,6 @@
-# V2.0.16 Phase 4B - core implemented, PR open for owner review (2026-12-31)
+# V2.0.16 Phase 4B - redesign implemented, PR #379 open for owner review (2026-12-31)
 
-Phase 4A is MERGED (0f176e7, PR #378). 4B: Schedule roster-first header/status strip/sticky names; Chore Wheel last-tap guard; targeted unit (full 5,060 pass) and 125 e2e passes on three profiles; no E1/E2/E3 work (separately gated). Next: owner review of the 4B PR; do not merge or start 4C without approval.
+Phase 4A is MERGED (0f176e7, PR #378). 4B redesign (Tasks rail/Today/rows, Chore Wheel header/tiles/run-complete card, Schedule shift cards) is on the branch; the earlier "core implemented" claim was premature and is withdrawn. Evidence: full vitest, 125 targeted e2e on three profiles plus desktop full suite 372, 25 local real-database chore tests. Deviations and E1/E2/E3 status are in docs/STATUS.md. Next: owner review; do not merge or start 4C without approval.
 
 ## (previous) Phase 4A - IMPLEMENTED (2026-12-31)
 

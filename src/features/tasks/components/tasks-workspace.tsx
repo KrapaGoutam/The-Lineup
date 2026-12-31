@@ -136,7 +136,7 @@ export function TasksWorkspace({
       }
       return result;
     },
-    [run],
+    [run, setNotice, setInfo],
   );
 
   const toggle = useCallback(
@@ -172,35 +172,28 @@ export function TasksWorkspace({
     ];
   }, [snapshot, historyEvents]);
 
-  const tabs: TasksTab[] = (
-    manager
-      ? [
-          "today",
-          "mine",
-          "all",
-          "checklists",
-          "chores",
-          "opening",
-          "closing",
-          "assigned",
-          "manage",
-          "history",
-        ]
-      : [
-          "today",
-          "mine",
-          "all",
-          "checklists",
-          "chores",
-          "opening",
-          "closing",
-          "history",
-        ]
-  ).filter((id) => id !== "chores" || chores !== undefined) as TasksTab[];
+  const available = (id: TasksTab) =>
+    (id !== "chores" || chores !== undefined) &&
+    (manager || (id !== "assigned" && id !== "manage"));
+  // Work / Routines / Admin: the approved grouping. Staff get the same groups
+  // without the manager-only views (Assigned, Manage).
+  const groups: { label: string; ids: TasksTab[] }[] = (
+    [
+      { label: "Work", ids: ["today", "mine", "all", "assigned"] },
+      {
+        label: "Routines",
+        ids: ["opening", "closing", "checklists", "chores"],
+      },
+      { label: "Admin", ids: ["manage", "history"] },
+    ] as { label: string; ids: TasksTab[] }[]
+  ).map((g) => ({ ...g, ids: g.ids.filter(available) }));
 
   return (
-    <section aria-label="Tasks" className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+    <section
+      aria-label="Tasks"
+      className="space-y-4 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:space-y-0 lg:gap-x-5 lg:gap-y-4 lg:[&>*:not(nav):not(:first-child)]:col-start-2"
+    >
+      <div className="flex flex-wrap items-center gap-3 lg:col-span-full">
         <div>
           <h1 className="text-xl font-semibold">Tasks</h1>
           {snapshot ? (
@@ -257,23 +250,39 @@ export function TasksWorkspace({
         </div>
       </div>
 
-      <nav aria-label="Tasks sections" className="-mx-1 overflow-x-auto px-1">
-        <div className="flex gap-1.5">
-          {tabs.map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-current={tab === id ? "page" : undefined}
-              onClick={() => setTab(id)}
+      <nav
+        aria-label="Tasks sections"
+        className="lg:border-border lg:bg-card -mx-1 overflow-x-auto px-1 lg:sticky lg:top-4 lg:col-start-1 lg:row-span-6 lg:row-start-2 lg:mx-0 lg:overflow-visible lg:rounded-2xl lg:border lg:p-2"
+      >
+        <div className="flex gap-1.5 lg:flex-col lg:gap-0.5">
+          {groups.map((group, gi) => (
+            <div
+              key={group.label}
               className={cn(
-                "focus-visible:ring-ring min-h-11 rounded-xl px-4 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2",
-                tab === id
-                  ? "bg-primary text-primary-foreground"
-                  : "border-border bg-surface text-foreground border",
+                "flex gap-1.5 lg:flex-col lg:gap-0.5",
+                gi > 0 && "lg:mt-2",
               )}
             >
-              {TAB_LABELS[id]}
-            </button>
+              <span className="text-muted-foreground hidden px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider uppercase lg:block">
+                {group.label}
+              </span>
+              {group.ids.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={tab === id ? "page" : undefined}
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    "focus-visible:ring-ring min-h-11 rounded-xl px-4 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2 lg:text-left",
+                    tab === id
+                      ? "bg-primary text-primary-foreground lg:bg-primary/12 lg:text-primary lg:ring-primary/40 lg:ring-1"
+                      : "border-border bg-surface text-foreground hover:bg-muted border lg:border-transparent lg:bg-transparent",
+                  )}
+                >
+                  {TAB_LABELS[id]}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
       </nav>

@@ -126,8 +126,17 @@ function ShiftBlock({
 }) {
   const content = (
     <>
+      {!compact ? (
+        <p className="font-mono text-xs font-semibold tabular-nums">
+          {displayTime(shift.startLocal)}–{displayTime(shift.endLocal)}
+        </p>
+      ) : null}
       <div className="flex items-center gap-1.5">
-        <span className="text-xs font-semibold">
+        <span
+          className={
+            compact ? "text-xs font-semibold" : "text-[11px] opacity-80"
+          }
+        >
           {shiftLabels[shift.shiftKind]}
         </span>
         {shift.status === "draft" ? (
@@ -136,13 +145,9 @@ function ShiftBlock({
           </span>
         ) : null}
       </div>
-      {!compact ? (
-        <p className="mt-1 font-mono text-[11px] opacity-80">
-          {displayTime(shift.startLocal)}–{displayTime(shift.endLocal)}
-        </p>
-      ) : null}
     </>
   );
+  const draftStyle = shift.status === "draft" ? "border-dashed" : "";
 
   if (onEdit) {
     return (
@@ -151,8 +156,9 @@ function ShiftBlock({
         onClick={onEdit}
         aria-label={`Edit ${shiftLabels[shift.shiftKind]} shift, ${displayTime(shift.startLocal)}–${displayTime(shift.endLocal)}`}
         className={cn(
-          "min-h-11 w-full rounded-lg border px-2.5 py-2 text-left transition hover:brightness-110",
+          "min-h-11 w-full rounded-lg border px-2.5 py-1.5 text-left transition hover:brightness-110",
           shiftStyles[shift.shiftKind],
+          draftStyle,
         )}
       >
         {content}
@@ -163,8 +169,9 @@ function ShiftBlock({
   return (
     <div
       className={cn(
-        "rounded-lg border px-2.5 py-2",
+        "rounded-lg border px-2.5 py-1.5",
         shiftStyles[shift.shiftKind],
+        draftStyle,
       )}
     >
       {content}

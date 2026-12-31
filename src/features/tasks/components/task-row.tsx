@@ -46,6 +46,13 @@ type Props = {
   onOpen: (task: TaskView) => void;
 };
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return (
+    (parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")
+  ).toUpperCase();
+}
+
 /** A completed task can be un-checked by a manager or whoever checked it. */
 export function canToggleTask(task: TaskView, viewer: TaskViewer): boolean {
   if (task.status === "cancelled") return false;
@@ -88,8 +95,8 @@ export function TaskRow({
       data-task-title={task.title}
       data-status={task.status}
       className={cn(
-        "border-border bg-card flex items-start gap-3 rounded-2xl border p-3.5",
-        overdue && "border-destructive/50",
+        "border-border flex items-start gap-2.5 border-b px-3 py-2 last:border-b-0",
+        overdue && "bg-destructive/5",
         (done || cancelled) && "opacity-75",
       )}
     >
@@ -102,18 +109,25 @@ export function TaskRow({
         disabled={!toggleable || pending}
         onClick={() => onToggle(task)}
         className={cn(
-          "focus-visible:ring-ring focus-visible:ring-offset-background grid size-11 flex-none place-items-center rounded-xl border-2 transition outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed",
-          done
-            ? "border-ok bg-ok text-white"
-            : "border-border bg-surface hover:border-primary",
+          "focus-visible:ring-ring group grid size-11 flex-none place-items-center rounded-xl outline-none focus-visible:ring-2 disabled:cursor-not-allowed",
           !toggleable && !done && "opacity-50",
         )}
       >
-        {pending ? (
-          <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
-        ) : done ? (
-          <Check className="size-6" aria-hidden="true" />
-        ) : null}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "grid size-6 place-items-center rounded-md border-2 transition",
+            done
+              ? "border-ok bg-ok text-white"
+              : "border-input bg-surface group-hover:border-primary",
+          )}
+        >
+          {pending ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : done ? (
+            <Check className="size-4" />
+          ) : null}
+        </span>
       </button>
 
       <div className="min-w-0 flex-1">
@@ -201,6 +215,18 @@ export function TaskRow({
         </button>
         {footer}
       </div>
+      {task.assignees.length > 0 ? (
+        <span
+          aria-hidden="true"
+          title={task.assignees.map((a) => a.name).join(", ")}
+          className="bg-muted text-foreground mt-1.5 grid size-8 flex-none place-items-center rounded-full text-[11px] font-bold"
+        >
+          {initials(task.assignees[0].name)}
+          {task.assignees.length > 1 ? (
+            <span className="sr-only">+{task.assignees.length - 1}</span>
+          ) : null}
+        </span>
+      ) : null}
     </li>
   );
 }

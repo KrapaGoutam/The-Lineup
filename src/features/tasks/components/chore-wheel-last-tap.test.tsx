@@ -1,11 +1,11 @@
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ChoreCommand } from "../domain/chore-commands";
 import { applyChoreCommand, emptyChoreState } from "../domain/chore-engine";
 import type { ChoreController } from "../hooks/use-chore-controller";
 import { TEAM } from "../domain/task-test-helpers";
-import { ChoreWheelView, LAST_TAP_HOLD_MS } from "./chore-wheel-view";
+import { ChoreWheelView } from "./chore-wheel-view";
 
 // Last-tap guard: right after the completing tick the matrix is held back for a moment,
 // so a second tap aimed at the finished run cannot land on the fresh run's first cell.
@@ -77,30 +77,37 @@ function controller(setCell: ChoreController["setCell"]): ChoreController {
 }
 
 describe("Chore Wheel last-tap guard", () => {
-  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
-  afterEach(() => vi.useRealTimers());
-
-  it("holds the matrix back briefly after a completing tick, then restores it", async () => {
-    const setCell = vi.fn(async () => ({
-      ok: true,
-      outcome: "checked_closed",
-    }));
-    render(<ChoreWheelView controller={controller(setCell as never)} />);
-    const cell = screen.getAllByRole("checkbox")[0]!;
+  it("replaces the matrix with a Run complete card after a completing tick until the user continues", async () => {
+    // The server opens a fresh run in the same transaction: the next snapshot shows run 2.
+    let seq = 1;
+    const setCell = vi.fn(async () => {
+      seq = 2;
+      return { ok: true, outcome: "checked_closed" };
+    });
+    const ctl = controller(setCell as never);
+    const { rerender } = render(<ChoreWheelView controller={ctl} />);
     await act(async () => {
-      cell.click();
+      screen.getAllByRole("checkbox")[0]!.click();
     });
     expect(setCell).toHaveBeenCalledTimes(1);
+    // New snapshot: run 2 is open.
+    const next = controller(setCell as never);
+    next.snapshot!.boards[0] = {
+      ...next.snapshot!.boards[0],
+      cycle: { ...next.snapshot!.boards[0].cycle!, sequence: seq },
+    };
+    rerender(<ChoreWheelView controller={next} />);
     expect(screen.getByTestId("chore-run-complete-hold")).toBeInTheDocument();
+    // No tick can land on run 2 while the card is up.
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     await act(async () => {
-      vi.advanceTimersByTime(LAST_TAP_HOLD_MS + 50);
+      screen.getByTestId("chore-continue").click();
     });
     expect(screen.queryByTestId("chore-run-complete-hold")).toBeNull();
     expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
   });
 
-  it("an ordinary tick does not hold the matrix", async () => {
+  it("an ordinary tick does not show the card", async () => {
     const setCell = vi.fn(async () => ({ ok: true, outcome: "checked" }));
     render(<ChoreWheelView controller={controller(setCell as never)} />);
     await act(async () => {
