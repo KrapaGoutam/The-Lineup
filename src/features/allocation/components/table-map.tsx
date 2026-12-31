@@ -147,8 +147,12 @@ export function TableMap({
   const ratio = geometry.aspect;
   const tileSize = (isBar: boolean) =>
     isBar
-      ? `clamp(1.125rem, ${geometry.tileEdgePct.bar_seat}cqw, 2.25rem)`
-      : `clamp(1.75rem, ${geometry.tileEdgePct.table}cqw, 2.75rem)`;
+      ? `clamp(0.5rem, ${geometry.tileEdgePct.bar_seat}cqw, 2.25rem)`
+      : `clamp(0.5rem, ${geometry.tileEdgePct.table}cqw, 2.75rem)`;
+  // Tiles never grow past the gap to their neighbour (so they cannot overlap); the label
+  // scales with the tile. Cramped maps stay selectable through the Picker, Grid and Combined.
+  const tileFont = (isBar: boolean) =>
+    `clamp(6px, ${(isBar ? geometry.tileEdgePct.bar_seat : geometry.tileEdgePct.table) * 0.4}cqw, 11px)`;
 
   return (
     <div
@@ -228,7 +232,7 @@ export function TableMap({
             aria-pressed={selected}
             className={cn(
               "border-border bg-card focus-visible:ring-ring absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center border font-mono font-bold shadow-sm transition-transform focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
-              occupied ? "leading-tight" : "text-[11px]",
+              "leading-tight",
               isBar ? "rounded-full" : "rounded-lg",
               // Selected is a separate, temporary state from ownership --
               // a stronger ring plus an offset so it stays visible on top
@@ -247,6 +251,7 @@ export function TableMap({
               top: `${at.y}%`,
               width: tileSize(isBar),
               height: tileSize(isBar),
+              fontSize: tileFont(isBar),
               ...(occupied
                 ? {
                     backgroundColor: `color-mix(in srgb, ${table.occupiedBy!.color} 25%, var(--card))`,
@@ -258,8 +263,8 @@ export function TableMap({
           >
             {occupied ? (
               <>
-                <span className="text-[9px]">{table.label}</span>
-                <span className="text-[8px] tracking-wide">
+                <span className="text-[0.85em]">{table.label}</span>
+                <span className="text-[0.72em] tracking-wide">
                   {getInitials(table.occupiedBy!.name)}
                 </span>
               </>

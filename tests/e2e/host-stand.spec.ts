@@ -132,6 +132,32 @@ test.describe("Host Stand: contextual tray and End & assign", () => {
   });
 });
 
+async function expectNoTileOverlap(map: import("@playwright/test").Locator) {
+  const boxes = await map.getByRole("button").evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return {
+        l: e.getAttribute("aria-label") ?? "",
+        x: r.x,
+        y: r.y,
+        w: r.width,
+        h: r.height,
+      };
+    }),
+  );
+  const overlaps: string[] = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!;
+      const c = boxes[j]!;
+      const ox = Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x);
+      const oy = Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y);
+      if (ox > 0.5 && oy > 0.5) overlaps.push(`${a.l} / ${c.l}`);
+    }
+  }
+  expect(overlaps).toEqual([]);
+}
+
 test.describe("Host Stand: generic L-shaped floor", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -159,8 +185,10 @@ test.describe("Host Stand: generic L-shaped floor", () => {
     if (turned === "true") expect(Math.abs(b1.y - b8.y)).toBeLessThan(2);
     else expect(Math.abs(b1.x - b8.x)).toBeLessThan(2);
 
+    await expectNoTileOverlap(map);
     const turn = page.getByRole("button", { name: "Turn the floor plan" });
     await turn.click();
+    await expectNoTileOverlap(map);
     await expect(map).toHaveAttribute(
       "data-rotated",
       turned === "true" ? "false" : "true",
