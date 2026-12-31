@@ -1,3 +1,20 @@
+# V2.0.16 Phase 4A - IMPLEMENTED, PR open for owner review (2026-12-31)
+
+Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Branch `feature/v2-0-16-p4a-dashboard-allocation`.
+
+- [x] Operations Command Center (Needs attention from Low Stock only)
+- [x] Generic floor renderer; label-keyed layout hacks removed (D-FL-1, D-FL-3)
+- [x] Host Stand view bar, contextual tray, End & assign shortcut, floor Turn
+- [x] Targeted unit, browser (3 profiles), real two-client tests
+- [ ] Owner review and merge decision (do not merge without approval)
+- [ ] Separate approvals: location-scoped coordinate correction (FLOOR-DATA), floor descriptor (D-FL-2)
+
+## Current State & Next Step
+
+PR open into `feature/v2-0-16-revamp`. Next: owner review. Do not start Phase 4B before 4A is reviewed.
+
+---
+
 # V2.0.16 Phase 3 - Shared design foundation - INTEGRATED (PR #377, merge `89bfb14`, 2026-12-31); V2.0.16 not released
 
 Record: `docs/features/v2-0-16-phase-3-foundation.md`. Branch `feature/v2-0-16-p3-foundation` (from `feature/v2-0-16-revamp`, from `origin/development` 6147ca3). NOT pushed, no PR opened, nothing deployed, no migration.
