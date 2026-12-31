@@ -9,7 +9,9 @@ Record: `docs/features/v2-0-16-phase-3-foundation.md`. Branch `feature/v2-0-16-p
 - [x] Found and fixed a latent bug: the unlayered `* { border-color }` rule overrode every Tailwind border colour class; moved to `@layer base`
 - [x] Shared primitives, shell classes, print layout contract; login keypad now uses the shared NumericKeypad
 - [x] Gates: format, lint, typecheck, 377 files / 5,040 tests, cold build
-- [x] Browser regression run on the final tree (production demo build): desktop 368/368, host-tablet 367 passed + 1 skipped, server-mobile 360 passed + 7 skipped + 1 failed (bar-inventory-import double-click: the second click lands on the Import-history Filters button after the confirm dialog closes; layout shift from the Geist metrics; baseline passes; server-mobile is not a CI project; recorded, test NOT altered)
+- [x] Browser regression run on the final tree (production demo build): desktop 368/368, host-tablet 367 passed + 1 skipped, server-mobile 361 passed + 7 skipped. The earlier bar-inventory-import double-click failure is fixed (see remediation below); the original test passed 12/12 on server-mobile.
+- [x] Remediation: shared dialog click-through guard (`swallow-repeat-clicks.ts`, wired in `use-native-dialog.ts`) + unit tests + e2e no-open-dialog assertion
+- [x] Performance investigation recorded (no code change needed; see the feature record)
 - [ ] Owner review; PR to `feature/v2-0-16-revamp` is prepared but NOT opened
 
 ## Current State & Next Step

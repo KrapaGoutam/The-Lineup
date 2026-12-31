@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { swallowRepeatClicks } from "@/components/ui/swallow-repeat-clicks";
+
 /**
  * The open/close + focus-restoration behaviour shared by Dialog and Sheet
  * (previously inlined in Dialog; moved here unchanged so there is ONE
@@ -16,6 +18,7 @@ import { useEffect, useRef } from "react";
 export function useNativeDialog(open: boolean, initialFocus?: string) {
   const ref = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -36,6 +39,10 @@ export function useNativeDialog(open: boolean, initialFocus?: string) {
         dialog.querySelector<HTMLElement>(initialFocus)?.focus();
       }
     }
+    // A modal that was open just closed: stop the rest of a double-click from
+    // activating the page control underneath it (see swallow-repeat-clicks).
+    if (!open && wasOpen.current) swallowRepeatClicks();
+    wasOpen.current = open;
     if (!open && dialog.open) {
       if (typeof dialog.close === "function") {
         dialog.close();
