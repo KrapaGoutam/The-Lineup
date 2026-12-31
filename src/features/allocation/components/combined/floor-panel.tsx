@@ -1,11 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { LayoutGrid, Map as MapIcon } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { LayoutGrid, Map as MapIcon, RotateCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { OffMapTables } from "@/features/allocation/components/off-map-tables";
-import { TableMap } from "@/features/allocation/components/table-map";
+import {
+  TableMap,
+  useLandscapeBox,
+} from "@/features/allocation/components/table-map";
+import {
+  deriveFloorGeometry,
+  type FloorRotation,
+} from "@/features/allocation/domain/floor-geometry";
 import type { OffMapTable } from "@/features/allocation/domain/board-read-model";
 import {
   buildPickerTiles,
@@ -33,6 +40,7 @@ export function FloorPanel({
   disabled,
   fitRatio,
   onSelectTable,
+  tray,
   className,
 }: {
   tables: ResolvedFloorTable[];
@@ -42,13 +50,30 @@ export function FloorPanel({
   disabled: boolean;
   fitRatio: number;
   onSelectTable: (label: string) => void;
+  /**
+   * The contextual action tray for the selection. On lg+ it floats over the map, on the
+   * side away from the selected table so the table you tapped stays visible.
+   */
+  tray?: (placement: "top" | "bottom") => ReactNode;
   className?: string;
 }) {
   const [view, setView] = useState<FloorViewMode>("plan");
+  // Display-only turn of the drawn room (never changes saved coordinates).
+  const [rotation, setRotation] = useState<FloorRotation>("auto");
+  const landscape = useLandscapeBox(true);
+  const geometry = useMemo(
+    () => deriveFloorGeometry(tables, { rotation, landscape }),
+    [tables, rotation, landscape],
+  );
+  const selectedY = selectedLabel
+    ? geometry.points.get(selectedLabel)?.y
+    : undefined;
+  const placement =
+    selectedY !== undefined && selectedY > 52 ? "top" : "bottom";
   const tiles = buildPickerTiles(tables, offMapTables);
 
   return (
-    <div className={cn("flex min-h-0 flex-col gap-2", className)}>
+    <div className={cn("relative flex min-h-0 flex-col gap-2", className)}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Floor</h2>
         <div
@@ -56,6 +81,17 @@ export function FloorPanel({
           aria-label="Floor layout"
           className="border-border bg-muted/30 flex gap-1 rounded-lg border p-0.5"
         >
+          {view === "plan" && tables.length > 0 ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Turn the floor plan"
+              aria-pressed={geometry.rotated}
+              onClick={() => setRotation(geometry.rotated ? 0 : 90)}
+            >
+              <RotateCw aria-hidden="true" /> Turn
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant={view === "plan" ? "secondary" : "ghost"}
@@ -88,6 +124,7 @@ export function FloorPanel({
               disabled={disabled}
               compact
               fitRatio={fitRatio}
+              rotation={rotation}
               onSelectTable={onSelectTable}
             />
           </div>
@@ -123,6 +160,7 @@ export function FloorPanel({
           ) : null}
         </ul>
       )}
+      {tray ? tray(placement) : null}
     </div>
   );
 }

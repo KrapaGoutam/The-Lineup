@@ -40,39 +40,42 @@ export type RegistryTable = {
   resourceType: FloorResourceType;
 };
 
+/**
+ * Demo layout: the approved L-shaped room (floor-layout-reference.png) in the
+ * isotropic coordinate convention: x and y are in the same unit (percent of the
+ * room's longer side), so the shape is drawn undistorted. T15-T19 top booths,
+ * T9-T14 two-tops, T6-T8 lower centre, T1-T5 along the left wall, and the
+ * vertical bar B1-B8 in the narrow wing. Real locations use their own stored
+ * coordinates; this array is demo data and the local rehearsal fixture only.
+ */
 export const DEMO_FLOOR_LAYOUT: FloorLayoutEntry[] = [
-  // TOP: T15 T16 T17 T18 T19
-  { label: "T15", x: 22, y: 10, resourceType: "table" },
-  { label: "T16", x: 38, y: 10, resourceType: "table" },
-  { label: "T17", x: 54, y: 10, resourceType: "table" },
-  { label: "T18", x: 70, y: 10, resourceType: "table" },
-  { label: "T19", x: 86, y: 10, resourceType: "table" },
-  // MIDDLE: T14 T13 T12 T11 T10 T9 (left to right, as listed)
-  { label: "T14", x: 20, y: 34, resourceType: "table" },
-  { label: "T13", x: 34, y: 34, resourceType: "table" },
-  { label: "T12", x: 48, y: 34, resourceType: "table" },
-  { label: "T11", x: 62, y: 34, resourceType: "table" },
-  { label: "T10", x: 76, y: 34, resourceType: "table" },
-  { label: "T9", x: 90, y: 34, resourceType: "table" },
-  // LOWER CENTER: T6 T7 T8
-  { label: "T6", x: 40, y: 56, resourceType: "table" },
-  { label: "T7", x: 55, y: 56, resourceType: "table" },
-  { label: "T8", x: 70, y: 56, resourceType: "table" },
-  // LEFT WALL: T5 / T4 / T3 / T2 / T1, top to bottom
-  { label: "T5", x: 8, y: 16, resourceType: "table" },
-  { label: "T4", x: 8, y: 30, resourceType: "table" },
-  { label: "T3", x: 8, y: 44, resourceType: "table" },
-  { label: "T2", x: 8, y: 58, resourceType: "table" },
-  { label: "T1", x: 8, y: 72, resourceType: "table" },
-  // BAR: B1-B8
-  { label: "B1", x: 8, y: 90, resourceType: "bar_seat" },
-  { label: "B2", x: 19, y: 90, resourceType: "bar_seat" },
-  { label: "B3", x: 30, y: 90, resourceType: "bar_seat" },
-  { label: "B4", x: 41, y: 90, resourceType: "bar_seat" },
-  { label: "B5", x: 52, y: 90, resourceType: "bar_seat" },
-  { label: "B6", x: 63, y: 90, resourceType: "bar_seat" },
-  { label: "B7", x: 74, y: 90, resourceType: "bar_seat" },
-  { label: "B8", x: 85, y: 90, resourceType: "bar_seat" },
+  { label: "T15", x: 13.194, y: 8.075, resourceType: "table" },
+  { label: "T16", x: 23.792, y: 8.075, resourceType: "table" },
+  { label: "T17", x: 34.319, y: 8.075, resourceType: "table" },
+  { label: "T18", x: 44.773, y: 8.075, resourceType: "table" },
+  { label: "T19", x: 55.227, y: 8.075, resourceType: "table" },
+  { label: "T14", x: 11.752, y: 23.216, resourceType: "table" },
+  { label: "T13", x: 20.764, y: 23.216, resourceType: "table" },
+  { label: "T12", x: 29.704, y: 23.216, resourceType: "table" },
+  { label: "T11", x: 38.572, y: 23.216, resourceType: "table" },
+  { label: "T10", x: 47.513, y: 23.216, resourceType: "table" },
+  { label: "T9", x: 56.525, y: 23.216, resourceType: "table" },
+  { label: "T6", x: 29.128, y: 36.77, resourceType: "table" },
+  { label: "T7", x: 38.789, y: 36.77, resourceType: "table" },
+  { label: "T8", x: 48.45, y: 36.77, resourceType: "table" },
+  { label: "T5", x: 5.984, y: 48.45, resourceType: "table" },
+  { label: "T4", x: 5.984, y: 60.346, resourceType: "table" },
+  { label: "T3", x: 5.984, y: 71.882, resourceType: "table" },
+  { label: "T2", x: 5.984, y: 83.057, resourceType: "table" },
+  { label: "T1", x: 5.984, y: 92.934, resourceType: "table" },
+  { label: "B1", x: 12.112, y: 55.804, resourceType: "bar_seat" },
+  { label: "B2", x: 12.112, y: 60.13, resourceType: "bar_seat" },
+  { label: "B3", x: 12.112, y: 64.456, resourceType: "bar_seat" },
+  { label: "B4", x: 12.112, y: 68.782, resourceType: "bar_seat" },
+  { label: "B5", x: 12.112, y: 73.396, resourceType: "bar_seat" },
+  { label: "B6", x: 12.112, y: 78.01, resourceType: "bar_seat" },
+  { label: "B7", x: 12.112, y: 82.552, resourceType: "bar_seat" },
+  { label: "B8", x: 12.112, y: 87.239, resourceType: "bar_seat" },
 ];
 
 /**
@@ -204,70 +207,4 @@ export function resolveFloorTables(
     ...entry,
     occupiedBy: occupancy.get(entry.label) ?? null,
   }));
-}
-
-export const MONKS_REFERENCE_LABELS: ReadonlySet<string> = new Set([
-  "T1",
-  "T2",
-  "T3",
-  "T4",
-  "T5",
-  "T6",
-  "T7",
-  "T8",
-  "T9",
-  "T10",
-  "T11",
-  "T12",
-  "T13",
-  "T14",
-  "T15",
-  "T16",
-  "T17",
-  "T18",
-  "T19",
-  "B1",
-  "B2",
-  "B3",
-  "B4",
-  "B5",
-  "B6",
-  "B7",
-  "B8",
-]);
-
-/**
- * Checks whether a table set represents the Monks-style reference floor arrangement.
- * Preserves the 5 groups: Top (T15-T19), Middle (T14-T9), Lower (T6-T8), Left wall (T5-T1), Bar (B1-B8).
- */
-export function isMonksReferenceLayout(
-  tables: readonly { label?: string; [key: string]: unknown }[],
-): boolean {
-  if (tables.length < 20) return false;
-  let matches = 0;
-  for (const t of tables) {
-    if (t.label && MONKS_REFERENCE_LABELS.has(t.label)) matches++;
-  }
-  return matches >= 20;
-}
-
-/**
- * Display-only adjustment for Monks reference layout: reserves clear visual spacing
- * for the aisle between Middle (T14-T9) and Lower (T6-T8) rows, making it visually
- * comparable to the aisle separating Top (T15-T19) from Middle (T14-T9).
- * Preserves authoritative database coordinates by applying display-only positioning.
- */
-export function adjustMonksAisleCoordinates<
-  T extends { label?: string; y: number },
->(tables: T[]): T[] {
-  if (!isMonksReferenceLayout(tables)) return tables;
-  return tables.map((table) => {
-    if (
-      (table.label === "T6" || table.label === "T7" || table.label === "T8") &&
-      table.y < 58
-    ) {
-      return { ...table, y: 58.5 };
-    }
-    return table;
-  });
 }

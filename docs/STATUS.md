@@ -1,6 +1,14 @@
 # Project Status & Milestone Tracker
 
-## V2.0.16 Phase 3 - Shared design foundation: implemented locally, awaiting owner review (2026-12-30)
+## V2.0.16 Phase 4A - Operations Command Center + Professional Host Stand: implemented, PR open for owner review (2026-12-31)
+
+Branch `feature/v2-0-16-p4a-dashboard-allocation` into `feature/v2-0-16-revamp`. Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Zero migrations, zero dependency changes, no hosted data change; SD-01 still shelved. Not merged; hosted DEV and Production acceptance not done; V2.0.16 not released. Phase 4B has not started.
+
+## V2.0.16 Phase 3 - Shared design foundation: INTEGRATED into `feature/v2-0-16-revamp` (2026-12-31); V2.0.16 NOT released
+
+PR #377 merged (merge commit `89bfb14`; implementation `c267db1` + `743c114`; base `6147ca3`). Exact-head CI green (application + browser-smoke). Local: vitest 5,043 passed; Playwright desktop 368, host-tablet 367 (+1 skipped), server-mobile 361 (+7 skipped). Zero dependency changes, zero migrations; `development` (`6147ca3`) and `main` (`56b91b5`) untouched; no Production deployment, no database workflow. Owner-accepted font-related first-visit performance exceptions (transfer +21.6%, requests 19 to 22, CSS transfer +10.5%, DOMContentLoaded +7 ms); they do not waive Phases 4A-4F. Distinct levels: implementation complete YES, integrated YES, hosted DEV acceptance NOT DONE, Production acceptance NOT DONE. Open for Phase 5: real-device touch/double-tap testing (the shared dialog repeat-click guard, 700 ms, is verified with simulated input only), screen-reader and physical-device passes, cumulative V2.0.15 performance comparison. `V2.0.16-FOLLOWUP-SD-01` stays open. Phase 4A is planned (read-only) and awaits owner authorization.
+
+(Original Phase 3 implementation note follows.)
 
 Owner-authorized (G0, D-1, D-2, D-3, G1). Self-hosted Geist, one reconciled token set (Review 1 palette with the Review 2 accessibility corrections), restyled shell classes, shared primitives and a frozen print layout contract. No data, schema, route, permission or dependency change. Also fixes a latent global rule that made every Tailwind border-colour class inert. Branch `feature/v2-0-16-p3-foundation`; not published. Record: `docs/features/v2-0-16-phase-3-foundation.md`.
 

@@ -42,6 +42,7 @@ import {
   undoBoardAction,
 } from "@/features/allocation/actions/allocation-actions";
 import { getAllocationHistoryWindow } from "@/features/allocation/domain/allocation-history-window";
+import { AllocationViewBar } from "@/features/allocation/components/allocation-view-bar";
 import { CombinedView } from "@/features/allocation/components/combined/combined-view";
 import type {
   AssignRequest,
@@ -1027,6 +1028,33 @@ export function AllocationWorkspace({
     return result;
   }
 
+  // Host Stand tray shortcut: End the holder's whole assignment and give the table to
+  // this server in ONE atomic assign (claim.endAndAssignNow -> execute assign with
+  // confirmTransfer + endWholeAssignment). Not-plain situations fall back to the
+  // existing decision dialog; a free table is an ordinary assign.
+  async function endAndAssignFromCombined({
+    label,
+    columnId,
+    roundId,
+  }: AssignRequest): Promise<ExecResult> {
+    const targetRound =
+      roundId ?? findEarliestEmptyRoundForColumn(board, columnId)?.id;
+    if (!targetRound) {
+      return {
+        ok: false,
+        error: "This server has no open turn yet. Add a row and try again.",
+      };
+    }
+    const outcome = claim.endAndAssignNow({
+      label,
+      columnId,
+      roundId: targetRound,
+    });
+    if (outcome === "committed") return { ok: true };
+    if (outcome === "presented") return { ok: true, deferred: true };
+    return assignFromCombined({ label, columnId, roundId: targetRound });
+  }
+
   // Decoupled view switcher: removed from user workstation layout, preserved
   // for automated test harnesses and headless tooling.
   const decoupledViewTabs = (
@@ -1223,6 +1251,7 @@ export function AllocationWorkspace({
       )}
 
       {decoupledViewTabs}
+      <AllocationViewBar view={activeView} onSelect={setActiveView} />
       {isCombined ? null : dateRow}
 
       {dateError ? (
@@ -1476,6 +1505,7 @@ export function AllocationWorkspace({
               dateLoading={dateLoading}
               execute={execute}
               onAssign={assignFromCombined}
+              onEndAndAssign={endAndAssignFromCombined}
               onUndo={undo}
               onRedo={redo}
             />
