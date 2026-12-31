@@ -393,7 +393,7 @@ function CountdownPill({
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-1 rounded-2xl border shadow-sm",
+        "rounded-panel flex flex-col items-center gap-1 border",
         compact ? "px-4 py-2" : "px-7 py-2.5",
         countdownPillTone[tier],
       )}
@@ -2190,8 +2190,10 @@ function RestaurantOperationsAppInner({
                   onClick={() => setTab(id)}
                   aria-current={tab === id ? "page" : undefined}
                   className={cn(
-                    "flex h-14 items-center gap-1.5 px-3.5 text-[13px] font-medium whitespace-nowrap",
-                    tab === id ? "text-primary" : "text-muted-foreground",
+                    "flex h-14 items-center gap-1.5 border-b-2 px-3.5 text-[13px] font-medium whitespace-nowrap",
+                    tab === id
+                      ? "border-primary text-foreground"
+                      : "text-muted-foreground hover:text-foreground border-transparent",
                   )}
                 >
                   <Icon className="size-4" aria-hidden="true" />
@@ -2203,6 +2205,7 @@ function RestaurantOperationsAppInner({
               variant="secondary"
               size="sm"
               className="ml-auto shrink-0"
+              aria-current={tab === "settings" ? "page" : undefined}
               onClick={() => setTab("settings")}
             >
               <Settings2 aria-hidden="true" />
@@ -2583,7 +2586,7 @@ function RestaurantOperationsAppInner({
             onClick={() => goToTab(id)}
             aria-current={tab === id ? "page" : undefined}
             className={cn(
-              "relative flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-2xl text-xs font-semibold",
+              "rounded-panel relative flex min-h-16 flex-col items-center justify-center gap-1.5 text-xs font-semibold",
               tab === id
                 ? "bg-primary text-primary-foreground"
                 : "border-border bg-surface text-foreground border",

@@ -1,3 +1,23 @@
+# V2.0.16 Phase 3 - Shared design foundation - IMPLEMENTED LOCALLY, awaiting owner review (2026-12-30)
+
+Record: `docs/features/v2-0-16-phase-3-foundation.md`. Branch `feature/v2-0-16-p3-foundation` (from `feature/v2-0-16-revamp`, from `origin/development` 6147ca3). NOT pushed, no PR opened, nothing deployed, no migration.
+
+- [x] G0: fetched; origin/main 56b91b5 and origin/development 6147ca3 unchanged from the audited values; no branch collision; local-only closeout docs left untouched
+- [x] Baseline on locked dependencies (`npm ci`, owner-approved; package files unchanged): format, lint, typecheck, 373 files / 4,984 tests, build, bundle sizes, runtime timings, 70 screenshots
+- [x] Geist Sans and Mono self-hosted with `next/font/local`; verified WOFF2 + SIL OFL; loaded in the browser, no third-party font request
+- [x] One token set (Review 1 palette + Review 2 corrections); `--input` is the >= 3:1 control border
+- [x] Found and fixed a latent bug: the unlayered `* { border-color }` rule overrode every Tailwind border colour class; moved to `@layer base`
+- [x] Shared primitives, shell classes, print layout contract; login keypad now uses the shared NumericKeypad
+- [x] Gates: format, lint, typecheck, 377 files / 5,040 tests, cold build
+- [x] Browser regression run on the final tree (production demo build): desktop 368/368, host-tablet 367 passed + 1 skipped, server-mobile 360 passed + 7 skipped + 1 failed (bar-inventory-import double-click: the second click lands on the Import-history Filters button after the confirm dialog closes; layout shift from the Geist metrics; baseline passes; server-mobile is not a CI project; recorded, test NOT altered)
+- [ ] Owner review; PR to `feature/v2-0-16-revamp` is prepared but NOT opened
+
+## Current State & Next Step
+
+Phase 3 is committed locally only. Next: owner review. Publication needs separate authorization (push and PR to `feature/v2-0-16-revamp`). Do not start Phase 4A-4F.
+
+---
+
 # V2.0.15 Phase 3B - Production release - DONE (2026-12-29)
 
 Record: `docs/features/v2-0-15-stability-performance/PHASE3B-RELEASE-RECORD.md`. PROD ledger 110, DEV ledger 110, main `56b91b5b`, Production deployment `dpl_9KrzBjLGgm9ZmEUEVLNQJXLBoScQ` READY. App rollback target: `dpl_RB21eReqTroLrvs4E1udcriTmSCm`.

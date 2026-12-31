@@ -12,25 +12,44 @@
  * first paint - see src/hooks/use-theme.ts.
  */
 :root {
-  --background: #0b0b0d;
-  --foreground: #f6f3ed;
-  --card: #141416;
-  --card-foreground: #f6f3ed;
-  --popover: #141416;
-  --popover-foreground: #f6f3ed;
+  /*
+   * V2.0.16 Phase 3: ONE token set. Values are the approved Review 1 palette
+   * (canvas / surface / inset / ink / muted / accent / plaque) with the
+   * Review 2 accessibility corrections folded in (--input is the control
+   * border, >= 3:1 on canvas, surface, inset and card; --border stays the
+   * decorative divider). docs/DESIGN_SYSTEM.md lists the final table and
+   * src/app/design-tokens.test.ts asserts the contrast ratios.
+   */
+  --background: #100f0d;
+  --foreground: #f3eee5;
+  --card: #191714;
+  --card-foreground: #f3eee5;
+  --popover: #191714;
+  --popover-foreground: #f3eee5;
   --primary: #f2a65a;
   --primary-foreground: #1c1007;
-  --secondary: #1b1b1e;
-  --secondary-foreground: #f6f3ed;
-  --muted: #202024;
-  --muted-foreground: #aaa7a1;
-  --accent: #252329;
-  --accent-foreground: #f6f3ed;
+  --secondary: #221f1b;
+  --secondary-foreground: #f3eee5;
+  --muted: #221f1b;
+  --muted-foreground: #b0a99b;
+  --accent: #2a251f;
+  --accent-foreground: #f3eee5;
   --destructive: #ef4444;
   --border: rgba(255, 255, 255, 0.12);
-  --input: rgba(255, 255, 255, 0.12);
+  --input: #7a746a;
   --ring: #f2a65a;
+  --inset: #221f1b;
+  --plaque: #2e2318;
+  --plaque-foreground: #f2a65a;
   --radius: 1rem;
+  /* Approved radius scale (px): cell 8, control 9, table 11, panel 14, dialog 16. */
+  --r-cell: 8px;
+  --r-control: 9px;
+  --r-table: 11px;
+  --r-panel: 14px;
+  --r-dialog: 16px;
+  /* State changes only; the global reduced-motion rule below zeroes it. */
+  --motion-fast: 150ms;
   /*
    * Feature 021: three additions, not a token system overhaul. `--surface`
    * is a step between `--background` (canvas) and `--card` (fully elevated
@@ -45,9 +64,9 @@
    * Badge's existing `warning`/`success` tones and Button's `outline`
    * variant already use for --primary.
    */
-  --surface: #141416;
+  --surface: #191714;
   --faint: #666460;
-  --avatar: #2a2a2c;
+  --avatar: #2a2723;
   --warn: #f59e0b;
   --ok: #10b981;
   /*
@@ -75,25 +94,28 @@
  * #faf9f6, not just eyeballed - see docs/features/012-theme-toggle.md.
  */
 :root[data-theme="light"] {
-  --background: #e9e7e2;
-  --foreground: #1c1a17;
-  --card: #ffffff;
-  --card-foreground: #1c1a17;
-  --popover: #ffffff;
-  --popover-foreground: #1c1a17;
-  --primary: #d97706;
+  --background: #f3f0e9;
+  --foreground: #1d1915;
+  --card: #fffdf9;
+  --card-foreground: #1d1915;
+  --popover: #fffdf9;
+  --popover-foreground: #1d1915;
+  --primary: #9a4607;
   --primary-foreground: #ffffff;
-  --secondary: #f1efe9;
-  --secondary-foreground: #1c1a17;
-  --muted: #ede9e2;
-  --muted-foreground: rgba(28, 26, 23, 0.6);
+  --secondary: #ede9e0;
+  --secondary-foreground: #1d1915;
+  --muted: #ede9e0;
+  --muted-foreground: #60584e;
   --accent: #f4ece0;
-  --accent-foreground: #1c1a17;
+  --accent-foreground: #1d1915;
   --destructive: #dc2626;
   --border: rgba(0, 0, 0, 0.12);
-  --input: rgba(0, 0, 0, 0.12);
-  --ring: #9a4a00;
-  --surface: #f4f2ee;
+  --input: #857a6c;
+  --ring: #9a4607;
+  --inset: #ede9e0;
+  --plaque: #221c16;
+  --plaque-foreground: #f2a65a;
+  --surface: #faf7f1;
   --faint: rgba(28, 26, 23, 0.4);
   --avatar: rgba(0, 0, 0, 0.08);
   --warn: #d97706;
@@ -125,21 +147,39 @@
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-inset: var(--inset);
+  --color-plaque: var(--plaque);
+  --color-plaque-foreground: var(--plaque-foreground);
+  --radius-cell: var(--r-cell);
+  --radius-control: var(--r-control);
+  --radius-table: var(--r-table);
+  --radius-panel: var(--r-panel);
+  --radius-dialog: var(--r-dialog);
   --color-ring: var(--ring);
   --color-surface: var(--surface);
   --color-faint: var(--faint);
   --color-avatar: var(--avatar);
   --color-warn: var(--warn);
   --color-ok: var(--ok);
-  --font-sans: "Geist Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-geist-sans), "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-serif:
     "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, ui-serif,
     serif;
-  --font-mono: "Geist Mono", "SFMono-Regular", Consolas, monospace;
+  --font-mono: var(--font-geist-mono), "SFMono-Regular", Consolas, monospace;
 }
 
-* {
-  border-color: var(--border);
+/*
+ * V2.0.16 Phase 3: this default MUST live in the base layer. As an unlayered
+ * rule it outranked every Tailwind utility (unlayered CSS beats @layer
+ * utilities regardless of specificity), so `border-input`, `border-primary`,
+ * `border-destructive/30` ... were all silently replaced by the hairline
+ * colour -- including the >= 3:1 control border and the active-tab underline.
+ */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 html {
@@ -148,20 +188,10 @@ html {
 
 body {
   min-width: 320px;
-  background:
-    radial-gradient(
-      circle at 88% -10%,
-      rgba(242, 166, 90, 0.14),
-      transparent 28rem
-    ),
-    radial-gradient(
-      circle at 8% 38%,
-      rgba(125, 211, 252, 0.05),
-      transparent 24rem
-    ),
-    var(--background);
+  background: var(--background);
   color: var(--foreground);
-  font-family: "Geist Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-family:
+    var(--font-geist-sans), "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 button,
@@ -182,6 +212,35 @@ a {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* V2.0.16 Phase 3: shared report table look (screen preview and print). The
+   pagination rules (repeat header, no split rows, totals kept with the row
+   above) live in the print block below and key off `.report-document`. */
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.report-table th,
+.report-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.report-table th {
+  font-weight: 600;
+}
+.report-table .report-number {
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--font-geist-mono), "SFMono-Regular", Consolas, monospace;
+}
+.report-table-caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.35rem;
 }
 
 /* Bug-fix pass on Feature 030: one shared print stylesheet for every

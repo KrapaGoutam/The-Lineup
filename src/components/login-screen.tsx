@@ -1,20 +1,14 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import {
-  ArrowLeft,
-  CornerDownLeft,
-  Delete,
-  KeyRound,
-  Sparkles,
-  UserPlus,
-} from "lucide-react";
+import { ArrowLeft, KeyRound, Sparkles, UserPlus } from "lucide-react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NumericKeypad } from "@/components/ui/numeric-keypad";
 import {
   isValidPasscode,
   type AppRole,
@@ -49,86 +43,6 @@ export type SignedInUser = {
 export type RegisterDemoResult =
   | { ok: true; account: SignedInUser }
   | { ok: false; error: string };
-
-const KEYPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
-
-/**
- * Feature 013: additive alongside the typed input, never a replacement —
- * both write to the same `passcode` state via the same capped-at-4 rule,
- * so there's no divergence between typing and tapping.
- *
- * Bug fix: visibility is no longer a bare `lg:hidden` width breakpoint —
- * a large landscape tablet (a real touch device, no physical keyboard)
- * can easily exceed that width and would otherwise lose its only input
- * method. The compound media query below hides the keypad only when
- * BOTH conditions hold (desktop-width AND a fine pointer, i.e. an actual
- * mouse/trackpad) -- a coarse-pointer (touch) device keeps the keypad
- * at any width. `disabled` mirrors the submit button's own `pending`
- * guard, so a request in flight can't be double-triggered by a second
- * tap. The Enter button is a real `type="submit"` -- it participates in
- * the surrounding `<form>`'s native submit, the same as a physical
- * Enter key would, rather than a separate handler that could drift out
- * of sync with it.
- */
-function NumericKeypad({
-  onDigit,
-  onBackspace,
-  disabled,
-}: {
-  onDigit: (digit: string) => void;
-  onBackspace: () => void;
-  disabled: boolean;
-}) {
-  return (
-    <div
-      className="mt-3 grid grid-cols-3 gap-2 [@media(min-width:64rem)_and_(pointer:fine)]:hidden"
-      aria-label="Numeric keypad"
-    >
-      {KEYPAD_DIGITS.map((digit) => (
-        <Button
-          key={digit}
-          type="button"
-          variant="secondary"
-          className="h-14 font-mono text-lg font-semibold"
-          aria-label={`Digit ${digit}`}
-          onClick={() => onDigit(digit)}
-          disabled={disabled}
-        >
-          {digit}
-        </Button>
-      ))}
-      <Button
-        type="submit"
-        variant="secondary"
-        className="h-14"
-        aria-label="Enter"
-        disabled={disabled}
-      >
-        <CornerDownLeft aria-hidden="true" />
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        className="h-14 font-mono text-lg font-semibold"
-        aria-label="Digit 0"
-        onClick={() => onDigit("0")}
-        disabled={disabled}
-      >
-        0
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        className="h-14"
-        aria-label="Backspace"
-        onClick={onBackspace}
-        disabled={disabled}
-      >
-        <Delete aria-hidden="true" />
-      </Button>
-    </div>
-  );
-}
 
 export function LoginScreen({
   demoMode,

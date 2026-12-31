@@ -1,8 +1,30 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 
 import { THEME_STORAGE_KEY } from "@/hooks/use-theme";
 
 import "./globals.css";
+
+// V2.0.16 Phase 3: Geist Sans and Geist Mono are self-hosted (SIL OFL 1.1,
+// see ./fonts/OFL-LICENSE.txt) so no external font request is ever made.
+// Variable files cover every weight the design system uses. `swap` shows the
+// fallback stack immediately, and the fallback list is metric-compatible
+// enough that the swap does not move the layout noticeably.
+const geistSans = localFont({
+  src: "./fonts/Geist-Variable.woff2",
+  variable: "--font-geist-sans",
+  weight: "100 900",
+  display: "swap",
+  fallback: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+});
+
+const geistMono = localFont({
+  src: "./fonts/GeistMono-Variable.woff2",
+  variable: "--font-geist-mono",
+  weight: "100 900",
+  display: "swap",
+  fallback: ["SFMono-Regular", "Consolas", "monospace"],
+});
 
 export const metadata: Metadata = {
   title: "ServiceFlow Restaurant Operations",
@@ -36,7 +58,11 @@ const THEME_INIT_SCRIPT = `
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`h-full antialiased ${geistSans.variable} ${geistMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
