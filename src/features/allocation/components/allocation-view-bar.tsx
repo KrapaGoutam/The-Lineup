@@ -86,7 +86,7 @@ export function AllocationViewBar({
       </Button>
       <Menu
         label="More allocation views"
-        align="start"
+        align="end"
         triggerContent={
           <>
             <MoreHorizontal aria-hidden="true" /> More
