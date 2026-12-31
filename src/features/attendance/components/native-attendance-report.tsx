@@ -20,6 +20,16 @@ import { AttendanceBulkEntryDialog } from "@/features/attendance/components/atte
 import { AttendanceCorrectionDialog } from "@/features/attendance/components/attendance-correction-dialog";
 import { AttendanceManualEntryDialog } from "@/features/attendance/components/attendance-manual-entry-dialog";
 import { AttendanceMonthNav } from "@/features/attendance/components/attendance-month-nav";
+import {
+  AttendanceCalendar,
+  AttendanceOverview,
+  EmployeeGroups,
+} from "@/features/attendance/components/attendance-workspace-views";
+import {
+  filterByStatus,
+  STATUS_FILTER_LABELS,
+  type StatusFilter,
+} from "@/features/attendance/domain/attendance-workspace";
 import { PayrollReadinessPanel } from "@/features/attendance/components/payroll-readiness-panel";
 import { UnifiedAttendancePrintDialog } from "@/features/attendance/components/unified-attendance-print-dialog";
 import {
@@ -103,6 +113,10 @@ export function NativeAttendanceReport({
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [showBulkEntry, setShowBulkEntry] = useState(false);
   const [showPrintDialog, setShowPrintDialog] = useState(false);
+  const [tab, setTab] = useState<"overview" | "records" | "calendar">(
+    "overview",
+  );
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const rangeValid = start !== "" && end !== "" && start <= end;
 
@@ -189,6 +203,10 @@ export function NativeAttendanceReport({
 
   const rows = useMemo(() => view?.rows ?? [], [view?.rows]);
   const totals = view?.totals;
+  const shown = useMemo(
+    () => filterByStatus(rows, statusFilter),
+    [rows, statusFilter],
+  );
   const longOpen = rows.filter(
     (r) => classifySessionState(r, today) === "open_across_midnight",
   );
@@ -259,6 +277,128 @@ export function NativeAttendanceReport({
   function applyRange(a: string, b: string) {
     setStart(a);
     setEnd(b);
+  }
+
+  function renderRecordRows(list: readonly NativeReportRow[]) {
+    return (
+      <>
+        <div className="relative hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[56rem] text-left text-sm">
+            <caption className="sr-only">
+              Attendance for {source.locationName}, {NATIVE_REPORT_SOURCE_LABEL}
+            </caption>
+            <thead className="text-muted-foreground text-xs">
+              <tr>
+                <th scope="col" className="py-2 pr-3">
+                  Employee
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Date
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  In
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Out
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Breaks
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Gross
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Payable
+                </th>
+                <th scope="col" className="py-2 pr-3">
+                  Status
+                </th>
+                <th scope="col" className="py-2">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r) => (
+                <tr
+                  key={r.sessionId}
+                  className="border-border border-t align-top"
+                >
+                  <td className="py-3 pr-3 font-medium">{r.employeeName}</td>
+                  <td className="py-3 pr-3">{prettyDate(r.serviceDate)}</td>
+                  <td className="py-3 pr-3">
+                    {formatLocalTime(r.clockInAt, timeZone)}{" "}
+                    <span className="text-muted-foreground text-xs">
+                      {timeZoneAbbreviation(r.clockInAt, timeZone)}
+                    </span>
+                  </td>
+                  <td className="py-3 pr-3">
+                    <OutCell r={r} timeZone={timeZone} />
+                  </td>
+                  <td className="py-3 pr-3">
+                    <BreakCell r={r} />
+                  </td>
+                  <td className="py-3 pr-3">
+                    {r.grossElapsedSeconds === null
+                      ? "—"
+                      : formatWorkedDuration(r.grossElapsedSeconds)}
+                  </td>
+                  <td className="py-3 pr-3">
+                    <PayableCell r={r} />
+                  </td>
+                  <td className="py-3 pr-3">
+                    <StatusBadges r={r} today={today} nowMs={nowMs} />
+                  </td>
+                  <td className="py-3 text-right">
+                    <RowAction r={r} source={source} onOpen={setSelectedId} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <ul className="flex flex-col gap-3 md:hidden">
+          {list.map((r) => (
+            <li key={r.sessionId}>
+              <Card>
+                <CardContent className="flex flex-col gap-2 pt-5 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{r.employeeName}</p>
+                      <p className="text-muted-foreground text-xs">
+                        {prettyDate(r.serviceDate)}
+                      </p>
+                    </div>
+                    <StatusBadges r={r} today={today} nowMs={nowMs} />
+                  </div>
+                  <p>
+                    {formatLocalTime(r.clockInAt, timeZone)} →{" "}
+                    <OutCell r={r} timeZone={timeZone} inline />{" "}
+                    <span className="text-muted-foreground text-xs">
+                      {timeZoneAbbreviation(r.clockInAt, timeZone)}
+                    </span>
+                  </p>
+                  <p className="text-muted-foreground">
+                    Gross{" "}
+                    {r.grossElapsedSeconds === null
+                      ? "—"
+                      : formatWorkedDuration(r.grossElapsedSeconds)}{" "}
+                    · Breaks <BreakCell r={r} inline />
+                  </p>
+                  <p>
+                    Payable: <PayableCell r={r} />
+                  </p>
+                  <div>
+                    <RowAction r={r} source={source} onOpen={setSelectedId} />
+                  </div>
+                </CardContent>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
   }
 
   return (
@@ -465,6 +605,62 @@ export function NativeAttendanceReport({
             ) : null}
           </div>
 
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="nat-status">Status</Label>
+              <Select
+                id="nat-status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as StatusFilter)
+                }
+              >
+                {(Object.keys(STATUS_FILTER_LABELS) as StatusFilter[]).map(
+                  (k) => (
+                    <option key={k} value={k}>
+                      {STATUS_FILTER_LABELS[k]}
+                    </option>
+                  ),
+                )}
+              </Select>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setStatusFilter("all");
+                setProfileId("");
+                setSelectedProfileIds([]);
+                setIsMultiSelect(false);
+                const { start: mStart, end: mEnd } = resolvePeriodRange(
+                  { type: "this-month" },
+                  today,
+                );
+                applyRange(mStart, mEnd);
+                setNavYear(maxYear);
+                setNavMonth(maxMonth);
+              }}
+            >
+              Reset filters
+            </Button>
+            <p className="text-muted-foreground text-xs" aria-live="polite">
+              Showing {periodLabel} · {source.locationName} ·{" "}
+              {isMultiSelect
+                ? selectedProfileIds.length === 0
+                  ? "all employees"
+                  : `${selectedProfileIds.length} employees`
+                : profileId
+                  ? (employeeNames.get(profileId) ?? "1 employee")
+                  : source.canManage
+                    ? "all employees"
+                    : "me"}
+              {statusFilter === "all"
+                ? ""
+                : ` · ${STATUS_FILTER_LABELS[statusFilter]}`}
+            </p>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Button
@@ -534,7 +730,62 @@ export function NativeAttendanceReport({
         </Card>
       ) : null}
 
-      {totals ? (
+      <div
+        role="tablist"
+        aria-label="Attendance views"
+        className="flex scroll-my-28 gap-1"
+      >
+        {(
+          [
+            ["overview", "Overview"],
+            ["records", "Records"],
+            ["calendar", "Calendar"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${
+              tab === id
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" && view && !error ? (
+        <AttendanceOverview
+          rows={shown}
+          today={today}
+          truncated={view.truncated === true}
+          periodLabel={periodLabel}
+          canManage={source.canManage}
+        />
+      ) : null}
+
+      {tab === "calendar" && view && !error ? (
+        <AttendanceCalendar
+          rows={shown}
+          today={today}
+          truncated={view.truncated === true}
+          rangeStart={start}
+          rangeEnd={end}
+          timeZone={timeZone}
+          nowMs={nowMs}
+          canManage={source.canManage}
+          renderAction={(r) => (
+            <RowAction r={r} source={source} onOpen={setSelectedId} />
+          )}
+        />
+      ) : null}
+
+      {tab === "records" && totals ? (
         <section
           aria-label="Totals"
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
@@ -581,7 +832,7 @@ export function NativeAttendanceReport({
         </section>
       ) : null}
 
-      {source.canManage && rangeValid ? (
+      {tab === "records" && source.canManage && rangeValid ? (
         <PayrollReadinessPanel
           restaurantSlug={restaurantSlug}
           locationId={source.locationId}
@@ -622,7 +873,7 @@ export function NativeAttendanceReport({
         </p>
       ) : null}
 
-      {view && rows.length === 0 && !loading ? (
+      {view && shown.length === 0 && !loading && tab !== "calendar" ? (
         <Card>
           <CardContent className="pt-5">
             <p className="text-sm font-semibold">No attendance recorded</p>
@@ -634,125 +885,13 @@ export function NativeAttendanceReport({
         </Card>
       ) : null}
 
-      {rows.length > 0 ? (
-        <>
-          <div className="relative hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[56rem] text-left text-sm">
-              <caption className="sr-only">
-                Attendance for {source.locationName},{" "}
-                {NATIVE_REPORT_SOURCE_LABEL}
-              </caption>
-              <thead className="text-muted-foreground text-xs">
-                <tr>
-                  <th scope="col" className="py-2 pr-3">
-                    Employee
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Date
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    In
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Out
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Breaks
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Gross
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Payable
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Status
-                  </th>
-                  <th scope="col" className="py-2">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr
-                    key={r.sessionId}
-                    className="border-border border-t align-top"
-                  >
-                    <td className="py-3 pr-3 font-medium">{r.employeeName}</td>
-                    <td className="py-3 pr-3">{prettyDate(r.serviceDate)}</td>
-                    <td className="py-3 pr-3">
-                      {formatLocalTime(r.clockInAt, timeZone)}{" "}
-                      <span className="text-muted-foreground text-xs">
-                        {timeZoneAbbreviation(r.clockInAt, timeZone)}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3">
-                      <OutCell r={r} timeZone={timeZone} />
-                    </td>
-                    <td className="py-3 pr-3">
-                      <BreakCell r={r} />
-                    </td>
-                    <td className="py-3 pr-3">
-                      {r.grossElapsedSeconds === null
-                        ? "—"
-                        : formatWorkedDuration(r.grossElapsedSeconds)}
-                    </td>
-                    <td className="py-3 pr-3">
-                      <PayableCell r={r} />
-                    </td>
-                    <td className="py-3 pr-3">
-                      <StatusBadges r={r} today={today} nowMs={nowMs} />
-                    </td>
-                    <td className="py-3 text-right">
-                      <RowAction r={r} source={source} onOpen={setSelectedId} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <ul className="flex flex-col gap-3 md:hidden">
-            {rows.map((r) => (
-              <li key={r.sessionId}>
-                <Card>
-                  <CardContent className="flex flex-col gap-2 pt-5 text-sm">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold">{r.employeeName}</p>
-                        <p className="text-muted-foreground text-xs">
-                          {prettyDate(r.serviceDate)}
-                        </p>
-                      </div>
-                      <StatusBadges r={r} today={today} nowMs={nowMs} />
-                    </div>
-                    <p>
-                      {formatLocalTime(r.clockInAt, timeZone)} →{" "}
-                      <OutCell r={r} timeZone={timeZone} inline />{" "}
-                      <span className="text-muted-foreground text-xs">
-                        {timeZoneAbbreviation(r.clockInAt, timeZone)}
-                      </span>
-                    </p>
-                    <p className="text-muted-foreground">
-                      Gross{" "}
-                      {r.grossElapsedSeconds === null
-                        ? "—"
-                        : formatWorkedDuration(r.grossElapsedSeconds)}{" "}
-                      · Breaks <BreakCell r={r} inline />
-                    </p>
-                    <p>
-                      Payable: <PayableCell r={r} />
-                    </p>
-                    <div>
-                      <RowAction r={r} source={source} onOpen={setSelectedId} />
-                    </div>
-                  </CardContent>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </>
+      {tab === "records" && shown.length > 0 ? (
+        <EmployeeGroups
+          rows={shown}
+          today={today}
+          truncated={view?.truncated === true}
+          renderRows={renderRecordRows}
+        />
       ) : null}
 
       <p className="text-muted-foreground text-xs">

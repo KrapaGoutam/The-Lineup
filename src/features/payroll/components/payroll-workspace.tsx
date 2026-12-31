@@ -1607,7 +1607,7 @@ function PeriodLedgerPanel({
           value={money(balance.confirmedPaymentsCents)}
         />
         <BalanceTile
-          label="Adjustments"
+          label="Adjustments (credit reduces balance)"
           value={money(balance.adjustmentsCents)}
         />
         <BalanceTile
@@ -1676,7 +1676,7 @@ function PeriodLedgerPanel({
               <thead>
                 <tr className="text-muted-foreground border-border border-b text-xs uppercase">
                   <th className="py-1.5 pr-3 font-medium">Date</th>
-                  <th className="py-1.5 pr-3 font-medium">Amount</th>
+                  <th className="py-1.5 pr-3 font-medium">Effect on balance</th>
                   <th className="py-1.5 font-medium">Reason</th>
                 </tr>
               </thead>
@@ -1687,8 +1687,15 @@ function PeriodLedgerPanel({
                       {formatPaymentDate(adjustment.createdAt.slice(0, 10))}
                     </td>
                     <td className="py-1.5 pr-3 font-mono">
-                      {adjustment.deltaCents > 0 ? "+" : ""}
-                      {money(adjustment.deltaCents)}
+                      {/* Stored sign: balance = gross - payments - adjustments, so a positive
+                          stored amount LOWERS the balance owed and a negative one raises it. */}
+                      {adjustment.deltaCents > 0 ? "−" : "+"}
+                      {money(Math.abs(adjustment.deltaCents))}
+                      <span className="text-muted-foreground ml-2 font-sans text-xs">
+                        {adjustment.deltaCents > 0
+                          ? "reduces balance owed"
+                          : "increases balance owed"}
+                      </span>
                     </td>
                     <td className="py-1.5">{adjustment.reason}</td>
                   </tr>

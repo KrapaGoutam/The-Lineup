@@ -358,10 +358,14 @@ export function TipsModule({
           <div className="mb-2 flex items-center gap-2">
             <Badge tone="accent">Tips</Badge>
             <Badge tone={locked ? "warning" : "success"}>
-              {locked ? "Locked (legacy)" : day ? "Saved" : "Not started"}
+              {locked
+                ? "Locked (legacy)"
+                : day
+                  ? "Saved · editable"
+                  : "Not started"}
             </Badge>
           </div>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">
             Tip split
           </h1>
           <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
@@ -436,7 +440,7 @@ export function TipsModule({
           </div>
 
           <section
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 print:hidden"
+            className="grid grid-cols-2 gap-3 lg:grid-cols-5 print:hidden"
             aria-label="Tip summary"
           >
             <SummaryCard
@@ -459,38 +463,53 @@ export function TipsModule({
               }
             />
             <SummaryCard label="People included" value={String(peopleCount)} />
+            <SummaryCard
+              label="Allocations"
+              value={
+                reconciliation ? (reconciliation.ok ? "Add up" : "Off") : "—"
+              }
+              note={
+                reconciliation
+                  ? reconciliation.ok
+                    ? "Shares equal the day total to the cent"
+                    : "Recalculate to reconcile"
+                  : "No entries yet"
+              }
+            />
           </section>
 
-          <div className="print:hidden">
-            <TipIntervalEditor
-              key={`${editing?.id ?? "new"}-${editing?.revision ?? 0}-${selectedDate}-${editorEpoch}`}
-              mode={editing ? "edit" : "create"}
-              interval={editing ?? undefined}
-              team={team}
-              selectableIds={selectable}
-              nameOf={nameOf}
-              onSubmit={save}
-              onCancel={() => setEditing(null)}
-              onPullClockedIn={pull}
-              locked={Boolean(locked)}
-            />
-          </div>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] xl:items-start">
+            <div className="print:hidden">
+              <TipIntervalEditor
+                key={`${editing?.id ?? "new"}-${editing?.revision ?? 0}-${selectedDate}-${editorEpoch}`}
+                mode={editing ? "edit" : "create"}
+                interval={editing ?? undefined}
+                team={team}
+                selectableIds={selectable}
+                nameOf={nameOf}
+                onSubmit={save}
+                onCancel={() => setEditing(null)}
+                onPullClockedIn={pull}
+                locked={Boolean(locked)}
+              />
+            </div>
 
-          <div className="print:hidden">
-            <TipDayReview
-              day={day}
-              team={team}
-              nameOf={nameOf}
-              timeZone={timeZone}
-              editingId={editing?.id ?? null}
-              onEdit={(interval) => {
-                setNotice(null);
-                setEditing(interval);
-              }}
-              onVoid={voidInterval}
-              onRecalculate={recalculate}
-              onReopenLegacy={reopenLegacy}
-            />
+            <div className="print:hidden">
+              <TipDayReview
+                day={day}
+                team={team}
+                nameOf={nameOf}
+                timeZone={timeZone}
+                editingId={editing?.id ?? null}
+                onEdit={(interval) => {
+                  setNotice(null);
+                  setEditing(interval);
+                }}
+                onVoid={voidInterval}
+                onRecalculate={recalculate}
+                onReopenLegacy={reopenLegacy}
+              />
+            </div>
           </div>
         </>
       )}
@@ -513,7 +532,7 @@ function SummaryCard({
         <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
           {label}
         </p>
-        <p className="mt-2 text-3xl font-semibold">{value}</p>
+        <p className="mt-1.5 text-2xl font-semibold tabular-nums">{value}</p>
         {note ? (
           <p className="text-muted-foreground mt-1 text-xs">{note}</p>
         ) : null}

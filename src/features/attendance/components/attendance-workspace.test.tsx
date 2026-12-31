@@ -131,8 +131,9 @@ function report(rows: NativeReportRow[], extra: Record<string, unknown> = {}) {
   };
 }
 
-function renderWorkspace() {
-  return render(
+/** Phase 4C: the native workspace opens on Overview; these tests exercise Records. */
+async function renderWorkspace() {
+  const view = render(
     <AttendanceWorkspace
       restaurantSlug="monks-ale-house"
       demoMode={false}
@@ -140,6 +141,11 @@ function renderWorkspace() {
       user={user}
     />,
   );
+  const records = await screen
+    .findByRole("tab", { name: "Records" }, { timeout: 1500 })
+    .catch(() => null);
+  if (records) await userEvent.click(records);
+  return view;
 }
 
 beforeEach(() => {
@@ -150,7 +156,7 @@ describe("source selection (never mixes sources)", () => {
   it("shows ONLY the native report for internal mode, labelled with its source", async () => {
     mocks.getAttendanceSourceAction.mockResolvedValue(source());
     mocks.getNativeAttendanceReportAction.mockResolvedValue(report([row()]));
-    renderWorkspace();
+    await renderWorkspace();
     expect(
       await screen.findByText("Source: TheLineup Internal"),
     ).toBeInTheDocument();
@@ -174,7 +180,7 @@ describe("source selection (never mixes sources)", () => {
         label: src === "external" ? "External" : "External (not configured)",
       }),
     );
-    renderWorkspace();
+    await renderWorkspace();
     expect(await screen.findByText(badge)).toBeInTheDocument();
     expect(await screen.findByTestId("legacy-neon-report")).toBeInTheDocument();
     expect(mocks.getNativeAttendanceReportAction).not.toHaveBeenCalled();
@@ -188,7 +194,7 @@ describe("source selection (never mixes sources)", () => {
         description: "Attendance tracking is turned off for this location.",
       }),
     );
-    renderWorkspace();
+    await renderWorkspace();
     expect(
       await screen.findByText("Attendance is turned off"),
     ).toBeInTheDocument();
@@ -202,7 +208,7 @@ describe("source selection (never mixes sources)", () => {
       error: "Choose a location first.",
       contextStale: true,
     });
-    renderWorkspace();
+    await renderWorkspace();
     expect(await screen.findByTestId("legacy-neon-report")).toBeInTheDocument();
     expect(
       screen.getByText(/Showing the existing external records/),
@@ -222,7 +228,7 @@ describe("source selection (never mixes sources)", () => {
         description: "off",
       }),
     );
-    renderWorkspace();
+    await renderWorkspace();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Unable to read this location.",
     );
@@ -251,7 +257,7 @@ describe("native report honesty", () => {
   it("never shows unresolved payable time as zero and flags unclassified breaks", async () => {
     mocks.getAttendanceSourceAction.mockResolvedValue(source());
     mocks.getNativeAttendanceReportAction.mockResolvedValue(report([row()]));
-    renderWorkspace();
+    await renderWorkspace();
     const table = await screen.findByRole("table");
     expect(
       within(table).getAllByText("Pending break classification").length,
@@ -265,7 +271,7 @@ describe("native report honesty", () => {
   it("renders times in the location's zone with its label and the source footer", async () => {
     mocks.getAttendanceSourceAction.mockResolvedValue(source());
     mocks.getNativeAttendanceReportAction.mockResolvedValue(report([row()]));
-    renderWorkspace();
+    await renderWorkspace();
     const table = await screen.findByRole("table");
     expect(within(table).getByText("9:00 AM")).toBeInTheDocument();
     expect(within(table).getByText("5:00 PM")).toBeInTheDocument();
@@ -286,7 +292,7 @@ describe("native report honesty", () => {
         }),
       ]),
     );
-    renderWorkspace();
+    await renderWorkspace();
     expect(
       await screen.findByText(/still open from an earlier day/),
     ).toBeInTheDocument();
@@ -302,7 +308,7 @@ describe("native report honesty", () => {
       error: "Attendance data unavailable. Try again.",
     });
     mocks.getNativeAttendanceReportAction.mockResolvedValueOnce(report([]));
-    renderWorkspace();
+    await renderWorkspace();
     expect(
       await screen.findByText("Attendance data unavailable. Try again."),
     ).toBeInTheDocument();
@@ -319,7 +325,7 @@ describe("who sees which actions", () => {
       source({ canManage: true }),
     );
     mocks.getNativeAttendanceReportAction.mockResolvedValue(report([row()]));
-    renderWorkspace();
+    await renderWorkspace();
     expect(await screen.findByLabelText("Employee")).toBeInTheDocument();
     expect(
       (await screen.findAllByRole("button", { name: /Correct Ada Lovelace/ }))
@@ -337,7 +343,7 @@ describe("who sees which actions", () => {
         row({ sessionId: "00000000-0000-0000-0000-00000000bbbb" }),
       ]),
     );
-    renderWorkspace();
+    await renderWorkspace();
     await screen.findByRole("table");
     expect(screen.queryByLabelText("Employee")).not.toBeInTheDocument();
     expect(
@@ -388,7 +394,7 @@ describe("correction workflow", () => {
     mocks.getAttendanceSourceAction.mockResolvedValue(source());
     mocks.getNativeAttendanceReportAction.mockResolvedValue(report([row()]));
     mocks.getAttendanceSessionDetailAction.mockResolvedValue(detail);
-    renderWorkspace();
+    await renderWorkspace();
     const buttons = await screen.findAllByRole("button", {
       name: /Correct Ada Lovelace/,
     });

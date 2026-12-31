@@ -178,6 +178,149 @@ describe("PayrollWorkspace", () => {
     expect(screen.queryByText("Record payment")).not.toBeInTheDocument();
   });
 
+  it("states the effect of an adjustment on the balance: a positive stored delta lowers it, a negative one raises it", async () => {
+    mockedGetAccess.mockResolvedValue({
+      ok: true,
+      data: {
+        scope: "self",
+        neonUserId: 101,
+        person: {
+          id: 101,
+          fullName: "Mia Chen",
+          role: "Server",
+          phone: null,
+          createdAt: "2026-01-01T00:00:00Z",
+          isActive: true,
+        },
+        canManage: false,
+        isOrgManager: false,
+        locationId: null,
+      },
+    });
+    mockedGetDashboard.mockResolvedValue({
+      ok: true,
+      data: {
+        totalBalanceOwedCents: 60000,
+        previousMonthGeneratedCents: 60000,
+        owedThisMonthCents: 0,
+        owedLastMonthCents: 60000,
+        oldestOpenPeriod: null,
+        perPerson: [
+          {
+            neonUserId: 101,
+            balanceCents: 60000,
+            totalGeneratedCents: 60000,
+          },
+        ],
+        periods: [],
+      },
+    });
+    mockedListPeriods.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          id: 1,
+          organizationId: "org-1",
+          locationId: null,
+          neonUserId: 101,
+          periodMonth: "2026-08-01",
+          hoursSnapshot: 40,
+          rateCentsSnapshot: 1500,
+          grossCents: 60000,
+          status: "locked",
+          generatedAt: "2026-09-01T00:00:00Z",
+          generatedBy: "admin-1",
+          regeneratedAt: null,
+          regeneratedBy: null,
+          lockedAt: "2026-09-01T01:00:00Z",
+          lockedBy: "admin-1",
+        },
+      ],
+    });
+    mockedGetLedger.mockResolvedValue({
+      ok: true,
+      data: {
+        period: {
+          id: 1,
+          organizationId: "org-1",
+          locationId: null,
+          neonUserId: 101,
+          periodMonth: "2026-08-01",
+          hoursSnapshot: 40,
+          rateCentsSnapshot: 1500,
+          grossCents: 60000,
+          status: "locked",
+          generatedAt: "2026-09-01T00:00:00Z",
+          generatedBy: "admin-1",
+          regeneratedAt: null,
+          regeneratedBy: null,
+          lockedAt: "2026-09-01T01:00:00Z",
+          lockedBy: "admin-1",
+        },
+        payments: [],
+        adjustments: [
+          {
+            id: 1,
+            organizationId: "org-1",
+            payrollPeriodId: 1,
+            createdAt: "2026-09-02T00:00:00Z",
+            deltaCents: 5000,
+            reason: "Goodwill credit",
+            createdBy: "admin-1",
+          },
+          {
+            id: 2,
+            organizationId: "org-1",
+            payrollPeriodId: 1,
+            createdAt: "2026-09-03T00:00:00Z",
+            deltaCents: -2000,
+            reason: "Overpayment clawback",
+            createdBy: "admin-1",
+          },
+        ],
+        balance: {
+          grossCents: 60000,
+          confirmedPaymentsCents: 0,
+          draftPaymentsCents: 0,
+          adjustmentsCents: 3000,
+          balanceCents: 57000,
+          fullyPaid: false,
+        },
+        organizationName: "The Monk's Restaurant & Bar",
+      },
+    });
+
+    render(
+      <PayrollWorkspace
+        restaurantSlug="the-monks"
+        timeZone="America/Chicago"
+        onGoToPayRates={vi.fn()}
+      />,
+    );
+
+    // Shows loading then My Payroll header
+    await waitFor(() =>
+      expect(screen.getByText("My Payroll")).toBeInTheDocument(),
+    );
+
+    // Ledger for selected month is rendered
+    await waitFor(() =>
+      expect(screen.getByText("August 2026 ledger")).toBeInTheDocument(),
+    );
+    expect(screen.getByText("Combined statement")).toBeInTheDocument();
+
+    // balance = gross - confirmed payments - adjustments: 600 - 0 - 30 = 570.
+    expect(screen.getAllByText("reduces balance owed").length).toBeGreaterThan(
+      0,
+    );
+    expect(
+      screen.getAllByText("increases balance owed").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("−$50.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("+$20.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("$570.00").length).toBeGreaterThan(0);
+  });
+
   it("renders PrivilegedPayrollView with Option 1k layout and 3 KPI cards for managers, without inline RateSettings", async () => {
     mockedGetAccess.mockResolvedValue({
       ok: true,
