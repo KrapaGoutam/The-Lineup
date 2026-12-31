@@ -70,14 +70,14 @@ test.describe("Host Stand: views and secondary access", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Back to Combined" }).click();
 
-    await page.getByRole("button", { name: "More allocation views" }).click();
+    await page.getByRole("button", { name: "Other views" }).click();
     await page.getByRole("menuitem", { name: "Servers" }).click();
     await expect(
       page.getByRole("button", { name: "Back to Combined" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Back to Combined" }).click();
 
-    await page.getByRole("button", { name: "More allocation views" }).click();
+    await page.getByRole("button", { name: "Other views" }).click();
     await page.getByRole("menuitem", { name: "Picker" }).click();
     await expect(
       page.getByRole("button", { name: "Back to Combined" }),

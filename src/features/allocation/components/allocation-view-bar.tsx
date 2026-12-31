@@ -85,11 +85,11 @@ export function AllocationViewBar({
         <LayoutDashboard aria-hidden="true" /> Dashboard
       </Button>
       <Menu
-        label="More allocation views"
+        label="Other views"
         align="end"
         triggerContent={
           <>
-            <MoreHorizontal aria-hidden="true" /> More
+            <MoreHorizontal aria-hidden="true" /> Other views
           </>
         }
         items={[
