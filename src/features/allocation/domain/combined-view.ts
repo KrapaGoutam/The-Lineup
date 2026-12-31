@@ -1,6 +1,5 @@
 import type { OffMapTable } from "@/features/allocation/domain/board-read-model";
 import {
-  adjustMonksAisleCoordinates,
   parseCombinedTableLabel,
   type FloorResourceType,
   type ResolvedFloorTable,
@@ -282,50 +281,4 @@ export function buildPickerTiles(
     }))
     .sort(byLabel);
   return [...mapped, ...off];
-}
-
-/* ------------------------------------------------------------------ */
-/* Floor fit                                                             */
-/* ------------------------------------------------------------------ */
-
-/**
- * Visual fit only: scale the tables about their own centre so a sparse floor
- * fills the available box. Saved coordinates are never modified (this returns
- * a display copy), relative positions are preserved (one uniform factor for
- * both axes), and the factor is bounded so a layout that already fills the
- * map is left essentially as drawn.
- */
-export function fitFloorTables<
-  T extends { label?: string; x: number; y: number },
->(
-  tables: T[],
-  options: { padding?: number; minScale?: number; maxScale?: number } = {},
-): T[] {
-  const { padding = 8, minScale = 0.9, maxScale = 1.6 } = options;
-  if (tables.length === 0) return tables;
-  const source = adjustMonksAisleCoordinates(tables);
-  const xs = source.map(({ x }) => x);
-  const ys = source.map(({ y }) => y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const spanX = maxX - minX;
-  const spanY = maxY - minY;
-  const room = 100 - 2 * padding;
-  const wanted = Math.min(
-    spanX > 0 ? room / spanX : Number.POSITIVE_INFINITY,
-    spanY > 0 ? room / spanY : Number.POSITIVE_INFINITY,
-  );
-  const scale = Number.isFinite(wanted)
-    ? Math.min(maxScale, Math.max(minScale, wanted))
-    : 1;
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const clamp = (value: number) => Math.min(100 - 2, Math.max(2, value));
-  return source.map((table) => ({
-    ...table,
-    x: clamp(50 + (table.x - cx) * scale),
-    y: clamp(50 + (table.y - cy) * scale),
-  }));
 }

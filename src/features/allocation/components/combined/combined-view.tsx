@@ -27,7 +27,6 @@ import type { BoardReadModel } from "@/features/allocation/domain/board-read-mod
 import {
   buildActiveRecords,
   buildHistoryRows,
-  fitFloorTables,
   resolveTarget,
   targetRoundFor,
   type CombinedMode,
@@ -158,10 +157,6 @@ export function CombinedView({
   const nextColumnId = metrics.nextColumnId;
   const nextName = columns.find(({ id }) => id === nextColumnId)?.name;
 
-  const fittedTables = useMemo(
-    () => fitFloorTables(readModel.tables),
-    [readModel.tables],
-  );
   const onRotation = useMemo(
     () => new Set(columns.map(({ id }) => id)),
     [columns],
@@ -239,7 +234,7 @@ export function CombinedView({
   const floorPanel = (
     <FloorPanel
       className="lg:flex-1"
-      tables={fittedTables}
+      tables={readModel.tables}
       offMapTables={readModel.offMapTables}
       loadError={tablesLoadError}
       selectedLabel={selection?.type === "table" ? selection.label : null}
@@ -534,7 +529,7 @@ export function CombinedView({
         }}
         servers={eligible}
         tables={readModel.tables}
-        fittedTables={fittedTables}
+        fittedTables={readModel.tables}
         offMapTables={readModel.offMapTables}
         tablesLoadError={tablesLoadError}
         disabled={disabled}

@@ -1,0 +1,215 @@
+/**
+ * Generic, data-driven floor geometry (V2.0.16 Phase 4A, decision D-FL-1).
+ *
+ * Input: the location's own table coordinates (`position_x` / `position_y`),
+ * the only geometry the database stores. Output: a display frame, display
+ * points, a room silhouette and (when the data shows one) a bar counter.
+ *
+ * Rules this module keeps on purpose:
+ *  - It never reads a label, organization or location. Everything is derived
+ *    from coordinates and `resourceType`, so a renamed table or a different
+ *    restaurant renders by the same rules.
+ *  - Coordinates are isotropic: one unit is the same distance on both axes
+ *    (a "percent of the room's longer side"). The frame aspect comes from the
+ *    extent of the tables plus a margin, so an L-shaped room is drawn as an L
+ *    and not stretched into the container.
+ *  - Display rotation never changes stored coordinates; it is applied to the
+ *    returned points only.
+ *  - The silhouette and counter are an honest approximation derived from
+ *    table positions. They are not exact walls (no wall data exists).
+ */
+import type { FloorResourceType } from "@/features/allocation/domain/floor-layout";
+
+export type FloorGeometryInput = {
+  label: string;
+  x: number;
+  y: number;
+  resourceType: FloorResourceType;
+};
+
+export type FloorRect = { x: number; y: number; w: number; h: number };
+
+export type FloorGeometry = {
+  /** Displayed frame width / height (after rotation). */
+  aspect: number;
+  rotated: boolean;
+  /** label -> centre, as percent of the displayed frame. */
+  points: Map<string, { x: number; y: number }>;
+  /** Room silhouette as rectangles, percent of the displayed frame. */
+  silhouette: FloorRect[];
+  /** Bar counter rectangle, percent of the displayed frame; null when none is evident. */
+  counter: FloorRect | null;
+  /** Tile edge as percent of the displayed frame WIDTH, per resource type. */
+  tileEdgePct: Record<FloorResourceType, number>;
+};
+
+export type FloorRotation = 0 | 90 | "auto";
+
+/** Margin around the table extent, in isotropic units. */
+const MARGIN = 6;
+/** Tile edge as a share of the nearest-neighbour distance of that kind. */
+const TILE_SHARE = 0.85;
+
+function nearestNeighbour(
+  points: readonly FloorGeometryInput[],
+  index: number,
+): number {
+  let best = Number.POSITIVE_INFINITY;
+  const a = points[index]!;
+  for (let j = 0; j < points.length; j++) {
+    if (j === index) continue;
+    const b = points[j]!;
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d > 0 && d < best) best = d;
+  }
+  return best;
+}
+
+/**
+ * @param rotation 0 = as stored; 90 = turned 90 degrees clockwise (display
+ *   only); "auto" = turn when the room is taller than wide and `landscape`
+ *   says the box it will be drawn in is wider than tall.
+ */
+export function deriveFloorGeometry(
+  tables: readonly FloorGeometryInput[],
+  options: { rotation?: FloorRotation; landscape?: boolean } = {},
+): FloorGeometry {
+  const { rotation = 0, landscape = false } = options;
+  if (tables.length === 0) {
+    return {
+      aspect: 1,
+      rotated: false,
+      points: new Map(),
+      silhouette: [],
+      counter: null,
+      tileEdgePct: { table: 10, bar_seat: 6 },
+    };
+  }
+
+  const xs = tables.map((t) => t.x);
+  const ys = tables.map((t) => t.y);
+  const minX = Math.min(...xs) - MARGIN;
+  const minY = Math.min(...ys) - MARGIN;
+  const width = Math.max(...xs) + MARGIN - minX;
+  const height = Math.max(...ys) + MARGIN - minY;
+
+  const turn =
+    rotation === 90 || (rotation === "auto" && landscape && height > width);
+  // Frame size in isotropic units after the optional quarter turn.
+  const fw = turn ? height : width;
+  const fh = turn ? width : height;
+
+  // Local (unrotated) unit position, then a 90-degree CW turn: x' = H - y, y' = x.
+  const place = (x: number, y: number) => {
+    const lx = x - minX;
+    const ly = y - minY;
+    return turn ? { x: height - ly, y: lx } : { x: lx, y: ly };
+  };
+
+  const points = new Map<string, { x: number; y: number }>();
+  for (const t of tables) {
+    const p = place(t.x, t.y);
+    points.set(t.label, { x: (p.x / fw) * 100, y: (p.y / fh) * 100 });
+  }
+
+  // Tile edge per kind from that kind's own tightest neighbour distance.
+  const edge: Record<FloorResourceType, number> = { table: 0, bar_seat: 0 };
+  for (const kind of ["table", "bar_seat"] as const) {
+    let tightest = Number.POSITIVE_INFINITY;
+    tables.forEach((t, i) => {
+      if (t.resourceType === kind) {
+        tightest = Math.min(tightest, nearestNeighbour(tables, i));
+      }
+    });
+    edge[kind] = Number.isFinite(tightest) ? tightest * TILE_SHARE : 0;
+  }
+  // A kind alone on the floor, or with no neighbours, borrows the other's size.
+  const fallback = edge.table || edge.bar_seat || 8;
+  const tileEdgePct = {
+    table: ((edge.table || fallback) / fw) * 100,
+    bar_seat: ((edge.bar_seat || edge.table || fallback) / fw) * 100,
+  };
+
+  // Silhouette: occupy a grid of cells around every table, merge each row's run
+  // into one rectangle. Drawn filled with a bordered underlay it reads as one
+  // room outline; the void of an L stays empty.
+  const reach = Math.max(edge.table, edge.bar_seat, 4) * 0.75 + 2;
+  const cell = reach;
+  const cols = Math.ceil(fw / cell);
+  const rows = Math.ceil(fh / cell);
+  const filled: boolean[][] = Array.from({ length: rows }, () =>
+    Array<boolean>(cols).fill(false),
+  );
+  for (const t of tables) {
+    const p = place(t.x, t.y);
+    const c0 = Math.max(0, Math.floor((p.x - reach) / cell));
+    const c1 = Math.min(cols - 1, Math.floor((p.x + reach) / cell));
+    const r0 = Math.max(0, Math.floor((p.y - reach) / cell));
+    const r1 = Math.min(rows - 1, Math.floor((p.y + reach) / cell));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) filled[r]![c] = true;
+    }
+  }
+  const silhouette: FloorRect[] = [];
+  for (let r = 0; r < rows; r++) {
+    let c = 0;
+    while (c < cols) {
+      if (!filled[r]![c]) {
+        c++;
+        continue;
+      }
+      const start = c;
+      while (c < cols && filled[r]![c]) c++;
+      silhouette.push({
+        x: ((start * cell) / fw) * 100,
+        y: ((r * cell) / fh) * 100,
+        w: (((c - start) * cell) / fw) * 100,
+        h: (cell / fh) * 100,
+      });
+    }
+  }
+
+  // Bar counter: three or more bar seats lying on one axis-aligned line.
+  let counter: FloorRect | null = null;
+  const bar = tables.filter((t) => t.resourceType === "bar_seat");
+  if (bar.length >= 3) {
+    const bx = bar.map((t) => t.x);
+    const by = bar.map((t) => t.y);
+    const spanX = Math.max(...bx) - Math.min(...bx);
+    const spanY = Math.max(...by) - Math.min(...by);
+    const vertical = spanY >= spanX;
+    const along = vertical ? spanY : spanX;
+    const across = vertical ? spanX : spanY;
+    if (along > 0 && across <= along * 0.25) {
+      const half = (edge.bar_seat || 4) * 0.9;
+      const pitch = along / (bar.length - 1);
+      const x0 = Math.min(...bx) - (vertical ? half : pitch / 2);
+      const y0 = Math.min(...by) - (vertical ? pitch / 2 : half);
+      const w = vertical
+        ? Math.max(...bx) - Math.min(...bx) + 2 * half
+        : along + pitch;
+      const h = vertical
+        ? along + pitch
+        : Math.max(...by) - Math.min(...by) + 2 * half;
+      const a = place(x0, y0);
+      const b = place(x0 + w, y0 + h);
+      const left = Math.min(a.x, b.x);
+      const top = Math.min(a.y, b.y);
+      counter = {
+        x: (left / fw) * 100,
+        y: (top / fh) * 100,
+        w: (Math.abs(b.x - a.x) / fw) * 100,
+        h: (Math.abs(b.y - a.y) / fh) * 100,
+      };
+    }
+  }
+
+  return {
+    aspect: fw / fh,
+    rotated: turn,
+    points,
+    silhouette,
+    counter,
+    tileEdgePct,
+  };
+}
