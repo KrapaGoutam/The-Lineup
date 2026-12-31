@@ -1,6 +1,6 @@
 # Project Status & Milestone Tracker
 
-## V2.0.16 Phase 4C - Attendance, Tips, Payroll presentation, print: IMPLEMENTED, PR open for owner review (2026-12-31)
+## V2.0.16 Phase 4C - Attendance, Tips, Payroll presentation, print: FINAL COMPLETION (2026-12-31)
 
 Branch `feature/v2-0-16-p4c-attendance-finance-reports` into `feature/v2-0-16-revamp`. Frontend-only: zero migrations, zero dependency changes, no financial/authorization/locking logic change, no hosted data change. NOT merged; Phase 4D not started.
 
@@ -9,7 +9,10 @@ Branch `feature/v2-0-16-p4c-attendance-finance-reports` into `feature/v2-0-16-re
 - Payroll: adjustment ledger now states the effect on the balance ("reduces/increases balance owed"); stored sign unchanged (balance = gross - confirmed payments - adjustments). Option 1k KPI cards, period groups, balance rail and ledger already match the approved design; no rebuild needed.
 - Print: statement tables get tabular numerals; existing Phase 3 report contract, letterhead, one page per employee unchanged. Print Management stays Phase 4F; A4/landscape stays D-7.
 - Tests: 10 new domain tests, 1 new Payroll test, existing attendance specs updated for the Records tab (and pinned to the fixture month, which was date-dependent). Local real-DB attendance UI suite on 3 profiles passes.
-- Limitations: Payroll populated runtime is NOT verified (Payroll is hidden in demo mode, the financial path is default-off); Payroll acceptance rests on unit tests, not a populated run. FINANCE-01, E1/E2/E3, SD-01 and the Monk's floor items stay open.
+- Final completion pass (owner review of `700a0975`): Attendance tabs/day-detail clicked with real clicks on desktop/tablet/mobile (no synthetic dispatch needed); Payroll Option 1k compared with the reference render (matches; duplicate header removed, mobile header wraps, chronological Ledger with running balance added from the existing formula, draft payments listed but not counted); Tips compared with the Review 3 board (By-person table with Cash/Card/Total, compact header, date prev/next, Allocations check); print outputs inspected: the Payroll dashboard and the Attendance workspace no longer print behind statement dialogs, the individual statement no longer prints under a combined statement, Tips report numerals now right-aligned and the identity line carries organization and location.
+- Populated Payroll: verified against the LOCAL disposable Supabase stack (real RLS/RPC, seeded periods, confirmed and draft payments) and unit tests - NOT hosted DEV or Production runtime. Neon identities are unavailable locally, so names render as `Neon #id` there. Genuine hosted populated Payroll verification and FINANCE-01 remain mandatory pre-release gates.
+- Performance: Attendance view switch / filter 60-420 ms at 4x CPU throttle on an unoptimized dev build; bundle JS gzip 811,228 B (+0.8% vs 804,831), CSS 25,155 B (-0.2%).
+- Limitations: Payroll populated hosted runtime is NOT verified (Payroll is hidden in demo mode, the financial path is default-off); Payroll acceptance rests on unit tests, not a populated run. FINANCE-01, E1/E2/E3, SD-01 and the Monk's floor items stay open.
 
 ## V2.0.16 Phase 4B - Workforce (Schedule, Tasks, Checklists, Chore Wheel): COMPLETE, closeout (2026-12-31)
 

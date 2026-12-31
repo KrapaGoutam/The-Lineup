@@ -78,9 +78,11 @@ async function openAttendance(page: Page) {
   }
   // Phase 4C: the workspace opens on Overview; the records table lives on Records.
   const records = page.getByRole("tab", { name: "Records" });
-  // dispatchEvent: on mobile the fixed bottom nav and sticky clock band cross the viewport
-  // edges while Playwright scrolls, which makes its hit-test flaky; the tab is plainly visible.
-  if (await records.isVisible()) await records.dispatchEvent("click");
+  // A real click (no synthetic dispatch): wait for the first load so the layout is settled.
+  await expect(page.getByText("Loading attendance…")).toHaveCount(0, {
+    timeout: 30000,
+  });
+  if (await records.isVisible()) await records.click();
 }
 
 test.describe.configure({ mode: "serial" });

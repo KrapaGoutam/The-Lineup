@@ -1,11 +1,12 @@
-# V2.0.16 Phase 4C - IMPLEMENTED, awaiting owner review (2026-12-31)
+# V2.0.16 Phase 4C - FINAL COMPLETION pass done (2026-12-31)
 
 Branch feature/v2-0-16-p4c-attendance-finance-reports. See docs/STATUS.md.
 
 - [x] Attendance workspace (Overview/Records/Calendar, day detail, grouped records)
 - [x] Tips presentation, Payroll adjustment labels, print numerals
 - [x] Targeted tests, local real-DB attendance suite, cold build
-- [ ] Owner review; do not merge without approval; do not start Phase 4D
+- [x] Owner-requested completion pass (visual comparison, Payroll local populated verification, print outputs, mobile real clicks)
+- [ ] Phase 5: hosted populated Payroll verification, physical printer, unexplained Phase 4B browser failure stays open
 
 ## Current State & Next Step
 
