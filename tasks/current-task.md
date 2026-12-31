@@ -1,4 +1,8 @@
-# V2.0.16 Phase 4A - IMPLEMENTED, PR open for owner review (2026-12-31)
+# V2.0.16 Phase 4B - core implemented, PR open for owner review (2026-12-31)
+
+Phase 4A is MERGED (0f176e7, PR #378). 4B: Schedule roster-first header/status strip/sticky names; Chore Wheel last-tap guard; targeted unit (full 5,060 pass) and 125 e2e passes on three profiles; no E1/E2/E3 work (separately gated). Next: owner review of the 4B PR; do not merge or start 4C without approval.
+
+## (previous) Phase 4A - IMPLEMENTED (2026-12-31)
 
 Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Branch `feature/v2-0-16-p4a-dashboard-allocation`.
 

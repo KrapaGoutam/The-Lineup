@@ -1,8 +1,12 @@
 # Project Status & Milestone Tracker
 
-## V2.0.16 Phase 4A - Operations Command Center + Professional Host Stand: implemented, PR open for owner review (2026-12-31)
+## V2.0.16 Phase 4B - Workforce (Schedule, Tasks, Chore Wheel): core implemented, PR open for owner review (2026-12-31)
 
-Branch `feature/v2-0-16-p4a-dashboard-allocation` into `feature/v2-0-16-revamp`. Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Zero migrations, zero dependency changes, no hosted data change; SD-01 still shelved. Not merged; hosted DEV and Production acceptance not done; V2.0.16 not released. Phase 4B has not started.
+Branch `feature/v2-0-16-p4b-workforce-tasks-chores` into `feature/v2-0-16-revamp`. Frontend-only: Schedule is roster-first (slim header, one compact status strip instead of three KPI cards, sticky name column); Chore Wheel gains the last-tap guard (matrix held back 1 s after a completing tick, server expected-run refusal unchanged). Existing Tasks, Checklists and Chore Wheel structure, between-runs state, history, board management and all permissions are preserved unchanged. E1/E2/E3 (edits apply to next run, safe delete of unused boards, active-run correction) remain separately gated: no migration/RPC work done. Not merged; no hosted DEV or Production acceptance; V2.0.16 not released. Phase 4C not started.
+
+## V2.0.16 Phase 4A - Operations Command Center + Professional Host Stand: MERGED to feature/v2-0-16-revamp (0f176e7, PR #378) (2026-12-31)
+
+Branch `feature/v2-0-16-p4a-dashboard-allocation` into `feature/v2-0-16-revamp`. Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Zero migrations, zero dependency changes, no hosted data change; SD-01 still shelved. Merged into the integration branch only; hosted DEV and Production acceptance not done; V2.0.16 not released. Open floor items: 27-coordinate correction, T1-T19/B1-B8 verification, vertical bar and walls/booths/chairs, D-FL-2 generic descriptor (separate migration approval), real-device floor testing, remembering Turn orientation per device.
 
 ## V2.0.16 Phase 3 - Shared design foundation: INTEGRATED into `feature/v2-0-16-revamp` (2026-12-31); V2.0.16 NOT released
 
