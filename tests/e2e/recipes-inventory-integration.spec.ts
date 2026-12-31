@@ -51,7 +51,7 @@ async function visibleFocus(page: Page, control: Locator, theme: string) {
         .getPropertyValue("--ring")
         .trim(),
     ),
-  ).toBe(theme === "light" ? "#9a4a00" : "#f2a65a");
+  ).toBe(theme === "light" ? "#9a4607" : "#f2a65a");
 }
 
 for (const theme of ["light", "dark"]) {

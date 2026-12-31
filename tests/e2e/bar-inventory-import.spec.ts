@@ -228,6 +228,9 @@ test("double-clicking Import applies the file once", async ({ page }) => {
     .getByRole("button", { name: "Import now" })
     .dblclick();
   await expect(page.getByText("Import complete")).toBeVisible();
+  // The second click of the double-click must not fall through to a control
+  // that sits under the closed dialog (e.g. the history Filters button).
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
 
   const rows = page
     .getByRole("region", { name: "Import history" })

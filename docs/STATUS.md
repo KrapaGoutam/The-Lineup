@@ -1,5 +1,9 @@
 # Project Status & Milestone Tracker
 
+## V2.0.16 Phase 3 - Shared design foundation: implemented locally, awaiting owner review (2026-12-30)
+
+Owner-authorized (G0, D-1, D-2, D-3, G1). Self-hosted Geist, one reconciled token set (Review 1 palette with the Review 2 accessibility corrections), restyled shell classes, shared primitives and a frozen print layout contract. No data, schema, route, permission or dependency change. Also fixes a latent global rule that made every Tailwind border-colour class inert. Branch `feature/v2-0-16-p3-foundation`; not published. Record: `docs/features/v2-0-16-phase-3-foundation.md`.
+
 ## V2.0.15 Phase 3B - RELEASED to Production (2026-12-29); PR #376 merged, PROD ledger 110
 
 Migrations `20261229090000` (indexes) and `20261230090000` (Tasks RLS single-level evaluation) applied to Production in order (108 -> 109 -> 110) with a SHA-pinned guarded script, then PR #376 merged to main (`56b91b5b`, tree identical to development `a4cd1dba`). Vercel Production deployment `dpl_9KrzBjLGgm9ZmEUEVLNQJXLBoScQ` READY; no runtime errors; security headers live. Scheduler `kiosk_auto_clock_out` unchanged and ran naturally after release. Authenticated Production smoke and an Allocation check remain owner steps. Record: `docs/features/v2-0-15-stability-performance/PHASE3B-RELEASE-RECORD.md`.
