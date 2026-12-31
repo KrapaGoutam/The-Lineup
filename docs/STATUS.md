@@ -1,8 +1,12 @@
 # Project Status & Milestone Tracker
 
-## V2.0.16 Phase 4A - Operations Command Center + Professional Host Stand: implemented, PR open for owner review (2026-12-31)
+## V2.0.16 Phase 4B - Workforce (Schedule, Tasks, Checklists, Chore Wheel): COMPLETE, closeout (2026-12-31)
 
-Branch `feature/v2-0-16-p4a-dashboard-allocation` into `feature/v2-0-16-revamp`. Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Zero migrations, zero dependency changes, no hosted data change; SD-01 still shelved. Not merged; hosted DEV and Production acceptance not done; V2.0.16 not released. Phase 4B has not started.
+Branch `feature/v2-0-16-p4b-workforce-tasks-chores`, PR #379 into `feature/v2-0-16-revamp`. Frontend-only: zero migrations, zero dependency changes, no hosted data change, no authorization change. Implemented: Tasks grouped rail (Work / Routines / Admin) with counts only from loaded data, mobile view-switcher bottom sheet (all ten manager / eight staff views, same permissions), compact Today, divided task rows; Chore Wheel compact run header, board tabs plus All boards selector, wide Done tiles, consolidated Board editor (rows, people, completion rules, access in one workspace; each panel keeps its own existing save, there is no combined atomic save), explicit Run N complete card with "Continue to run N+1" (continuous boards only; no server mutation to dismiss; daily/weekly boards show the existing between-runs state); Schedule time-first shift cards, status strip, sticky names. History now also expands the current month so completed work is not hidden when a task due next month exists. Secondary screens (Schedule month/add/edit/series, Chore history/cancel/archive) inherit the shared Review 2 system; no business logic changed. Open and unchanged: E1 next-run-only edits, E2 safe deletion of unused boards, E3 active-run correction (each separately gated, no migration/RPC); SD-01; Monk's floor items; Phase 5 real-device, screen-reader and cumulative performance passes. Not released; no hosted DEV or Production acceptance. Phase 4C not started.
+
+## V2.0.16 Phase 4A - Operations Command Center + Professional Host Stand: MERGED to feature/v2-0-16-revamp (0f176e7, PR #378) (2026-12-31)
+
+Branch `feature/v2-0-16-p4a-dashboard-allocation` into `feature/v2-0-16-revamp`. Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Zero migrations, zero dependency changes, no hosted data change; SD-01 still shelved. Merged into the integration branch only; hosted DEV and Production acceptance not done; V2.0.16 not released. Open floor items: 27-coordinate correction, T1-T19/B1-B8 verification, vertical bar and walls/booths/chairs, D-FL-2 generic descriptor (separate migration approval), real-device floor testing, remembering Turn orientation per device.
 
 ## V2.0.16 Phase 3 - Shared design foundation: INTEGRATED into `feature/v2-0-16-revamp` (2026-12-31); V2.0.16 NOT released
 

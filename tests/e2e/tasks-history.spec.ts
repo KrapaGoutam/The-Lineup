@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectTasksViewOffered, openTasksView } from "./support/tasks-nav";
 
 // Tasks → History in demo mode. Demo passcodes: 2468 Maya Singh (manager),
 // 1357 Mia Chen (staff).
@@ -24,7 +25,7 @@ test("History lists a completed task with who was assigned and who completed it,
   await openTasks(page);
 
   // Complete a task Mia Chen was assigned, on her behalf.
-  await page.getByRole("button", { name: "Assigned", exact: true }).click();
+  await openTasksView(page, "Assigned");
   await page
     .getByRole("checkbox", { name: /Mark complete: Refill ice bins/ })
     .click();
@@ -34,9 +35,9 @@ test("History lists a completed task with who was assigned and who completed it,
 
   // The existing sections are untouched; History is one more.
   for (const name of ["Today", "My Tasks", "Opening", "Closing", "Manage"]) {
-    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expectTasksViewOffered(page, name, true);
   }
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await openTasksView(page, "History");
 
   const history = page.getByRole("region", { name: "Task history" });
   await expect(history).toBeVisible();

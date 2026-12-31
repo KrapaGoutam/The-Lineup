@@ -45,7 +45,7 @@ export function TaskList({
   }
 
   return (
-    <ul className="space-y-2.5">
+    <ul className="border-border bg-card overflow-hidden rounded-2xl border">
       {tasks.map((task) => (
         <TaskRow
           key={task.id}

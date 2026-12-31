@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 
 import type { SignedInUser } from "@/components/login-screen";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -127,8 +126,17 @@ function ShiftBlock({
 }) {
   const content = (
     <>
+      {!compact ? (
+        <p className="font-mono text-xs font-semibold tabular-nums">
+          {displayTime(shift.startLocal)}–{displayTime(shift.endLocal)}
+        </p>
+      ) : null}
       <div className="flex items-center gap-1.5">
-        <span className="text-xs font-semibold">
+        <span
+          className={
+            compact ? "text-xs font-semibold" : "text-[11px] opacity-80"
+          }
+        >
           {shiftLabels[shift.shiftKind]}
         </span>
         {shift.status === "draft" ? (
@@ -137,13 +145,9 @@ function ShiftBlock({
           </span>
         ) : null}
       </div>
-      {!compact ? (
-        <p className="mt-1 font-mono text-[11px] opacity-80">
-          {displayTime(shift.startLocal)}–{displayTime(shift.endLocal)}
-        </p>
-      ) : null}
     </>
   );
+  const draftStyle = shift.status === "draft" ? "border-dashed" : "";
 
   if (onEdit) {
     return (
@@ -152,8 +156,9 @@ function ShiftBlock({
         onClick={onEdit}
         aria-label={`Edit ${shiftLabels[shift.shiftKind]} shift, ${displayTime(shift.startLocal)}–${displayTime(shift.endLocal)}`}
         className={cn(
-          "min-h-11 w-full rounded-lg border px-2.5 py-2 text-left transition hover:brightness-110",
+          "min-h-11 w-full rounded-lg border px-2.5 py-1.5 text-left transition hover:brightness-110",
           shiftStyles[shift.shiftKind],
+          draftStyle,
         )}
       >
         {content}
@@ -164,8 +169,9 @@ function ShiftBlock({
   return (
     <div
       className={cn(
-        "rounded-lg border px-2.5 py-2",
+        "rounded-lg border px-2.5 py-1.5",
         shiftStyles[shift.shiftKind],
+        draftStyle,
       )}
     >
       {content}
@@ -589,16 +595,13 @@ export function ScheduleWorkspace({
     <div className="space-y-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <div className="mb-2 flex items-center gap-2">
-            <Badge tone="accent">Module 1</Badge>
-            <span className="text-muted-foreground text-xs">
-              Published team schedule
-            </span>
-          </div>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">
+          <p className="text-muted-foreground text-xs font-medium">
+            Published team schedule
+          </p>
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">
             Weekly & monthly roster
           </h1>
-          <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
+          <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-6">
             {isManager
               ? "Plan Morning, Evening, or Full Day shifts with optional date ranges and time overrides."
               : "Your detailed shifts and the restaurant’s published team roster."}
@@ -681,39 +684,33 @@ export function ScheduleWorkspace({
       ) : null}
 
       <section
-        className="grid gap-3 sm:grid-cols-3"
+        className="border-border bg-card flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl border px-4 py-2.5"
         aria-label="Schedule summary"
       >
-        <Card>
-          <CardContent>
-            <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
-              Published shifts
-            </p>
-            <p className="mt-2 text-2xl font-semibold">
-              {shifts.filter(({ status }) => status === "published").length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent>
-            <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
-              Draft shifts
-            </p>
-            <p className="mt-2 text-2xl font-semibold">
-              {isManager ? draftCount : "—"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent>
-            <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
-              Conflicts
-            </p>
-            <p className="mt-2 text-2xl font-semibold">
-              {isManager ? conflictCount : "—"}
-            </p>
-          </CardContent>
-        </Card>
+        <div className="flex items-baseline gap-2">
+          <span className="text-muted-foreground text-xs font-semibold tracking-[0.1em] uppercase">
+            Published shifts
+          </span>
+          <span className="text-lg font-semibold tabular-nums">
+            {shifts.filter(({ status }) => status === "published").length}
+          </span>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <span className="text-muted-foreground text-xs font-semibold tracking-[0.1em] uppercase">
+            Draft shifts
+          </span>
+          <span className="text-lg font-semibold tabular-nums">
+            {isManager ? draftCount : "—"}
+          </span>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <span className="text-muted-foreground text-xs font-semibold tracking-[0.1em] uppercase">
+            Conflicts
+          </span>
+          <span className="text-lg font-semibold tabular-nums">
+            {isManager ? conflictCount : "—"}
+          </span>
+        </div>
       </section>
 
       {view === "week" ? (
@@ -780,7 +777,7 @@ export function ScheduleWorkspace({
             ) : (
               <div className="border-border min-w-[960px] border-t">
                 <div className="bg-muted grid grid-cols-[160px_repeat(7,minmax(110px,1fr))]">
-                  <div className="border-border text-muted-foreground border-r p-3 text-xs font-semibold">
+                  <div className="border-border bg-muted text-muted-foreground sticky left-0 z-10 border-r p-3 text-xs font-semibold">
                     Name
                   </div>
                   {activeWeekDates.map((date, index) => (
@@ -807,7 +804,7 @@ export function ScheduleWorkspace({
                         "bg-primary/[0.025]",
                     )}
                   >
-                    <div className="border-border border-r p-3">
+                    <div className="border-border bg-card sticky left-0 z-10 border-r p-3">
                       <div className="flex items-center gap-2">
                         <span
                           className="size-2.5 rounded-full"

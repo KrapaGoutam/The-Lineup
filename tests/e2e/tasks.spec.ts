@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectTasksViewOffered, openTasksView } from "./support/tasks-nav";
 
 // Tasks V1 browser coverage in demo mode (in-memory engine that mirrors the
 // database RPCs; the DB itself is covered by pgTAP 0026). Demo passcodes:
@@ -88,7 +89,7 @@ test("staff see only their work, complete it, and get no manager controls (TASK-
   await signIn(page, "1357"); // Mia Chen, staff
   await openTasks(page);
 
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   const ice = page.getByRole("checkbox", {
     name: /Mark complete: Refill ice bins/,
   });
@@ -127,14 +128,14 @@ test("a manager creates a team task that staff then see (TASK-001)", async ({
   await dialog.getByRole("button", { name: "Create task" }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   await expect(page.getByText("E2E wipe down menus")).toBeVisible();
 
   // Same in-memory session, different person: the staff member sees it.
   await signOut(page);
   await signInOnCurrentPage(page, "1357");
   await openTasks(page);
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   await expect(page.getByText("E2E wipe down menus")).toBeVisible();
 });
 
@@ -143,7 +144,7 @@ test("a stale-looking list reconciles after navigating away and back (TASK-084)"
 }) => {
   await signIn(page, "1357");
   await openTasks(page);
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   await page
     .getByRole("checkbox", { name: /Mark complete: Refill ice bins/ })
     .click();
@@ -157,7 +158,7 @@ test("a stale-looking list reconciles after navigating away and back (TASK-084)"
     .first()
     .click();
   await openTasks(page);
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   await expect(
     page.getByRole("checkbox", { name: /Reopen: Refill ice bins/ }),
   ).toHaveAttribute("aria-checked", "true");
@@ -165,7 +166,7 @@ test("a stale-looking list reconciles after navigating away and back (TASK-084)"
 
 async function openAssigned(page: Page) {
   await openTasks(page);
-  await page.getByRole("button", { name: "Assigned", exact: true }).click();
+  await openTasksView(page, "Assigned");
   await expect(
     page.getByRole("region", { name: "Assigned tasks" }),
   ).toBeVisible();
@@ -176,12 +177,8 @@ test("staff never get the Assigned or Manage sections (TASK-002)", async ({
 }) => {
   await signIn(page, "1357");
   await openTasks(page);
-  await expect(
-    page.getByRole("button", { name: "Assigned", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Manage", exact: true }),
-  ).toHaveCount(0);
+  await expectTasksViewOffered(page, "Assigned", false);
+  await expectTasksViewOffered(page, "Manage", false);
 });
 
 test("a manager completes on behalf and the assignee is preserved (TASK-006)", async ({
@@ -213,7 +210,7 @@ test("a manager completes on behalf and the assignee is preserved (TASK-006)", a
   await signOut(page);
   await signInOnCurrentPage(page, "1357");
   await openTasks(page);
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   await page
     .getByRole("button", { name: "Completed", exact: false })
     .first()
@@ -269,7 +266,7 @@ test("a manager filters by person and hands off unfinished work (TASK-014)", asy
     0,
   );
 
-  await page.getByRole("button", { name: "Manage", exact: true }).click();
+  await openTasksView(page, "Manage");
   const panel = page.getByRole("region", { name: "Unfinished work" });
   await panel.getByLabel("Select Restock server station").check();
   // Carry to a date that is always in the future. The default target (today)
@@ -286,7 +283,7 @@ test("a manager filters by person and hands off unfinished work (TASK-014)", asy
 
 async function openChecklist(page: Page, name: "Opening" | "Closing") {
   await openTasks(page);
-  await page.getByRole("button", { name, exact: true }).click();
+  await openTasksView(page, name);
   await expect(
     page.getByRole("region", { name: `${name} checklist` }),
   ).toBeVisible();
@@ -317,8 +314,8 @@ test("opening: common and person-specific items, persisted completion (TASK-020/
   await expect(day.getByText("2 / 6 complete")).toBeVisible();
 
   // Leave and return: state is re-read, not remembered by the screen.
-  await page.getByRole("button", { name: "Closing", exact: true }).click();
-  await page.getByRole("button", { name: "Opening", exact: true }).click();
+  await openTasksView(page, "Closing");
+  await openTasksView(page, "Opening");
   await expect(
     page
       .getByRole("article", { name: "Weekday Opening" })
@@ -368,7 +365,7 @@ test("a manager builds a template that produces its own checklist (TASK-035)", a
 }) => {
   await signIn(page, "2468");
   await openTasks(page);
-  await page.getByRole("button", { name: "Manage", exact: true }).click();
+  await openTasksView(page, "Manage");
 
   await page.getByRole("button", { name: "New closing template" }).click();
   const dialog = page.getByRole("dialog");
@@ -396,7 +393,7 @@ test("a manager builds a template that produces its own checklist (TASK-035)", a
   await again.getByRole("button", { name: "Cancel" }).click();
 
   // Staff-facing result appears in the Closing tab.
-  await page.getByRole("button", { name: "Closing", exact: true }).click();
+  await openTasksView(page, "Closing");
   await expect(
     page.getByRole("article", { name: "Bar Closing" }),
   ).toBeVisible();
@@ -416,7 +413,7 @@ test("recurring tasks create independent occurrences that keep their history (TA
   await dialog.getByRole("button", { name: "Create task" }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole("button", { name: "Manage", exact: true }).click();
+  await openTasksView(page, "Manage");
   const series = page.getByRole("region", { name: "Recurring tasks" });
   await expect(series).toContainText("E2E daily ice check");
   await expect(series).toContainText("Every day");
@@ -425,7 +422,7 @@ test("recurring tasks create independent occurrences that keep their history (TA
   await signOut(page);
   await signInOnCurrentPage(page, "1357");
   await openTasks(page);
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   await page
     .getByRole("checkbox", { name: /Mark complete: E2E daily ice check/ })
     .click();
@@ -443,7 +440,7 @@ test("recurring tasks create independent occurrences that keep their history (TA
   await signOut(page);
   await signInOnCurrentPage(page, "2468");
   await openTasks(page);
-  await page.getByRole("button", { name: "Manage", exact: true }).click();
+  await openTasksView(page, "Manage");
   await page.getByRole("button", { name: "Stop series" }).click();
   await expect(
     page
@@ -453,7 +450,7 @@ test("recurring tasks create independent occurrences that keep their history (TA
   await signOut(page);
   await signInOnCurrentPage(page, "1357");
   await openTasks(page);
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   await page.getByRole("button", { name: /^Upcoming/ }).click();
   await expect(page.getByText("E2E daily ice check")).toHaveCount(0);
   await page.getByRole("button", { name: /^Completed/ }).click();
@@ -512,6 +509,6 @@ test("in-app notifications carry Opening / Closing only: badge, inbox, mark read
   await expect(page.getByTestId("tasks-unread-badge")).toHaveCount(0);
 
   // The assignment itself is still real work: the task is on her list.
-  await page.getByRole("button", { name: "My Tasks", exact: true }).click();
+  await openTasksView(page, "My Tasks");
   await expect(page.getByText("E2E notify Mia").first()).toBeVisible();
 });

@@ -1,4 +1,8 @@
-# V2.0.16 Phase 4A - IMPLEMENTED, PR open for owner review (2026-12-31)
+# V2.0.16 Phase 4B - COMPLETE, closeout (2026-12-31)
+
+Phase 4A merged (0f176e7). 4B refinements done (mobile Tasks view sheet, Board editor, All boards selector, continue-to-run card). Details and open items in docs/STATUS.md. Next: Phase 4C only after owner authorization.
+
+## (previous) Phase 4A - IMPLEMENTED (2026-12-31)
 
 Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Branch `feature/v2-0-16-p4a-dashboard-allocation`.
 

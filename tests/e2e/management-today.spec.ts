@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openTasksView } from "./support/tasks-nav";
 
 // Tasks V1.1 / T-2 (TS-010..TS-017, #169): Owner / Manager see Today as
 // All Staff, My Tasks or one person, with the staff name on every row;
@@ -122,8 +123,8 @@ test("a manager completes a task from a person view; the manager is the actor", 
   await expect(staffOf(page, "Clean patio heaters")).toHaveText("Leo Park");
 
   // The choice survives hopping to another Tasks section and back.
-  await page.getByRole("button", { name: "Opening", exact: true }).click();
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await openTasksView(page, "Opening");
+  await openTasksView(page, "Today");
   await expect(selector(page)).toHaveValue(/^person:/);
 });
 

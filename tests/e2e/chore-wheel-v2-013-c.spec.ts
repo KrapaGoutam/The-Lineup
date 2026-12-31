@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openTasksView } from "./support/tasks-nav";
 
 // V2.0.13 Batch C browser coverage in demo mode: the in-memory engine mirrors the run
 // RPCs (close, start, cancel, correct, sweep); the database, concurrency and RLS
@@ -17,7 +18,7 @@ async function signIn(page: Page, passcode: string) {
 async function openTasksTab(page: Page, name: string) {
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
-  await page.getByRole("button", { name, exact: true }).click();
+  await openTasksView(page, name);
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -41,7 +42,7 @@ async function completeAllRequired(page: Page) {
 }
 
 async function openRunHistory(page: Page) {
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await openTasksView(page, "History");
   const type = page.getByRole("group", { name: "History type" });
   await type.getByRole("button", { name: "Chore Wheel" }).click();
   const region = page.getByRole("region", { name: "Task history" });
@@ -185,7 +186,7 @@ test("History: a manager moves a completed task back to In Progress and it leave
 }) => {
   await signIn(page, "2468");
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
-  await page.getByRole("button", { name: "Assigned", exact: true }).click();
+  await openTasksView(page, "Assigned");
   await page
     .getByRole("checkbox", { name: /Mark complete: Refill ice bins/ })
     .click();
@@ -193,7 +194,7 @@ test("History: a manager moves a completed task back to In Progress and it leave
     page.getByRole("checkbox", { name: /Reopen: Refill ice bins/ }),
   ).toHaveAttribute("aria-checked", "true");
 
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await openTasksView(page, "History");
   const history = page.getByRole("region", { name: "Task history" });
   const done = history.getByTestId("history-completed");
   await expect(done).toContainText("Refill ice bins");
