@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveFloorGeometry } from "./floor-geometry";
+import { deriveFloorGeometry, type FloorGeometryInput } from "./floor-geometry";
 import { DEMO_FLOOR_LAYOUT } from "./floor-layout";
 
 // The layout stored before this change (percent of a 16:9 frame; bar drawn as a row):
 // existing locations still hold coordinates like these until a separate, approved data
 // correction. They must keep rendering: every table present, none overlapping.
-const LEGACY_PERCENT_LAYOUT = [
+const LEGACY_PERCENT_LAYOUT: FloorGeometryInput[] = [
   { label: "T15", x: 22, y: 10, resourceType: "table" },
   { label: "T16", x: 38, y: 10, resourceType: "table" },
   { label: "T17", x: 54, y: 10, resourceType: "table" },
