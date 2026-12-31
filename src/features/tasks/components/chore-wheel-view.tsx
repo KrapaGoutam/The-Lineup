@@ -19,6 +19,8 @@ import { ChoreMatrix } from "./chore-matrix";
 import { ChorePersonList } from "./chore-person-list";
 import { ChoreRunPanel } from "./chore-run-panel";
 
+/** How long the matrix is held back after the completing tick. */
+export const LAST_TAP_HOLD_MS = 1000;
 const PHONE_QUERY = "(max-width: 767px)";
 
 function subscribe(onChange: () => void) {
@@ -65,6 +67,21 @@ export function ChoreWheelView({
   const [selected, setSelected] = useState<string | null>(initialBoardId);
   const [notice, setNotice] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // Last-tap guard: right after the run that was just completed closes (a continuous
+  // board opens a fresh run at once), the matrix is held back for a moment so a second
+  // tap aimed at the finished run cannot land on the new run's first cell. The server
+  // independently refuses a tick that names a finished run (expected-run check).
+  const [holdUntil, setHoldUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (holdUntil <= Date.now()) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      holdUntil - Date.now(),
+    );
+    return () => window.clearTimeout(timer);
+  }, [holdUntil]);
+  const holding = holdUntil > now;
 
   useEffect(() => {
     ensureLoaded();
@@ -94,6 +111,9 @@ export function ChoreWheelView({
     );
     if (!result.ok) setNotice(result.error);
     else if (result.outcome === "checked_closed") {
+      const until = Date.now() + LAST_TAP_HOLD_MS;
+      setNow(Date.now());
+      setHoldUntil(until);
       setInfo(
         `Run ${board.cycle?.sequence ?? ""} is complete and was saved to History.`,
       );
@@ -302,7 +322,15 @@ export function ChoreWheelView({
         </div>
       ) : null}
 
-      {!board.cycle ? null : phone ? (
+      {!board.cycle ? null : holding ? (
+        <p
+          role="status"
+          data-testid="chore-run-complete-hold"
+          className="border-ok/30 bg-ok/10 rounded-2xl border px-4 py-6 text-center text-sm font-medium"
+        >
+          Run complete. Getting the next run ready…
+        </p>
+      ) : phone ? (
         <ChorePersonList
           board={board}
           viewer={viewer}
