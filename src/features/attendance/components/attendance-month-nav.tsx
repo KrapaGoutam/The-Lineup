@@ -60,7 +60,7 @@ export function AttendanceMonthNav({
   const monthCeilingForYear = year === maxYear ? maxMonth : 12;
 
   return (
-    <div className="border-border bg-secondary flex items-center gap-1 rounded-2xl border p-1.5">
+    <div className="border-border bg-secondary flex max-w-full items-center gap-1 rounded-2xl border p-1.5">
       <Button
         variant="ghost"
         size="icon"
@@ -80,7 +80,7 @@ export function AttendanceMonthNav({
             month: Math.min(nextMonth, monthCeilingForYear),
           });
         }}
-        className="text-foreground [&>option]:bg-popover [&>option]:text-popover-foreground w-auto min-w-[9.5rem] border-0 bg-transparent font-semibold"
+        className="text-foreground [&>option]:bg-popover [&>option]:text-popover-foreground w-auto min-w-[7rem] border-0 bg-transparent font-semibold sm:min-w-[9.5rem]"
       >
         {MONTH_NAMES.map((name, index) => {
           const value = index + 1;
@@ -100,7 +100,7 @@ export function AttendanceMonthNav({
           const monthCeiling = nextYear === maxYear ? maxMonth : 12;
           onChange({ year: nextYear, month: Math.min(month, monthCeiling) });
         }}
-        className="text-foreground [&>option]:bg-popover [&>option]:text-popover-foreground w-auto min-w-[6rem] border-0 bg-transparent font-mono font-semibold"
+        className="text-foreground [&>option]:bg-popover [&>option]:text-popover-foreground w-auto min-w-[4.5rem] border-0 bg-transparent font-mono font-semibold sm:min-w-[6rem]"
       >
         {years.map((y) => (
           <option key={y} value={y}>

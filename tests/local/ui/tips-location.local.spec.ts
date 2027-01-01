@@ -248,7 +248,7 @@ test("manager at A: only Location A's current workforce is selectable; interval 
     await expect(
       page
         .getByText(who, { exact: true })
-        .locator("xpath=ancestor::div[2]")
+        .locator("xpath=ancestor::tr")
         .getByText(money(a.amount_cents), { exact: true }),
     ).toBeVisible();
   }

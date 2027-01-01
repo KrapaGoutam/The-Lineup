@@ -358,32 +358,63 @@ export function TipDayReview({
             ) : null}
           </CardHeader>
           <CardContent className="space-y-2">
-            {day.allocations.map((a) => {
-              const member = team.find(({ id }) => id === a.profileId);
-              return (
-                <div
-                  key={a.profileId}
-                  className="border-border bg-background/60 flex min-h-14 items-center gap-3 rounded-xl border px-3"
-                >
-                  <span
-                    className="size-3 rounded-full"
-                    style={{ backgroundColor: member?.color }}
-                  />
-                  <div className="flex-1">
-                    <p className="text-sm font-medium">{nameOf(a.profileId)}</p>
-                    <p className="text-muted-foreground text-xs">
-                      {money(a.cashCents)} cash · {money(a.cardCents)} card
-                      {a.unclassifiedCents > 0
-                        ? ` · ${money(a.unclassifiedCents)} not split`
-                        : ""}
-                    </p>
-                  </div>
-                  <p className="font-mono font-semibold">
-                    {money(a.amountCents)}
-                  </p>
-                </div>
-              );
-            })}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">Tips by person</caption>
+                <thead>
+                  <tr className="text-muted-foreground border-border border-b text-xs uppercase">
+                    <th scope="col" className="py-1.5 pr-3 font-medium">
+                      Person
+                    </th>
+                    <th
+                      scope="col"
+                      className="py-1.5 pr-3 text-right font-medium"
+                    >
+                      Cash
+                    </th>
+                    <th
+                      scope="col"
+                      className="py-1.5 pr-3 text-right font-medium"
+                    >
+                      Card
+                    </th>
+                    <th scope="col" className="py-1.5 text-right font-medium">
+                      Total
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-border divide-y">
+                  {day.allocations.map((a) => {
+                    const member = team.find(({ id }) => id === a.profileId);
+                    return (
+                      <tr key={a.profileId}>
+                        <th scope="row" className="py-2 pr-3 font-medium">
+                          <span
+                            className="mr-2 inline-block size-2.5 rounded-full align-middle"
+                            style={{ backgroundColor: member?.color }}
+                          />
+                          {nameOf(a.profileId)}
+                          {a.unclassifiedCents > 0 ? (
+                            <span className="text-muted-foreground block text-xs font-normal">
+                              {money(a.unclassifiedCents)} not split
+                            </span>
+                          ) : null}
+                        </th>
+                        <td className="py-2 pr-3 text-right font-mono tabular-nums">
+                          {money(a.cashCents)}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono tabular-nums">
+                          {money(a.cardCents)}
+                        </td>
+                        <td className="py-2 text-right font-mono font-semibold tabular-nums">
+                          {money(a.amountCents)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             <div className="border-primary/20 bg-primary/10 mt-3 flex items-center justify-between rounded-xl border px-3 py-4">
               <p className="font-semibold">Reconciled total</p>
               <p className="text-primary font-mono text-lg font-bold">

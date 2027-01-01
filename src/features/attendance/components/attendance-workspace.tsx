@@ -122,7 +122,7 @@ export function AttendanceWorkspace({
   const { source } = state;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm print:hidden">
         <span className="font-semibold">{source.locationName}</span>
         <Badge tone={source.source === "internal" ? "accent" : "neutral"}>
           Source: {source.label}

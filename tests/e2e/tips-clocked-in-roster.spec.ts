@@ -107,8 +107,12 @@ test("manager pulls the clocked-in team, saves, and the saved split stays frozen
 
   await expect(page.getByText("Mia Chen").first()).toBeVisible();
   await expect(page.getByText("Noah Diaz").first()).toBeVisible();
-  // Exactly two $50.00 figures -- Mia's and Noah's own totals in "Distribution".
-  await expect(page.getByText("$50.00", { exact: true })).toHaveCount(2);
+  // Phase 4C: "Distribution" is a By-person table; the person totals are its Total column.
+  await expect(
+    page
+      .getByRole("table", { name: "Tips by person" })
+      .locator("tbody td:last-child", { hasText: "$50.00" }),
+  ).toHaveCount(2);
   await expect(
     page.getByText("$100.00", { exact: true }).first(),
   ).toBeVisible();
@@ -133,7 +137,12 @@ test("manager pulls the clocked-in team, saves, and the saved split stays frozen
   await page.getByRole("button", { name: "Done" }).click();
 
   await goToTab(page, "Tip Split");
-  await expect(page.getByText("$50.00", { exact: true })).toHaveCount(2);
+  // Phase 4C: "Distribution" is a By-person table; the person totals are its Total column.
+  await expect(
+    page
+      .getByRole("table", { name: "Tips by person" })
+      .locator("tbody td:last-child", { hasText: "$50.00" }),
+  ).toHaveCount(2);
   await expect(
     page.getByText("$100.00", { exact: true }).first(),
   ).toBeVisible();

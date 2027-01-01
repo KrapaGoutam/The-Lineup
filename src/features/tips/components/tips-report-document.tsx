@@ -41,6 +41,7 @@ function Table({
             <th
               key={label}
               scope="col"
+              style={index === 0 ? undefined : { textAlign: "right" }}
               className={`py-1.5 pr-3 font-medium ${index === 0 ? "" : "text-right"}`}
             >
               {label}
@@ -54,7 +55,7 @@ function Table({
   );
 }
 
-const num = "py-1.5 pr-3 text-right font-mono";
+const num = "report-number py-1.5 pr-3 text-right font-mono";
 
 function MoneyCells({
   cash,

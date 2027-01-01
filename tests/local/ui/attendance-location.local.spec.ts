@@ -69,6 +69,20 @@ async function openAttendance(page: Page) {
       )
       .first(),
   ).toBeVisible({ timeout: 60000 });
+  // The fixture's shifts are dated 2026-11; the default range is "this week", so pin the
+  // range to the fixture month (the spec otherwise only passed in the week it was written).
+  const from = page.getByLabel("From", { exact: true });
+  if (await from.isVisible()) {
+    await from.fill("2026-11-01");
+    await page.getByLabel("To", { exact: true }).fill("2026-11-30");
+  }
+  // Phase 4C: the workspace opens on Overview; the records table lives on Records.
+  const records = page.getByRole("tab", { name: "Records" });
+  // A real click (no synthetic dispatch): wait for the first load so the layout is settled.
+  await expect(page.getByText("Loading attendance…")).toHaveCount(0, {
+    timeout: 30000,
+  });
+  if (await records.isVisible()) await records.click();
 }
 
 test.describe.configure({ mode: "serial" });
@@ -557,10 +571,11 @@ test.describe("Responsive viewport validation", () => {
     const viewport = page.viewportSize();
     if (viewport && viewport.width < 768) {
       // Mobile card list visible
-      await expect(page.locator("ul.md\\:hidden")).toBeVisible();
+      await expect(page.locator("ul.md\\:hidden").first()).toBeVisible();
     } else {
       // Desktop table visible
-      await expect(page.locator("table")).toBeVisible();
+      // Phase 4C: records are grouped per employee, one table each.
+      await expect(page.locator("table").first()).toBeVisible();
     }
   });
 });

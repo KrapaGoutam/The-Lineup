@@ -2490,7 +2490,11 @@ function RestaurantOperationsAppInner({
                 initialRange={initialTipsContext?.today ?? null}
                 today={tipsServiceDate}
                 timeZone={timeZone}
-                branchName={activeContext?.locationName ?? "This location"}
+                branchName={
+                  activeContext
+                    ? `${activeContext.organizationName} · ${activeContext.locationName}`
+                    : "This location"
+                }
                 isManager={tipsViewerIsManager}
                 api={tipsApi}
                 onSessionInvalid={forceSignOut}

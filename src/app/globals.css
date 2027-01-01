@@ -295,6 +295,7 @@ a {
   .print-timesheet-table {
     width: 100% !important;
     border-collapse: collapse !important;
+    font-variant-numeric: tabular-nums;
   }
 
   .print-timesheet-table th,
