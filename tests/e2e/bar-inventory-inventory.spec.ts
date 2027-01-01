@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { showAllInventoryColumns } from "./support/inventory-columns";
+
 // Bar Inventory V1 / BI-3: the Inventory table, column filters, sorting, inline
 // edit and the phone card layout, in demo mode (the in-memory engine mirrors
 // the RPCs; the database is covered by pgTAP and the hosted suites).
@@ -37,6 +39,7 @@ async function openInventory(page: Page) {
   await expect(
     page.getByRole("tab", { name: "Inventory", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
+  await showAllInventoryColumns(page);
 }
 
 // Phones (below md) show cards plus a Filters button instead of the table.

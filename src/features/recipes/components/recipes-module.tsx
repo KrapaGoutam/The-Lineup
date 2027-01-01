@@ -87,28 +87,52 @@ function Rows({
   open: (event: React.MouseEvent<HTMLAnchorElement>, slug: string) => void;
 }) {
   return (
-    <ul className="grid gap-1 lg:grid-cols-2">
-      {recipes.map((r) => (
-        <li key={r.id} className={cn(r.is_active === false && "opacity-60")}>
-          <a
-            href={href(r.slug)}
-            onClick={(event) => open(event, r.slug)}
-            data-recipe-link={r.slug}
-            className="flex min-h-12 items-center gap-4 border-b px-2 focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <span className="text-muted-foreground w-10 shrink-0 tabular-nums">
-              {String(r.recipe_number).padStart(2, "0")}
-            </span>
-            <span>{r.name}</span>
-            {r.is_active === false ? (
-              <span className="border-border rounded border px-2 text-xs">
-                Archived
+    <ul className="divide-border divide-y">
+      {recipes.map((r) => {
+        const subtitle = [r.base_spirit, r.alternate_name]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <li key={r.id} className={cn(r.is_active === false && "opacity-60")}>
+            <a
+              href={href(r.slug)}
+              onClick={(event) => open(event, r.slug)}
+              data-recipe-link={r.slug}
+              className="hover:bg-muted/50 flex min-h-14 items-center gap-4 px-4 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2"
+            >
+              <span className="text-muted-foreground w-8 shrink-0 font-mono text-xs tabular-nums">
+                {String(r.recipe_number).padStart(2, "0")}
               </span>
-            ) : null}
-            {r.is_popular ? <span aria-label="Popular">&#9733;</span> : null}
-          </a>
-        </li>
-      ))}
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{r.name}</span>
+                {subtitle ? (
+                  <span className="text-muted-foreground block text-xs">
+                    {subtitle}
+                  </span>
+                ) : null}
+              </span>
+              <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                {r.is_active === false ? (
+                  <span className="border-border rounded border px-2 text-xs">
+                    Archived
+                  </span>
+                ) : null}
+                {r.is_popular ? (
+                  <span
+                    aria-label="Popular"
+                    className="border-primary/50 text-primary rounded-md border border-dashed px-1.5 text-xs font-semibold"
+                  >
+                    &#9733; Popular
+                  </span>
+                ) : null}
+                <span className="border-border text-muted-foreground rounded-md border px-1.5 text-[11px] font-medium">
+                  {r.is_menu_item ? "On menu" : "Off menu"}
+                </span>
+              </span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -681,41 +705,41 @@ export function RecipesModule({
   }
   return (
     <section className="flex flex-col gap-6 pb-24">
-      <h1 className="text-2xl font-semibold">Bar Recipes</h1>
-      {isManagement ? (
-        <div className="flex flex-wrap items-center gap-3">
-          {canWrite ? (
-            <>
-              <Button className="self-start" onClick={() => openEditor("new")}>
-                Add Recipe
-              </Button>
-              <RecipeCategoryDialog
-                restaurantSlug={restaurantSlug}
-                demo={demo}
-                demoCategories={demoCategories}
-                occupiedCategoryIds={state.data?.recipes
-                  .filter((r) => r.is_active !== false)
-                  .map((r) => r.category_id)}
-                onSessionInvalid={onSessionInvalid}
-                onChanged={categoriesChanged}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Bar Recipes</h1>
+        {isManagement ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {canWrite ? (
+              <>
+                <Button onClick={() => openEditor("new")}>Add Recipe</Button>
+                <RecipeCategoryDialog
+                  restaurantSlug={restaurantSlug}
+                  demo={demo}
+                  demoCategories={demoCategories}
+                  occupiedCategoryIds={state.data?.recipes
+                    .filter((r) => r.is_active !== false)
+                    .map((r) => r.category_id)}
+                  onSessionInvalid={onSessionInvalid}
+                  onChanged={categoriesChanged}
+                />
+              </>
+            ) : state.data ? (
+              <p role="status" className="text-muted-foreground text-sm">
+                The shared recipe book is edited by organization managers while
+                your organization has more than one active location.
+              </p>
+            ) : null}
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.target.checked)}
               />
-            </>
-          ) : state.data ? (
-            <p role="status" className="text-muted-foreground text-sm">
-              The shared recipe book is edited by organization managers while
-              your organization has more than one active location.
-            </p>
-          ) : null}
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-            />
-            Show archived
-          </label>
-        </div>
-      ) : null}
+              Show archived
+            </label>
+          </div>
+        ) : null}
+      </div>
       {!state.data && !state.error ? (
         <TableSkeleton />
       ) : state.error ? (
@@ -735,8 +759,8 @@ export function RecipesModule({
         <p>No recipes have been added yet.</p>
       ) : state.data && browsing ? (
         <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex-1">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex-1 sm:order-2 sm:max-w-xl">
               <label htmlFor="recipe-search" className="sr-only">
                 Search recipes
               </label>
@@ -750,7 +774,7 @@ export function RecipesModule({
             <div
               role="group"
               aria-label="View mode"
-              className="border-border bg-muted inline-flex shrink-0 rounded-lg border p-1"
+              className="border-border bg-inset rounded-control inline-flex shrink-0 border p-1 sm:order-1"
             >
               <button
                 type="button"
@@ -888,8 +912,8 @@ export function RecipesModule({
               onClearFilter={() => setFilterMode("all")}
             />
           ) : browsing.searchResults !== null ? (
-            <section>
-              <h2 className="text-lg font-semibold">
+            <section className="bg-card border-border rounded-panel overflow-hidden border shadow-xs">
+              <h2 className="border-border border-b px-4 py-3 text-sm font-semibold">
                 Results ({browsing.searchResults.length})
               </h2>
               {browsing.searchResults.length ? (
@@ -917,17 +941,28 @@ export function RecipesModule({
               </Button>
             </div>
           ) : (
-            browsing.groups.map((group) => (
-              <section key={group.category.id}>
-                <h2 className="text-lg font-semibold">
-                  {group.category.name}{" "}
-                  <span className="text-muted-foreground">
-                    ({group.activeCount})
-                  </span>
-                </h2>
-                <Rows recipes={group.recipes} href={hrefFor} open={navigate} />
-              </section>
-            ))
+            <div className="gap-4 lg:columns-2">
+              {browsing.groups.map((group) => (
+                <section
+                  key={group.category.id}
+                  className="bg-card border-border rounded-panel mb-4 break-inside-avoid overflow-hidden border shadow-xs"
+                >
+                  <h2 className="border-border flex items-center justify-between border-b px-4 py-3 text-sm font-semibold">
+                    <span>
+                      {group.category.name}{" "}
+                      <span className="text-muted-foreground font-normal">
+                        ({group.activeCount})
+                      </span>
+                    </span>
+                  </h2>
+                  <Rows
+                    recipes={group.recipes}
+                    href={hrefFor}
+                    open={navigate}
+                  />
+                </section>
+              ))}
+            </div>
           )}
         </>
       ) : null}

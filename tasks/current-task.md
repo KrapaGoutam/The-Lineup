@@ -1,3 +1,19 @@
+# V2.0.16 Phase 4E - Bar Inventory, Cooler, Bar Recipes (2026-01-01)
+
+Branch feature/v2-0-16-p4e-bar-operations. See docs/STATUS.md.
+
+- [x] Columns panel (presets, Apply/Cancel, Save as My Saved View), compact default, action bar, More filters
+- [x] Cooler outside front + inside restyle, no hard-coded temperature, stock-safe placement tests
+- [x] Recipes library restyle (detail already View I)
+- [x] Unit, e2e (all 3 projects), screenshots, perf/bundle
+- [ ] Push, PR into feature/v2-0-16-revamp, CI, Preview DEV-only check, conditional merge
+
+## Current State & Next Step
+
+All code committed locally. Next: push, open PR, wait for CI, verify Preview, merge if conditions hold. Phase 4F not started.
+
+---
+
 # V2.0.16 Phase 4D - Staff Kiosk and Kiosk Management (2026-12-31)
 
 Branch feature/v2-0-16-p4d-kiosk. See docs/STATUS.md.

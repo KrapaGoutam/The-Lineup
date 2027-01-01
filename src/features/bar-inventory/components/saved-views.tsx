@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useImperativeHandle, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -31,6 +31,9 @@ export type SavedViewsBinding = {
   showArchived: boolean;
   setShowArchived: (show: boolean) => void;
 };
+/** Lets the Columns panel open the Save View dialog with parts preselected. */
+export type SavedViewsHandle = { openSave: (owns: ViewPart[]) => void };
+
 export function SavedViews({
   binding,
   state,
@@ -38,6 +41,8 @@ export function SavedViews({
   columns,
   onState,
   onLayout,
+  defaultLayout,
+  apiRef,
 }: {
   binding: SavedViewsBinding;
   state: TableState;
@@ -45,6 +50,9 @@ export function SavedViews({
   columns: Pick<ColumnSpec<unknown>, "id" | "type">[];
   onState: (state: TableState) => void;
   onLayout: (layout: ColumnLayout) => void;
+  /** The standard column layout that "Reset to standard Inventory" restores. */
+  defaultLayout?: ColumnLayout;
+  apiRef?: Ref<SavedViewsHandle>;
 }) {
   const [current, setCurrent] = useState(() =>
     typeof window !== "undefined" &&
@@ -59,6 +67,9 @@ export function SavedViews({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const selected = binding.views.find((v) => v.id === current);
+  useImperativeHandle(apiRef, () => ({
+    openSave: (parts: ViewPart[]) => open("create", false, parts),
+  }));
   function apply(view: SavedView) {
     const payload = readViewPayload(view.payload, columns);
     if (!payload) {
@@ -77,7 +88,11 @@ export function SavedViews({
     setCurrent(view.id);
     setError(null);
   }
-  function open(mode: "create" | "rename", copy = false) {
+  function open(
+    mode: "create" | "rename",
+    copy = false,
+    preselect?: ViewPart[],
+  ) {
     setDialog(mode);
     setName(
       mode === "rename"
@@ -86,7 +101,7 @@ export function SavedViews({
           ? `${selected?.name ?? "View"} copy`
           : "",
     );
-    setOwns([...VIEW_PARTS]);
+    setOwns(preselect ? [...preselect] : [...VIEW_PARTS]);
     setMakeDefault(mode === "rename" ? (selected?.isDefault ?? false) : false);
     setError(null);
   }
@@ -227,7 +242,9 @@ export function SavedViews({
         variant="ghost"
         onClick={() => {
           onState({ search: "", filters: {}, sort: [] });
-          onLayout({ hidden: [], order: columns.map((c) => c.id) });
+          onLayout(
+            defaultLayout ?? { hidden: [], order: columns.map((c) => c.id) },
+          );
           binding.setShowArchived(false);
           setCurrent("");
           setError(null);

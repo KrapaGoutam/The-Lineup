@@ -85,7 +85,13 @@ async function inventoryNames(page: Page): Promise<string[]> {
     .locator("tbody tr")
     .evaluateAll((rows) =>
       rows.map(
-        (row) => row.querySelectorAll("td")[1]?.textContent?.trim() ?? "",
+        (row) =>
+          (
+            row
+              .querySelectorAll("td")[1]
+              ?.querySelector("[data-product-name]") ??
+            row.querySelectorAll("td")[1]
+          )?.textContent?.trim() ?? "",
       ),
     );
 }
