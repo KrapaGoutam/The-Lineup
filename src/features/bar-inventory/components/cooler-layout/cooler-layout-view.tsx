@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   Boxes,
+  ChevronLeft,
   Edit2,
   FolderPlus,
   GripVertical,
@@ -30,7 +31,6 @@ import {
   type BranchStorageOverview,
   type CatalogSnapshot,
   type ProductView,
-  type StorageAreaKind,
   type StorageAreaView,
   type StoragePlacementView,
   type StorageShelfView,
@@ -46,6 +46,8 @@ import { AllBranchesOverview } from "./all-branches-overview";
 import { StorageAreaDialog } from "./storage-area-dialog";
 import { StorageShelfDialog } from "./storage-shelf-dialog";
 import { PlacementMoveDialog } from "./placement-move-dialog";
+import { AreaFront, BottleIcon, buildFrontShelves } from "./cooler-front";
+import { bottleGlyphFor } from "./bottle-glyph";
 
 type OverviewResult =
   | { ok: true; data: BranchStorageOverview }
@@ -129,21 +131,6 @@ function getShelfSlots(placements: StoragePlacementView[]): ShelfSlot[] {
   return slots;
 }
 
-function getAreaClimateBadge(kind: StorageAreaKind): string {
-  switch (kind) {
-    case "cooler":
-      return "36°F · Commercial Cooler";
-    case "freezer":
-      return "0°F · Commercial Freezer";
-    case "back_bar":
-      return "Ambient · Back Bar Display";
-    case "dry_storage":
-      return "Ambient · Dry Storage";
-    default:
-      return "Physical Rack Layout";
-  }
-}
-
 export function CoolerLayoutView({
   snapshot,
   locationId,
@@ -155,6 +142,7 @@ export function CoolerLayoutView({
   const [branchScope, setBranchScope] = useState<"current" | "all">("current");
   const [selectedAreaId, setSelectedAreaId] = useState<string>(ALL_AREAS);
   const [searchQuery, setSearchQuery] = useState("");
+  const [featuredAreaId, setFeaturedAreaId] = useState<string | null>(null);
 
   // The all-branches overview (read-only), loaded on demand.
   const [overview, setOverview] = useState<{
@@ -610,6 +598,15 @@ export function CoolerLayoutView({
   }
 
   const activeArea = activeAreas.find((a) => a.id === selectedAreaId);
+  // The outside view features one area's front; the rest are listed beside it.
+  const featuredArea =
+    activeAreas.find((a) => a.id === featuredAreaId) ?? activeAreas[0] ?? null;
+  // Total units on hand + backup at this branch. Placement never changes it.
+  const branchStockUnits = activeProducts.reduce((sum, product) => {
+    const stock = stockMap.get(product.id);
+    return sum + (stock ? stock.onHand + stock.backup : 0);
+  }, 0);
+  const sideAreas = activeAreas.filter((a) => a.id !== featuredArea?.id);
   const branchLabel = locationName?.trim() || "This branch";
   const showingCurrent = branchScope === "current";
 
@@ -756,105 +753,141 @@ export function CoolerLayoutView({
         )
       ) : null}
 
-      {/* 2A. ALL STORAGE AREAS OVERVIEW */}
+      {/* 2A. OUTSIDE VIEW: the featured area's front, the other areas, unassigned */}
       {showingCurrent && selectedAreaId === ALL_AREAS && (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {activeAreas.map((area) => {
-              const shelves = shelvesByArea.get(area.id) ?? [];
-              const placements = allPlacements.filter(
-                (p) => p.storageAreaId === area.id,
-              );
-              return (
-                <Card
-                  key={area.id}
-                  className="hover:border-primary/50 flex flex-col transition hover:shadow-sm"
-                >
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-base font-semibold">{area.name}</h3>
-                      <Badge tone="neutral" className="text-xs">
-                        {STORAGE_AREA_KIND_LABELS[area.kind]}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex flex-1 flex-col justify-between pt-0">
-                    <div className="text-muted-foreground space-y-1.5 text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <Layers className="size-3.5" aria-hidden="true" />
-                        <span>
+          <div
+            className={
+              featuredArea
+                ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+                : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            }
+          >
+            {featuredArea ? (
+              <AreaFront
+                area={featuredArea}
+                shelves={buildFrontShelves(
+                  shelvesByArea.get(featuredArea.id) ?? [],
+                  placementsByShelf,
+                  productMap,
+                  (product) =>
+                    product.categoryId
+                      ? (categoryMap.get(product.categoryId) ?? null)
+                      : null,
+                )}
+                placedCount={
+                  allPlacements.filter(
+                    (p) => p.storageAreaId === featuredArea.id,
+                  ).length
+                }
+                onOpen={() => setSelectedAreaId(featuredArea.id)}
+                onEdit={() => handleOpenEditArea(featuredArea)}
+              />
+            ) : null}
+
+            <div className="flex flex-col gap-3">
+              {sideAreas.map((area) => {
+                const shelves = shelvesByArea.get(area.id) ?? [];
+                const placements = allPlacements.filter(
+                  (p) => p.storageAreaId === area.id,
+                );
+                return (
+                  <Card
+                    key={area.id}
+                    className="hover:border-primary/50 flex flex-col transition hover:shadow-sm"
+                  >
+                    <CardHeader className="pb-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-base font-semibold">{area.name}</h3>
+                        <Badge tone="neutral" className="text-xs">
+                          {STORAGE_AREA_KIND_LABELS[area.kind]}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-3 pt-0">
+                      <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        <span className="flex items-center gap-1.5">
+                          <Layers className="size-3.5" aria-hidden="true" />
                           {shelves.length}{" "}
                           {shelves.length === 1 ? "shelf" : "shelves"}
                         </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Boxes className="size-3.5" aria-hidden="true" />
-                        <span>
+                        <span className="flex items-center gap-1.5">
+                          <Boxes className="size-3.5" aria-hidden="true" />
                           {placements.length} placed{" "}
                           {placements.length === 1 ? "item" : "items"}
                         </span>
                       </div>
-                    </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenEditArea(area)}
+                            className="text-muted-foreground min-h-9 px-2 text-xs"
+                            aria-label={`Edit ${area.name}`}
+                          >
+                            <Edit2 className="mr-1 size-3" />
+                            Edit
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setFeaturedAreaId(area.id)}
+                            className="text-muted-foreground min-h-9 px-2 text-xs"
+                            aria-label={`Show ${area.name} front`}
+                          >
+                            Show front
+                          </Button>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setSelectedAreaId(area.id)}
+                          aria-label={`View Rack: ${area.name}`}
+                          className="min-h-9 gap-1 px-3 text-xs"
+                        >
+                          <span>View Rack</span>
+                          <MoveRight className="size-3" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
 
-                    <div className="mt-4 flex items-center justify-between gap-2 border-t pt-3">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleOpenEditArea(area)}
-                        className="text-muted-foreground min-h-9 px-2 text-xs"
-                      >
-                        <Edit2 className="mr-1 size-3" />
-                        Edit
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setSelectedAreaId(area.id)}
-                        className="min-h-9 gap-1 px-3 text-xs"
-                      >
-                        <span>View Rack</span>
-                        <MoveRight className="size-3" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-
-            <Card className="bg-muted/20 hover:border-primary/50 flex flex-col border-dashed">
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-semibold">
-                    Unassigned Storage
-                  </h3>
-                  <Badge tone="neutral" className="text-xs">
-                    {unassignedProducts.length + archivedOnlyProducts.length}{" "}
-                    items
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col justify-between pt-0">
-                <p className="text-muted-foreground text-xs">
-                  Catalog products with no physical placement in an active
-                  storage area at this branch
-                  {archivedOnlyProducts.length > 0
-                    ? ` (${archivedOnlyProducts.length} only in archived storage)`
-                    : ""}
-                  .
-                </p>
-                <div className="mt-4 flex items-center justify-end border-t pt-3">
+              <Card className="bg-muted/20 hover:border-primary/50 flex flex-col border-dashed">
+                <CardHeader className="pb-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-base font-semibold">
+                      Unassigned Storage
+                    </h3>
+                    <Badge tone="neutral" className="text-xs">
+                      {unassignedProducts.length + archivedOnlyProducts.length}{" "}
+                      items
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3 pt-0">
+                  <p className="text-muted-foreground text-xs">
+                    Catalog products with no physical placement in an active
+                    storage area at this branch
+                    {archivedOnlyProducts.length > 0
+                      ? ` (${archivedOnlyProducts.length} only in archived storage)`
+                      : ""}
+                    .
+                  </p>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setSelectedAreaId(UNASSIGNED)}
-                    className="min-h-9 gap-1 px-3 text-xs"
+                    className="min-h-9 w-full gap-1 px-3 text-xs"
                   >
                     <span>Manage Unassigned</span>
                     <MoveRight className="size-3" />
                   </Button>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </div>
           </div>
 
           {activeAreas.length === 0 && (
@@ -879,29 +912,32 @@ export function CoolerLayoutView({
         </div>
       )}
 
-      {/* 2B. SPECIFIC STORAGE AREA SHELF LAYOUT */}
+      {/* 2B. INSIDE VIEW: one storage area's shelves and slots */}
       {showingCurrent &&
         selectedAreaId !== ALL_AREAS &&
         selectedAreaId !== UNASSIGNED &&
         selectedAreaId !== ARCHIVED &&
         activeArea && (
-          <div className="space-y-6">
-            <div className="bg-card border-border flex flex-wrap items-center justify-between gap-4 rounded-xl border-2 p-4 shadow-xs">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-semibold tracking-tight">
-                    {activeArea.name}
-                  </h2>
-                  <Badge tone="neutral">
-                    {STORAGE_AREA_KIND_LABELS[activeArea.kind]}
-                  </Badge>
-                  <Badge tone="neutral" className="text-xs font-normal">
-                    {getAreaClimateBadge(activeArea.kind)}
-                  </Badge>
-                </div>
-                <p className="text-muted-foreground mt-1 text-xs">
-                  Physical cooler layout — shelves ordered top to bottom.
-                  Placement is for organization only; each product&apos;s stock
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedAreaId(ALL_AREAS)}
+                  className="min-h-9 gap-1 text-xs"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                  Outside
+                </Button>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  {activeArea.name}
+                </h2>
+                <Badge tone="neutral">
+                  {STORAGE_AREA_KIND_LABELS[activeArea.kind]}
+                </Badge>
+                <p className="text-muted-foreground text-xs">
+                  Placement is for organization only. Each product&apos;s stock
                   is counted once, for the whole branch.
                 </p>
               </div>
@@ -936,288 +972,383 @@ export function CoolerLayoutView({
               </div>
             </div>
 
-            <div className="space-y-6">
-              {(() => {
-                const areaShelves = shelvesByArea.get(activeArea.id) ?? [];
-                return areaShelves.map((shelf, shelfIndex) => {
-                  const placements = placementsByShelf.get(shelf.id) ?? [];
-                  const slots = getShelfSlots(placements);
-                  return (
-                    <div
-                      key={shelf.id}
-                      className="border-muted/80 bg-muted/10 rounded-lg border-2 p-4 shadow-sm"
-                    >
-                      <div className="border-muted flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-foreground text-sm font-semibold">
-                            {shelf.name}
-                          </h3>
-                          {shelf.sectionName && (
-                            <Badge tone="neutral" className="text-xs">
-                              {shelf.sectionName}
-                            </Badge>
-                          )}
-                          <span className="text-muted-foreground text-xs">
-                            ({placements.length}{" "}
-                            {placements.length === 1 ? "placed" : "placed"},{" "}
-                            {slots.length} slots)
-                          </span>
+            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+              <div
+                data-testid="cooler-inside"
+                className="space-y-4 rounded-[1.75rem] border-[6px] border-slate-400/70 bg-slate-200/50 p-4 shadow-md dark:border-slate-600 dark:bg-slate-900/40"
+              >
+                {(() => {
+                  const areaShelves = shelvesByArea.get(activeArea.id) ?? [];
+                  return areaShelves.map((shelf, shelfIndex) => {
+                    const placements = placementsByShelf.get(shelf.id) ?? [];
+                    const slots = getShelfSlots(placements);
+                    return (
+                      <div key={shelf.id} className="rounded-lg">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-foreground text-sm font-semibold">
+                              {shelf.name}
+                            </h3>
+                            {shelf.sectionName && (
+                              <Badge tone="neutral" className="text-xs">
+                                {shelf.sectionName}
+                              </Badge>
+                            )}
+                            <span className="text-muted-foreground text-xs">
+                              ({placements.length} placed, {slots.length} slots)
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              onClick={() => void handleMoveShelf(shelf, "up")}
+                              disabled={shelfIndex === 0}
+                              aria-label={`Move shelf ${shelf.name} up`}
+                              className="size-9"
+                              title="Move shelf up (top-to-bottom reorder)"
+                            >
+                              <ArrowUp className="size-3.5" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              onClick={() =>
+                                void handleMoveShelf(shelf, "down")
+                              }
+                              disabled={shelfIndex === areaShelves.length - 1}
+                              aria-label={`Move shelf ${shelf.name} down`}
+                              className="size-9"
+                              title="Move shelf down (top-to-bottom reorder)"
+                            >
+                              <ArrowDown className="size-3.5" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handlePlaceProductOnShelf(shelf)}
+                              className="min-h-9 px-3 text-xs"
+                            >
+                              <Plus className="mr-1 size-3" />
+                              Place Item
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenEditShelf(shelf)}
+                              aria-label={`Edit shelf ${shelf.name}`}
+                              className="min-h-9 px-3 text-xs"
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDeleteShelf(shelf)}
+                              aria-label={`Delete shelf ${shelf.name}`}
+                              className="text-destructive hover:text-destructive min-h-9 px-3 text-xs"
+                            >
+                              Delete
+                            </Button>
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => void handleMoveShelf(shelf, "up")}
-                            disabled={shelfIndex === 0}
-                            aria-label={`Move shelf ${shelf.name} up`}
-                            className="text-muted-foreground size-9 p-0"
-                            title="Move shelf up (top-to-bottom reorder)"
-                          >
-                            <ArrowUp className="size-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => void handleMoveShelf(shelf, "down")}
-                            disabled={shelfIndex === areaShelves.length - 1}
-                            aria-label={`Move shelf ${shelf.name} down`}
-                            className="text-muted-foreground size-9 p-0"
-                            title="Move shelf down (top-to-bottom reorder)"
-                          >
-                            <ArrowDown className="size-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handlePlaceProductOnShelf(shelf)}
-                            className="min-h-9 px-2 text-xs"
-                          >
-                            <Plus className="mr-1 size-3" />
-                            Place Item
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleOpenEditShelf(shelf)}
-                            aria-label={`Edit shelf ${shelf.name}`}
-                            className="text-muted-foreground size-9 p-0"
-                          >
-                            <Edit2 className="size-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteShelf(shelf)}
-                            aria-label={`Delete shelf ${shelf.name}`}
-                            className="text-destructive hover:text-destructive size-9 p-0"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        </div>
-                      </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          {slots.map((slot) => {
+                            if (slot.kind === "occupied") {
+                              const placement = slot.placement;
+                              const product = productMap.get(
+                                placement.productId,
+                              );
+                              if (!product) return null;
+                              const vendor =
+                                vendorMap.get(product.vendorId) ?? "—";
+                              const stockInfo = getProductStatus(product.id);
+                              const matches = matchesSearch(
+                                product,
+                                placement.slotLabel,
+                              );
+                              const isDragged =
+                                draggedPlacement?.id === placement.id;
+                              const glyph = bottleGlyphFor(
+                                product,
+                                product.categoryId
+                                  ? (categoryMap.get(product.categoryId) ??
+                                      null)
+                                  : null,
+                              );
 
-                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                        {slots.map((slot) => {
-                          if (slot.kind === "occupied") {
-                            const placement = slot.placement;
-                            const product = productMap.get(placement.productId);
-                            if (!product) return null;
-                            const vendor =
-                              vendorMap.get(product.vendorId) ?? "—";
-                            const stockInfo = getProductStatus(product.id);
-                            const matches = matchesSearch(
-                              product,
-                              placement.slotLabel,
-                            );
-                            const isDragged =
-                              draggedPlacement?.id === placement.id;
+                              return (
+                                <div
+                                  key={placement.id}
+                                  data-testid="placement-tile"
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.setData(
+                                      "text/plain",
+                                      placement.id,
+                                    );
+                                    setDraggedPlacement(placement);
+                                  }}
+                                  onDragEnd={() => {
+                                    setDraggedPlacement(null);
+                                    setDragOverSlot(null);
+                                  }}
+                                  className={`bg-card hover:border-primary/70 relative flex cursor-grab flex-col gap-2 rounded-xl border p-3 shadow-xs transition hover:shadow-sm active:cursor-grabbing ${
+                                    matches ? "" : "opacity-35"
+                                  } ${isDragged ? "ring-primary/40 border-primary opacity-50 ring-2" : ""}`}
+                                >
+                                  <div className="flex items-start gap-3">
+                                    <span className="mt-0.5 flex h-[4.5rem] w-8 shrink-0 items-end justify-center">
+                                      <BottleIcon item={glyph} />
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center justify-between gap-1">
+                                        <Badge
+                                          tone="neutral"
+                                          className="font-mono text-[11px] font-bold"
+                                        >
+                                          {placement.slotLabel ||
+                                            (placement.slotNumber !== null
+                                              ? `#${placement.slotNumber}`
+                                              : `Slot ${slot.slotNumber}`)}
+                                        </Badge>
+                                        <GripVertical
+                                          className="text-muted-foreground/50 size-3.5 shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onSelectProduct(product.id)
+                                        }
+                                        className="min-h-11 w-full py-1 text-left hover:underline focus-visible:ring-2 focus-visible:outline-hidden"
+                                        title="Open this product to view and edit counts and details"
+                                      >
+                                        <span className="text-foreground line-clamp-2 block text-sm font-semibold">
+                                          {product.name}
+                                        </span>
+                                        <span className="text-muted-foreground mt-0.5 block text-[11px]">
+                                          {product.size
+                                            ? `${product.size} · `
+                                            : ""}
+                                          {vendor}
+                                        </span>
+                                      </button>
+                                    </div>
+                                  </div>
 
+                                  <div className="border-border/60 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="text-foreground text-xs font-semibold">
+                                        {formatQuantity(stockInfo.onHand)} on
+                                        hand
+                                        {stockInfo.backup > 0
+                                          ? ` · ${formatQuantity(stockInfo.backup)} backup`
+                                          : ""}
+                                      </span>
+                                      <StatusBadge status={stockInfo.status} />
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                          handleMovePlacement(placement)
+                                        }
+                                        aria-label={`Move ${product.name}`}
+                                        className="min-h-9 gap-1 px-2.5 text-xs"
+                                        title="Move placement (choose where it sits; never changes stock)"
+                                      >
+                                        <Edit2
+                                          className="size-3.5"
+                                          aria-hidden="true"
+                                        />
+                                        Move
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() =>
+                                          handleRemovePlacement(placement)
+                                        }
+                                        aria-label={`Remove ${product.name} from shelf`}
+                                        className="text-destructive/80 hover:text-destructive size-9 p-0"
+                                        title="Remove from shelf"
+                                      >
+                                        <Trash2 className="size-3.5" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            }
+
+                            // Empty slot
+                            const isOver =
+                              dragOverSlot?.shelfId === shelf.id &&
+                              dragOverSlot?.slotNumber === slot.slotNumber;
                             return (
                               <div
-                                key={placement.id}
-                                data-testid="placement-tile"
-                                draggable
-                                onDragStart={(e) => {
-                                  e.dataTransfer.setData(
-                                    "text/plain",
-                                    placement.id,
-                                  );
-                                  setDraggedPlacement(placement);
+                                key={`empty-slot-${shelf.id}-${slot.slotNumber}`}
+                                data-testid="empty-slot-tile"
+                                onDragOver={(e) => {
+                                  e.preventDefault();
+                                  e.dataTransfer.dropEffect = "move";
+                                  setDragOverSlot({
+                                    shelfId: shelf.id,
+                                    slotNumber: slot.slotNumber,
+                                  });
                                 }}
-                                onDragEnd={() => {
-                                  setDraggedPlacement(null);
+                                onDragLeave={() => {
                                   setDragOverSlot(null);
                                 }}
-                                className={`bg-card hover:border-primary/70 relative flex cursor-grab flex-col justify-between rounded-md border p-3 shadow-xs transition hover:shadow-sm active:cursor-grabbing ${
-                                  matches ? "" : "opacity-35"
-                                } ${isDragged ? "ring-primary/40 border-primary opacity-50 ring-2" : ""}`}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  void handleDropOnSlot(shelf, slot.slotNumber);
+                                }}
+                                className={`flex min-h-[8.5rem] flex-col items-center justify-between rounded-xl border-2 border-dashed p-3 text-center transition ${
+                                  isOver
+                                    ? "border-primary bg-primary/10 ring-primary/30 ring-2"
+                                    : "border-muted-foreground/30 hover:border-primary/50 hover:bg-card/60 bg-card/30"
+                                }`}
                               >
-                                <div className="flex items-center justify-between gap-1 pb-1.5">
-                                  <div className="flex items-center gap-1">
-                                    <GripVertical
-                                      className="text-muted-foreground/50 size-3 shrink-0"
-                                      aria-hidden="true"
-                                    />
-                                    <Badge
-                                      tone="neutral"
-                                      className="font-mono text-[11px] font-bold"
-                                    >
-                                      {placement.slotLabel ||
-                                        (placement.slotNumber !== null
-                                          ? `#${placement.slotNumber}`
-                                          : `Slot ${slot.slotNumber}`)}
-                                    </Badge>
-                                  </div>
-                                  <StatusBadge status={stockInfo.status} />
+                                <div className="flex w-full items-center justify-between pb-1">
+                                  <Badge
+                                    tone="neutral"
+                                    className="text-muted-foreground font-mono text-[10px]"
+                                  >
+                                    Slot {slot.slotNumber}
+                                  </Badge>
+                                  <span className="text-muted-foreground/70 text-[10px] font-semibold tracking-wider uppercase">
+                                    Empty
+                                  </span>
                                 </div>
 
                                 <button
                                   type="button"
-                                  onClick={() => onSelectProduct(product.id)}
-                                  className="min-h-11 py-1 text-left hover:underline focus-visible:ring-2 focus-visible:outline-hidden"
-                                  title="Open this product to view and edit counts and details"
+                                  onClick={() =>
+                                    handlePlaceAtSlot(shelf, slot.slotNumber)
+                                  }
+                                  aria-label={`Place product in ${shelf.name} slot ${slot.slotNumber}`}
+                                  className="text-muted-foreground hover:text-primary hover:bg-muted/40 flex min-h-[44px] w-full flex-col items-center justify-center gap-1 rounded-md p-2 transition"
                                 >
-                                  <div className="text-foreground line-clamp-2 text-xs font-medium">
-                                    {product.name}
-                                  </div>
-                                  <div className="text-muted-foreground mt-0.5 text-[11px]">
-                                    {product.size ? `${product.size} · ` : ""}
-                                    {vendor}
-                                  </div>
+                                  <Plus className="text-muted-foreground/80 size-5" />
+                                  <span className="text-xs font-medium">
+                                    Place Product
+                                  </span>
                                 </button>
 
-                                <div className="border-muted/50 mt-2 flex items-center justify-between border-t pt-2 text-[11px]">
-                                  <div className="text-foreground font-semibold">
-                                    {formatQuantity(stockInfo.onHand)} on hand
-                                    {stockInfo.backup > 0
-                                      ? ` · ${formatQuantity(stockInfo.backup)} bkp`
-                                      : ""}
-                                  </div>
-                                  <div className="flex items-center gap-0.5">
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() =>
-                                        handleMovePlacement(placement)
-                                      }
-                                      aria-label={`Move ${product.name}`}
-                                      className="text-muted-foreground hover:text-foreground size-9 p-0"
-                                      title="Move / reassign position"
-                                    >
-                                      <Edit2 className="size-3.5" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() =>
-                                        handleRemovePlacement(placement)
-                                      }
-                                      aria-label={`Remove ${product.name} from shelf`}
-                                      className="text-destructive/80 hover:text-destructive size-9 p-0"
-                                      title="Remove from shelf"
-                                    >
-                                      <Trash2 className="size-3.5" />
-                                    </Button>
-                                  </div>
+                                <div className="text-muted-foreground/70 w-full text-center text-[10px]">
+                                  or drop a bottle here
                                 </div>
                               </div>
                             );
-                          }
+                          })}
+                        </div>
 
-                          // Empty slot
-                          const isOver =
-                            dragOverSlot?.shelfId === shelf.id &&
-                            dragOverSlot?.slotNumber === slot.slotNumber;
-                          return (
-                            <div
-                              key={`empty-slot-${shelf.id}-${slot.slotNumber}`}
-                              data-testid="empty-slot-tile"
-                              onDragOver={(e) => {
-                                e.preventDefault();
-                                e.dataTransfer.dropEffect = "move";
-                                setDragOverSlot({
-                                  shelfId: shelf.id,
-                                  slotNumber: slot.slotNumber,
-                                });
-                              }}
-                              onDragLeave={() => {
-                                setDragOverSlot(null);
-                              }}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                void handleDropOnSlot(shelf, slot.slotNumber);
-                              }}
-                              className={`flex min-h-[140px] flex-col items-center justify-between rounded-md border-2 border-dashed p-3 text-center transition ${
-                                isOver
-                                  ? "border-primary bg-primary/10 ring-primary/30 ring-2"
-                                  : "border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/30 bg-muted/5"
-                              }`}
-                            >
-                              <div className="flex w-full items-center justify-between pb-1.5">
-                                <Badge
-                                  tone="neutral"
-                                  className="text-muted-foreground font-mono text-[10px]"
-                                >
-                                  Slot {slot.slotNumber}
-                                </Badge>
-                                <span className="text-muted-foreground/70 text-[10px] font-semibold tracking-wider uppercase">
-                                  Empty
-                                </span>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handlePlaceAtSlot(shelf, slot.slotNumber)
-                                }
-                                aria-label={`Place product in ${shelf.name} slot ${slot.slotNumber}`}
-                                className="text-muted-foreground hover:text-primary hover:bg-muted/40 flex min-h-[44px] w-full flex-col items-center justify-center gap-1.5 rounded-md p-2 transition"
-                              >
-                                <Plus className="text-muted-foreground/80 size-5" />
-                                <span className="text-xs font-medium">
-                                  Place Product
-                                </span>
-                              </button>
-
-                              <div className="text-muted-foreground/60 border-muted/30 w-full border-t pt-1.5 text-center text-[10px]">
-                                Drop bottle here
-                              </div>
-                            </div>
-                          );
-                        })}
+                        {/* Physical shelf rail */}
+                        <div
+                          className="mt-3 h-2.5 w-full rounded-sm border-t border-slate-400/30 bg-gradient-to-r from-slate-400 via-slate-300 to-slate-400 shadow-xs dark:border-slate-500/30 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700"
+                          aria-hidden="true"
+                        />
                       </div>
+                    );
+                  });
+                })()}
 
-                      {/* Physical shelf bottom rail */}
-                      <div
-                        className="mt-4 h-2.5 w-full rounded-sm border-t border-slate-400/30 bg-gradient-to-r from-slate-300 via-slate-100 to-slate-300 shadow-xs dark:border-slate-500/30 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700"
-                        aria-hidden="true"
-                      />
+                {(shelvesByArea.get(activeArea.id) ?? []).length === 0 && (
+                  <div className="bg-card/60 rounded-lg border border-dashed p-8 text-center">
+                    <Layers className="text-muted-foreground mx-auto size-10" />
+                    <h3 className="mt-3 text-sm font-semibold">
+                      No shelves in this area
+                    </h3>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      Add top, middle, or bottom shelves to organize your
+                      products.
+                    </p>
+                    <Button
+                      size="sm"
+                      onClick={() => handleOpenAddShelf(activeArea.id)}
+                      className="mt-4 gap-1.5"
+                    >
+                      <Plus className="size-4" />
+                      <span>Add First Shelf</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <aside
+                aria-label="Unassigned products and branch stock"
+                className="space-y-3"
+              >
+                <div className="bg-card rounded-xl border">
+                  <div className="flex items-center justify-between px-4 py-3">
+                    <h4 className="text-sm font-semibold">Unassigned</h4>
+                    <span className="text-muted-foreground text-xs">
+                      {unassignedProducts.length}
+                    </span>
+                  </div>
+                  <ul className="divide-border divide-y border-t">
+                    {filteredUnassigned.slice(0, 6).map((product) => {
+                      const stock = getProductStatus(product.id);
+                      return (
+                        <li
+                          key={product.id}
+                          className="flex items-center justify-between gap-2 px-4 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">
+                              {product.name}
+                            </p>
+                            <p className="text-muted-foreground text-xs">
+                              {formatQuantity(stock.onHand + stock.backup)} in
+                              stock
+                            </p>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleAssignProduct(product)}
+                            aria-label={`Place ${product.name} on a shelf`}
+                            className="min-h-9 shrink-0 text-xs"
+                          >
+                            Place on shelf
+                          </Button>
+                        </li>
+                      );
+                    })}
+                    {filteredUnassigned.length === 0 ? (
+                      <li className="text-muted-foreground px-4 py-3 text-xs">
+                        Every product has a physical placement.
+                      </li>
+                    ) : null}
+                  </ul>
+                  {filteredUnassigned.length > 6 ? (
+                    <div className="border-t p-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full text-xs"
+                        onClick={() => setSelectedAreaId(UNASSIGNED)}
+                      >
+                        Manage all {filteredUnassigned.length} unassigned
+                      </Button>
                     </div>
-                  );
-                });
-              })()}
-
-              {(shelvesByArea.get(activeArea.id) ?? []).length === 0 && (
-                <div className="rounded-lg border border-dashed p-8 text-center">
-                  <Layers className="text-muted-foreground mx-auto size-10" />
-                  <h3 className="mt-3 text-sm font-semibold">
-                    No shelves in this area
-                  </h3>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Add top, middle, or bottom shelves to organize your
-                    products.
-                  </p>
-                  <Button
-                    size="sm"
-                    onClick={() => handleOpenAddShelf(activeArea.id)}
-                    className="mt-4 gap-1.5"
-                  >
-                    <Plus className="size-4" />
-                    <span>Add First Shelf</span>
-                  </Button>
+                  ) : null}
                 </div>
-              )}
+                <p
+                  role="note"
+                  className="rounded-xl bg-emerald-600/10 px-4 py-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
+                >
+                  Branch stock total: {formatQuantity(branchStockUnits)} units.
+                  <br />
+                  Moving bottles never changes this number.
+                </p>
+              </aside>
             </div>
           </div>
         )}

@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  Columns3,
   Filter,
   SlidersHorizontal,
   X,
@@ -21,7 +20,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -53,11 +52,22 @@ import {
   type ViewPayload,
   type ColumnLayout,
 } from "../../domain/saved-views";
-import { SavedViews, type SavedViewsBinding } from "../saved-views";
+import {
+  SavedViews,
+  type SavedViewsBinding,
+  type SavedViewsHandle,
+} from "../saved-views";
+import {
+  layoutFromPreset,
+  PINNED_COLUMN_IDS,
+  pinFirst,
+  type ColumnPreset,
+} from "../../domain/column-presets";
+import { ColumnsPanel } from "./columns-panel";
 export const TableProfileContext = createContext<string | null>(null);
 
 export type TableColumn<Row> = ColumnSpec<Row> & {
-  render: (row: Row) => ReactNode;
+  render: (row: Row, ctx: { hidden: readonly string[] }) => ReactNode;
   headerRender?: () => ReactNode;
   align?: "right";
   /** Hidden on tablets (md..lg); its filter stays reachable in the Filters sheet. */
@@ -97,6 +107,12 @@ type Props<Row> = {
   emptyAction?: ReactNode;
   toolbarExtras?: ReactNode;
   savedViews?: SavedViewsBinding;
+  /**
+   * Columns shown for a person with no stored layout (the standard view).
+   * Omitted: every column is shown. Pinned columns are always shown.
+   */
+  defaultShown?: readonly string[];
+  columnPresets?: readonly ColumnPreset[];
   toolbarState?: (
     state: TableState,
     onChange: (state: TableState) => void,
@@ -114,6 +130,8 @@ const SLUG_PARAM = "bi.org";
 const NO_COLUMNS: never[] = [];
 const NO_SORT: SortKey[] = [];
 const NO_PRESETS: SortPreset[] = [];
+const NO_COLUMN_PRESETS: ColumnPreset[] = [];
+const NO_IDS: string[] = [];
 
 /**
  * Drops table state that belongs to another organization (a shared or stale
@@ -316,6 +334,8 @@ function TableBody<Row>({
   emptyAction,
   toolbarExtras,
   savedViews,
+  defaultShown,
+  columnPresets = NO_COLUMN_PRESETS,
   toolbarState,
   storageKey,
   onVisibleRows,
@@ -345,48 +365,54 @@ function TableBody<Row>({
     initialView,
   );
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [layout, setLayout] = useState<ColumnLayout>(() => {
-    try {
-      return normalizeLayout(
-        columns.map((c) => c.id),
-        {
-          ...(JSON.parse(window.localStorage.getItem(storageKey) ?? "{}") ??
-            {}),
-          ...(initialView?.owns.includes("hidden")
-            ? { hidden: initialView.state.hidden }
-            : {}),
-          ...(initialView?.owns.includes("order")
-            ? { order: initialView.state.order }
-            : {}),
-        },
-        columns
-          .filter((c) => c.locked || c.id === "name" || c.id === "selection")
-          .map((c) => c.id),
-      );
-    } catch {
-      return normalizeLayout(
-        columns.map((c) => c.id),
-        {
-          ...(initialView?.owns.includes("hidden")
-            ? { hidden: initialView.state.hidden }
-            : {}),
-          ...(initialView?.owns.includes("order")
-            ? { order: initialView.state.order }
-            : {}),
-        },
-        columns
-          .filter((c) => c.locked || c.id === "name" || c.id === "selection")
-          .map((c) => c.id),
-      );
-    }
-  });
-  const normalized = normalizeLayout(
-    columns.map((c) => c.id),
-    layout,
-    columns
-      .filter((c) => c.locked || c.id === "name" || c.id === "selection")
-      .map((c) => c.id),
+  const allIds = columns.map((c) => c.id);
+  const idKey = allIds.join("|");
+  // The redesigned Inventory table pins the checkbox and product name to the
+  // start; other tables keep their own column order.
+  const pinned = defaultShown ? PINNED_COLUMN_IDS : NO_IDS;
+  const lockedIds = columns
+    .filter((c) => c.locked || PINNED_COLUMN_IDS.includes(c.id))
+    .map((c) => c.id);
+  // The standard layout: `defaultShown` (the compact Inventory) when given,
+  // else every column. Only used when nothing is stored for this browser.
+  const defaultLayout = useMemo<ColumnLayout>(
+    () =>
+      defaultShown
+        ? layoutFromPreset(
+            { id: "default", label: "", show: defaultShown },
+            allIds,
+            pinned,
+          )
+        : { hidden: [], order: allIds },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [defaultShown, idKey],
   );
+  const [layout, setLayout] = useState<ColumnLayout>(() => {
+    const fromView = {
+      ...(initialView?.owns.includes("hidden")
+        ? { hidden: initialView.state.hidden }
+        : {}),
+      ...(initialView?.owns.includes("order")
+        ? { order: initialView.state.order }
+        : {}),
+    };
+    let stored: Partial<ColumnLayout> | null = null;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      stored = raw ? (JSON.parse(raw) as Partial<ColumnLayout>) : null;
+    } catch {
+      stored = null;
+    }
+    return normalizeLayout(
+      allIds,
+      { ...(stored ?? defaultLayout), ...fromView },
+      lockedIds,
+    );
+  });
+  const normalized = (() => {
+    const base = normalizeLayout(allIds, layout, lockedIds);
+    return { hidden: base.hidden, order: pinFirst(base.order, pinned) };
+  })();
   const hidden = normalized.hidden;
   useEffect(() => {
     try {
@@ -395,18 +421,7 @@ function TableBody<Row>({
       /* blocked storage remains usable */
     }
   }, [layout, storageKey]);
-  const [chooserOpen, setChooserOpen] = useState(false);
-  const chooserButton = useRef<HTMLButtonElement>(null);
-  const chooserPanel = useRef<HTMLDivElement>(null);
-  const closeChooser = useCallback(() => setChooserOpen(false), []);
-  useOutsideDismiss(chooserOpen, [chooserButton, chooserPanel], closeChooser);
-
-  const toggleColumn = (id: string) => {
-    const next = hidden.includes(id)
-      ? hidden.filter((h) => h !== id)
-      : [...hidden, id];
-    setLayout({ ...normalized, hidden: next });
-  };
+  const savedViewsApi = useRef<SavedViewsHandle | null>(null);
 
   const ctx = useMemo(() => ({ timeZone, now: new Date() }), [timeZone]);
   const sortKeys = state.sort.length > 0 ? state.sort : defaultSort;
@@ -566,6 +581,18 @@ function TableBody<Row>({
           <SlidersHorizontal aria-hidden="true" /> Filters
           {activeCount > 0 ? ` (${activeCount})` : ""}
         </Button>
+        {!renderGroups && filterable.some((c) => hidden.includes(c.id)) ? (
+          // Header filters exist only for shown columns; this keeps every
+          // column's filter reachable on desktop even while it is hidden.
+          <Button
+            variant="outline"
+            className="hidden lg:inline-flex"
+            onClick={() => setSheetOpen(true)}
+          >
+            <SlidersHorizontal aria-hidden="true" /> More filters
+            {activeCount > 0 ? ` (${activeCount})` : ""}
+          </Button>
+        ) : null}
         {sortPresets.length > 0 ? (
           <Select
             aria-label="Sort order"
@@ -589,92 +616,22 @@ function TableBody<Row>({
             ))}
           </Select>
         ) : null}
-        <span
-          className={cn("relative", renderGroups ? "hidden" : "inline-flex")}
-        >
-          <button
-            ref={chooserButton}
-            type="button"
-            className={buttonVariants({ variant: "ghost" })}
-            aria-haspopup="dialog"
-            aria-expanded={chooserOpen}
-            onClick={() => setChooserOpen((v) => !v)}
-          >
-            <Columns3 aria-hidden="true" /> Columns
-          </button>
-          {chooserOpen ? (
-            <div
-              ref={chooserPanel}
-              role="dialog"
-              aria-label="Choose columns"
-              className="border-border bg-popover text-popover-foreground fixed inset-x-3 top-24 z-50 mt-1 max-h-[65vh] overflow-y-auto rounded-xl border p-2 shadow-xl md:absolute md:inset-x-auto md:top-full md:right-0 md:z-30 md:w-96"
-            >
-              {orderedColumns.map((column, index) => (
-                <div key={column.id} className="flex items-center gap-1">
-                  <label
-                    key={column.id}
-                    className="hover:bg-muted flex min-h-11 flex-1 items-center gap-2 rounded-lg px-2 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      className="size-4"
-                      checked={!hidden.includes(column.id)}
-                      disabled={
-                        column.locked ||
-                        column.id === "name" ||
-                        column.id === "selection"
-                      }
-                      onChange={() => toggleColumn(column.id)}
-                    />
-                    {column.label}
-                  </label>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Move ${column.label} up`}
-                    disabled={index === 0}
-                    onClick={() => {
-                      const order = [...normalized.order];
-                      [order[index - 1], order[index]] = [
-                        order[index],
-                        order[index - 1],
-                      ];
-                      setLayout({ ...normalized, order });
-                    }}
-                  >
-                    <ArrowUp aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Move ${column.label} down`}
-                    disabled={index === orderedColumns.length - 1}
-                    onClick={() => {
-                      const order = [...normalized.order];
-                      [order[index + 1], order[index]] = [
-                        order[index],
-                        order[index + 1],
-                      ];
-                      setLayout({ ...normalized, order });
-                    }}
-                  >
-                    <ArrowDown aria-hidden="true" />
-                  </Button>
-                </div>
-              ))}
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() =>
-                  setLayout({ hidden: [], order: columns.map((c) => c.id) })
-                }
-              >
-                Reset to Default
-              </Button>
-            </div>
-          ) : null}
-        </span>
-        {toolbarExtras}
+        {renderGroups ? null : (
+          <ColumnsPanel
+            columns={columns}
+            layout={normalized}
+            onLayout={setLayout}
+            presets={columnPresets}
+            pinned={pinned}
+            locked={lockedIds}
+            defaultLayout={defaultLayout}
+            onSaveView={
+              savedViews
+                ? () => savedViewsApi.current?.openSave(["hidden", "order"])
+                : undefined
+            }
+          />
+        )}
         {toolbarState?.(state, setState)}
         {savedViews ? (
           <SavedViews
@@ -684,9 +641,14 @@ function TableBody<Row>({
             columns={specColumns}
             onState={setState}
             onLayout={setLayout}
+            defaultLayout={defaultLayout}
+            apiRef={savedViewsApi}
           />
         ) : null}
       </div>
+      {toolbarExtras ? (
+        <div className="flex flex-wrap items-center gap-2">{toolbarExtras}</div>
+      ) : null}
 
       {chips.length > 0 || state.search.trim() !== "" ? (
         <ul
@@ -788,7 +750,7 @@ function TableBody<Row>({
                             column.tabletHidden && "hidden lg:table-cell",
                           )}
                         >
-                          {column.render(row)}
+                          {column.render(row, { hidden })}
                         </td>
                       ))}
                       {rowActions ? (
