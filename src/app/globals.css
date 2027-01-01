@@ -439,3 +439,143 @@ a {
     display: none !important;
   }
 }
+/* Phase 4D — Kiosk management light theme.
+ * Scoped to .km-themed so the staff kiosk (dark-first) and the rest of the
+ * app are untouched. The management views were authored with a fixed dark
+ * palette; this remaps that small palette when the app theme is light. */
+[data-theme="light"] .km-themed .text-\[\#f6f3ed\] {
+  color: #1c1915;
+}
+[data-theme="light"] .km-themed .text-\[\#aaa7a1\] {
+  color: #5c574e;
+}
+[data-theme="light"] .km-themed .text-\[\#aaa7a1\]\/70 {
+  color: #6d685e;
+}
+[data-theme="light"] .km-themed .text-\[\#f2a65a\] {
+  color: #9a5208;
+}
+[data-theme="light"] .km-themed .bg-\[\#0f0e0c\] {
+  background-color: #f2efe9;
+}
+[data-theme="light"] .km-themed .bg-\[\#0b0b0d\] {
+  background-color: #fffdf9;
+}
+[data-theme="light"] .km-themed .bg-\[\#141416\] {
+  background-color: #fffdf9;
+}
+[data-theme="light"] .km-themed .bg-\[\#0f0f11\] {
+  background-color: #fffdf9;
+}
+[data-theme="light"] .km-themed .bg-\[\#1b1b1e\]\/80 {
+  background-color: #f6f2ea;
+}
+[data-theme="light"] .km-themed .bg-\[\#1b1b1e\]\/50 {
+  background-color: #f6f2ea;
+}
+[data-theme="light"] .km-themed .border-white\/5 {
+  border-color: rgba(60, 45, 20, 0.12);
+}
+[data-theme="light"] .km-themed .border-white\/10 {
+  border-color: rgba(60, 45, 20, 0.2);
+}
+[data-theme="light"] .km-themed .border-white\/15 {
+  border-color: rgba(60, 45, 20, 0.28);
+}
+[data-theme="light"] .km-themed .border-white\/20 {
+  border-color: rgba(60, 45, 20, 0.34);
+}
+[data-theme="light"] .km-themed .divide-white\/5 {
+  border-color: rgba(60, 45, 20, 0.12);
+}
+[data-theme="light"] .km-themed .bg-white\/5 {
+  background-color: rgba(60, 45, 20, 0.05);
+}
+[data-theme="light"] .km-themed .bg-white\/10 {
+  background-color: rgba(60, 45, 20, 0.08);
+}
+[data-theme="light"] .km-themed .bg-white\/20 {
+  background-color: rgba(60, 45, 20, 0.14);
+}
+[data-theme="light"] .km-themed .text-red-100 {
+  color: #8f1d12;
+}
+[data-theme="light"] .km-themed .text-red-200 {
+  color: #8f1d12;
+}
+[data-theme="light"] .km-themed .text-red-300 {
+  color: #a61f14;
+}
+[data-theme="light"] .km-themed .text-red-400 {
+  color: #b42318;
+}
+[data-theme="light"] .km-themed .text-red-100\/80 {
+  color: #8f1d12;
+}
+[data-theme="light"] .km-themed .text-emerald-300 {
+  color: #0b6b3d;
+}
+[data-theme="light"] .km-themed .text-amber-300 {
+  color: #8a4f00;
+}
+[data-theme="light"] .km-themed .text-amber-200 {
+  color: #7a4700;
+}
+[data-theme="light"] .km-themed .text-sky-300 {
+  color: #075985;
+}
+[data-theme="light"] .km-themed .bg-red-950\/40 {
+  background-color: #fdecea;
+}
+[data-theme="light"] .km-themed .bg-red-950\/30 {
+  background-color: #fdecea;
+}
+[data-theme="light"] .km-themed .bg-red-950\/50 {
+  background-color: #fdecea;
+}
+[data-theme="light"] .km-themed .bg-red-950\/20 {
+  background-color: #fdecea;
+}
+[data-theme="light"] .km-themed .bg-amber-950\/30 {
+  background-color: #fff3dc;
+}
+[data-theme="light"] .km-themed .bg-amber-950\/20 {
+  background-color: #fff3dc;
+}
+[data-theme="light"] .km-themed .border-red-500\/30 {
+  border-color: rgba(180, 35, 24, 0.4);
+}
+[data-theme="light"] .km-themed .border-red-400\/40 {
+  border-color: rgba(180, 35, 24, 0.45);
+}
+[data-theme="light"] .km-themed .border-red-400\/30 {
+  border-color: rgba(180, 35, 24, 0.4);
+}
+[data-theme="light"] .km-themed .border-red-400\/50 {
+  border-color: rgba(180, 35, 24, 0.5);
+}
+[data-theme="light"] .km-themed .border-amber-400\/40 {
+  border-color: rgba(160, 100, 0, 0.5);
+}
+[data-theme="light"] .km-themed .border-amber-400\/30 {
+  border-color: rgba(160, 100, 0, 0.4);
+}
+[data-theme="light"] .km-themed .border-emerald-400\/40 {
+  border-color: rgba(11, 107, 61, 0.5);
+}
+[data-theme="light"] .km-themed .border-sky-400\/40 {
+  border-color: rgba(7, 89, 133, 0.5);
+}
+[data-theme="light"] .km-themed .hover\:bg-white\/10:hover {
+  background-color: rgba(60, 45, 20, 0.08);
+}
+[data-theme="light"] .km-themed .hover\:bg-white\/5:hover {
+  background-color: rgba(60, 45, 20, 0.05);
+}
+[data-theme="light"] .km-themed .hover\:bg-red-950\/50:hover {
+  background-color: #fbd9d4;
+}
+[data-theme="light"] .km-themed {
+  background-color: #f2efe9;
+  color: #1c1915;
+}

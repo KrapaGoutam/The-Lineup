@@ -144,7 +144,7 @@ export function TimelineView({ att }: AttendanceViewProps) {
                         key={b.sessionId}
                         role="img"
                         aria-label={`${e.name} ${formatLocalTime(new Date(b.startMs).toISOString(), data.timeZone)} to ${b.open ? "now" : formatLocalTime(new Date(b.endMs).toISOString(), data.timeZone)}${b.continuesBefore ? ", started the day before" : ""}${b.continuesAfter ? ", continues the next day" : ""}`}
-                        className={`absolute top-1 h-6 overflow-hidden ${b.open ? "bg-sky-500/70" : "bg-emerald-500/70"} ${b.continuesBefore ? "rounded-l-none" : "rounded-l-md"} ${b.continuesAfter ? "rounded-r-none" : "rounded-r-md"}`}
+                        className={`absolute top-1 flex h-6 items-center overflow-hidden whitespace-nowrap ${b.open ? "bg-sky-300" : "bg-emerald-300"} ${b.continuesBefore ? "rounded-l-none" : "rounded-l-md"} ${b.continuesAfter ? "rounded-r-none" : "rounded-r-md"}`}
                         style={{
                           left: pct(b.startMs),
                           width: `calc(${pct(b.endMs)} - ${pct(b.startMs)})`,
@@ -161,6 +161,22 @@ export function TimelineView({ att }: AttendanceViewProps) {
                             }}
                           />
                         ))}
+                        <span
+                          aria-hidden="true"
+                          className="relative z-10 truncate px-2 text-[11px] font-bold text-[#0f0e0c]"
+                        >
+                          {formatLocalTime(
+                            new Date(b.startMs).toISOString(),
+                            data.timeZone,
+                          ).replace(" ", "")}
+                          –
+                          {b.open
+                            ? "now"
+                            : formatLocalTime(
+                                new Date(b.endMs).toISOString(),
+                                data.timeZone,
+                              ).replace(" ", "")}
+                        </span>
                         {b.continuesBefore && (
                           <span
                             aria-hidden="true"

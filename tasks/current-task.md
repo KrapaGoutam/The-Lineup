@@ -1,3 +1,20 @@
+# V2.0.16 Phase 4D - Staff Kiosk and Kiosk Management (2026-12-31)
+
+Branch feature/v2-0-16-p4d-kiosk. See docs/STATUS.md.
+
+- [x] Staff Kiosk restyle (pairing, PIN, attendance, break, timesheet) with portrait/landscape/phone layouts
+- [x] Inline Clock Out confirmation, one idempotency key per attempt, duplicate protection (unit + component tests)
+- [x] Kiosk Management restyle (side nav, Dashboard, Attendance, Bulk, Calendar, Timeline), scoped light theme
+- [x] Pinch-zoom on /kiosk/manage only
+- [x] Local real-DB kiosk suites (desktop, mobile, WebKit tablet), screenshots, perf and bundle
+- [ ] CI on exact head, Preview DEV-only check, conditional merge into feature/v2-0-16-revamp
+
+## Current State & Next Step
+
+PR into feature/v2-0-16-revamp. Next: wait for CI, verify Preview, merge if all conditions hold. Phase 4E not started.
+
+---
+
 # V2.0.16 Phase 4C - FINAL COMPLETION pass done (2026-12-31)
 
 Branch feature/v2-0-16-p4c-attendance-finance-reports. See docs/STATUS.md.

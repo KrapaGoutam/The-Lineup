@@ -119,83 +119,94 @@ export function CalendarView({
   return (
     <section aria-labelledby="cal-h" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="cal-h" className="text-xl font-semibold">
-          Calendar
-        </h2>
-        <div role="group" aria-label="Calendar view" className="flex gap-2">
-          {(["month", "week"] as const).map((m) => (
-            <Button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              variant={mode === m ? "default" : "outline"}
-              className={
-                mode === m
-                  ? "bg-[#f2a65a] text-[#1c1007] hover:bg-[#f2a65a]/90"
-                  : "border-white/20 text-[#f6f3ed] hover:bg-white/10"
-              }
-              onClick={() => setMode(m)}
-            >
-              {m === "month" ? "Monthly" : "Weekly"}
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="cal-h" className="text-xl font-semibold">
+            Calendar
+          </h2>
+          <div
+            role="group"
+            aria-label="Calendar view"
+            className="flex gap-1 rounded-2xl border border-white/15 p-1"
+          >
+            {(["month", "week"] as const).map((m) => (
+              <Button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                variant="ghost"
+                className={
+                  "min-h-11 rounded-xl px-4 " +
+                  (mode === m
+                    ? "border border-white/20 bg-white/10 font-semibold text-[#f6f3ed]"
+                    : "text-[#aaa7a1] hover:bg-white/5")
+                }
+                onClick={() => setMode(m)}
+              >
+                {m === "month" ? "Monthly" : "Weekly"}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="min-h-12 min-w-12 border-white/20 text-[#f6f3ed]"
+            aria-label={mode === "week" ? "Previous week" : "Previous month"}
+            onClick={() => shift(-1)}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <p className="min-w-44 text-center font-medium" aria-live="polite">
+            {title}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="min-h-12 min-w-12 border-white/20 text-[#f6f3ed]"
+            aria-label={mode === "week" ? "Next week" : "Next month"}
+            onClick={() => shift(1)}
+          >
+            <ChevronRight aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="border-white/20 text-[#f6f3ed] hover:bg-white/10"
+            onClick={() => setAnchor(null)}
+          >
+            Today
+          </Button>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="border-white/20 text-[#f6f3ed]"
-          aria-label={mode === "week" ? "Previous week" : "Previous month"}
-          onClick={() => shift(-1)}
-        >
-          <ChevronLeft aria-hidden="true" />
-        </Button>
-        <p className="min-w-44 text-center font-medium" aria-live="polite">
-          {title}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="border-white/20 text-[#f6f3ed]"
-          aria-label={mode === "week" ? "Next week" : "Next month"}
-          onClick={() => shift(1)}
-        >
-          <ChevronRight aria-hidden="true" />
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="border-white/20 text-[#f6f3ed] hover:bg-white/10"
-          onClick={() => setAnchor(null)}
-        >
-          Today
-        </Button>
-      </div>
-      <StatusLegend />
       {!data ? (
         <p role="status">Loading attendance…</p>
       ) : (
-        <div
-          className="grid grid-cols-7 gap-1.5"
-          role="group"
-          aria-label={title}
-        >
-          {WEEKDAYS.map((d) => (
-            <div
-              key={d}
-              className="pb-1 text-center text-xs font-medium text-[#aaa7a1]"
-            >
-              {d}
-            </div>
-          ))}
-          {"weeks" in range
-            ? range
-                .weeks!.flat()
-                .map((c) => (c ? cell(c.date, c.inMonth) : null))
-            : range.days.map((d) => cell(d))}
+        <div className="rounded-2xl border border-white/10 bg-[#141416] p-2 sm:p-3">
+          <div
+            className="grid grid-cols-7 gap-1.5"
+            role="group"
+            aria-label={title}
+          >
+            {WEEKDAYS.map((d) => (
+              <div
+                key={d}
+                className="pb-1 text-center text-xs font-medium text-[#aaa7a1]"
+              >
+                {d}
+              </div>
+            ))}
+            {"weeks" in range
+              ? range
+                  .weeks!.flat()
+                  .map((c) => (c ? cell(c.date, c.inMonth) : null))
+              : range.days.map((d) => cell(d))}
+          </div>
+          <div className="mt-3 border-t border-white/10 pt-3">
+            <StatusLegend />
+          </div>
         </div>
       )}
       {selected && data && (

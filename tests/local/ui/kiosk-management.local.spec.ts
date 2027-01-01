@@ -305,8 +305,9 @@ test("real PIN management lifecycle, permissions, workspace and employee isolati
       for (const [index, digit] of [...employeePin].entries()) {
         await page.getByTestId(`digit-${digit}`).click();
         if (index < 3)
-          await expect(page.getByTestId(`pin-dot-${index}`)).toHaveClass(
-            /scale-110/,
+          await expect(page.getByTestId(`pin-dot-${index}`)).toHaveAttribute(
+            "data-filled",
+            "true",
           );
       }
     }
@@ -326,6 +327,8 @@ test("real PIN management lifecycle, permissions, workspace and employee isolati
     await employeeSignIn();
     await expect(page.getByTestId("clock-out-button")).toBeVisible();
     await page.getByTestId("clock-out-button").click();
+    // Phase 4D: Clock Out needs an inline confirmation tap.
+    await page.getByTestId("clock-out-confirm-button").click();
     await expect(
       page.getByRole("heading", { name: "Successfully Clocked Out!" }),
     ).toBeVisible();
