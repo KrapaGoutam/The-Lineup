@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { kioskManagementBeginAction } from "../actions/kiosk-management-actions";
-import { AlertCircle, Clock, Loader2, RotateCcw, Tablet } from "lucide-react";
+import { AlertCircle, Clock, Loader2, Tablet } from "lucide-react";
 import type { KioskActiveContext } from "../domain/kiosk-device";
 import { kioskAuthenticatePinAction } from "../actions/kiosk-clock-actions";
 import type { KioskEmployeeSessionState } from "./kiosk-app";
@@ -26,6 +26,13 @@ export function KioskHomeScreen({
     () => false,
   );
   const [pin, setPin] = React.useState<string>("");
+  // Mirror of `pin` that updates synchronously, so two taps that land before
+  // React re-renders (fast typing, slow tablets) are never dropped.
+  const pinRef = React.useRef<string>("");
+  const commitPin = React.useCallback((next: string) => {
+    pinRef.current = next;
+    setPin(next);
+  }, []);
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
   const [isShaking, setIsShaking] = React.useState<boolean>(false);
@@ -87,7 +94,7 @@ export function KioskHomeScreen({
           }
           setError(res.error);
           triggerShake();
-          setPin("");
+          commitPin("");
           setIsSubmitting(false);
           return;
         }
@@ -104,39 +111,39 @@ export function KioskHomeScreen({
         console.error("kiosk PIN auth error", err);
         setError("Failed to verify PIN. Please try again.");
         triggerShake();
-        setPin("");
+        commitPin("");
         setIsSubmitting(false);
       }
     },
-    [onAuthenticated, onDeviceRevoked, triggerShake],
+    [onAuthenticated, onDeviceRevoked, triggerShake, commitPin],
   );
 
   const handleDigit = React.useCallback(
     (digit: string) => {
       if (isSubmitting) return;
       setError(null);
-      if (pin.length < 4) {
-        const nextPin = pin + digit;
-        setPin(nextPin);
+      if (pinRef.current.length < 4) {
+        const nextPin = pinRef.current + digit;
+        commitPin(nextPin);
         if (nextPin.length === 4) {
           void handleAuthenticate(nextPin);
         }
       }
     },
-    [pin, isSubmitting, handleAuthenticate],
+    [isSubmitting, handleAuthenticate, commitPin],
   );
 
   const handleBackspace = React.useCallback(() => {
     if (isSubmitting) return;
     setError(null);
-    setPin((prev) => prev.slice(0, -1));
-  }, [isSubmitting]);
+    commitPin(pinRef.current.slice(0, -1));
+  }, [isSubmitting, commitPin]);
 
   const handleClear = React.useCallback(() => {
     if (isSubmitting) return;
     setError(null);
-    setPin("");
-  }, [isSubmitting]);
+    commitPin("");
+  }, [isSubmitting, commitPin]);
 
   // Physical keyboard listener
   React.useEffect(() => {
@@ -166,38 +173,37 @@ export function KioskHomeScreen({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isSubmitting, handleDigit, handleBackspace, handleClear]);
 
-  return (
-    <div className="flex min-h-screen w-full flex-col items-center justify-between bg-[#0b0b0d] p-4 text-[#f6f3ed] selection:bg-[#f2a65a]/30 sm:p-6 md:p-8">
-      {/* Decorative ambient background */}
-      <div
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-        aria-hidden="true"
-      >
-        <div className="absolute top-12 left-1/2 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-[#f2a65a]/5 blur-[120px]" />
-      </div>
+  const keyBase =
+    "flex items-center justify-center rounded-2xl border border-white/10 bg-[#16140f] text-3xl font-semibold text-[#f6f3ed] transition hover:border-[#f2a65a]/40 hover:bg-[#1f1c16] focus-visible:ring-2 focus-visible:ring-[#f2a65a]/60 focus-visible:outline-none active:scale-95 disabled:opacity-40 h-[4.5rem] sm:h-20 landscape:h-[4.25rem] sm:landscape:h-20";
+  const utilBase =
+    "flex items-center justify-center rounded-2xl border border-white/10 bg-[#16140f] text-base font-semibold text-[#f6f3ed] transition hover:bg-[#1f1c16] focus-visible:ring-2 focus-visible:ring-[#f2a65a]/60 focus-visible:outline-none active:scale-95 disabled:opacity-30 h-[4.5rem] sm:h-20 landscape:h-[4.25rem] sm:landscape:h-20";
 
+  return (
+    <div className="flex min-h-dvh w-full flex-col bg-[#0f0e0c] text-[#f6f3ed] selection:bg-[#f2a65a]/30">
       {/* Top Station Header */}
-      <header className="relative z-10 flex w-full max-w-2xl items-center justify-between border-b border-white/10 pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-serif text-xl font-bold tracking-tight text-[#f6f3ed] sm:text-2xl">
+      <header className="relative z-10 flex w-full items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-7 sm:py-4">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-serif text-xl font-bold tracking-tight text-[#f6f3ed] sm:text-2xl">
               {context.organizationName}
             </span>
-            <span className="text-white/20">/</span>
-            <span className="text-sm font-medium text-[#f2a65a] sm:text-base">
+            <span className="text-white/30" aria-hidden>
+              |
+            </span>
+            <span className="truncate font-serif text-xl font-bold text-[#f6f3ed] sm:text-2xl">
               {context.locationName}
             </span>
           </div>
-          <div className="mt-1 flex items-center gap-1.5 text-xs text-[#aaa7a1]">
-            <Tablet className="h-3.5 w-3.5 text-[#f2a65a]" />
-            <span>{context.deviceName}</span>
+          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[#aaa7a1]">
+            <Tablet className="h-3.5 w-3.5 text-[#f2a65a]" aria-hidden />
+            <span className="truncate">{context.deviceName}</span>
           </div>
         </div>
 
         {/* Live Clock Display in Location Timezone */}
-        <div className="flex flex-col items-end text-right">
-          <div className="flex items-center gap-1.5 font-mono text-xl font-bold text-[#f6f3ed] sm:text-2xl">
-            <Clock className="h-4 w-4 text-[#f2a65a]" />
+        <div className="flex shrink-0 flex-col items-end text-right">
+          <div className="flex items-center gap-1.5 font-mono text-2xl font-bold text-[#f6f3ed] tabular-nums sm:text-4xl">
+            <Clock className="h-4 w-4 text-[#f2a65a] sm:hidden" aria-hidden />
             <span data-testid="live-clock-time" suppressHydrationWarning>
               {formattedTime}
             </span>
@@ -208,132 +214,139 @@ export function KioskHomeScreen({
         </div>
       </header>
 
-      {/* Center PIN Pad Surface */}
-      <main className="relative z-10 my-auto flex w-full max-w-sm flex-col items-center">
-        <div className="mb-4 text-center">
-          <h2 className="font-serif text-2xl font-medium tracking-tight text-[#f6f3ed] sm:text-3xl">
-            Enter Your 4-Digit PIN
-          </h2>
-          <p className="mt-1 text-xs text-[#aaa7a1] sm:text-sm">
-            Sign in to clock in, clock out, or review timesheets.
-          </p>
-        </div>
+      <main className="relative z-10 flex w-full flex-1 items-center justify-center px-4 py-5 sm:px-8">
+        <div className="mx-auto grid w-full max-w-md items-center gap-5 lg:max-w-4xl lg:grid-cols-2 lg:gap-12 sm:landscape:max-w-4xl sm:landscape:grid-cols-2 sm:landscape:gap-12">
+          {/* Prompt, PIN boxes, status */}
+          <div className="flex w-full flex-col items-center text-center">
+            <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#f6f3ed] sm:text-3xl">
+              Enter Your 4-Digit PIN
+            </h2>
+            <p className="mt-1.5 text-sm text-[#aaa7a1]">
+              Sign in to clock in, clock out, or review timesheets.
+            </p>
 
-        {/* PIN Circles Display */}
-        <div
-          className={`mb-6 flex items-center justify-center gap-4 transition-transform ${
-            isShaking ? "animate-bounce" : ""
-          }`}
-          data-testid="pin-dots-display"
-        >
-          {[0, 1, 2, 3].map((index) => {
-            const isFilled = index < pin.length;
-            const isCurrent = index === pin.length && !isSubmitting;
-            return (
-              <div
-                key={index}
-                className={`h-5 w-5 rounded-full border-2 transition-all sm:h-6 sm:w-6 ${
-                  isFilled
-                    ? "scale-110 border-[#f2a65a] bg-[#f2a65a] shadow-lg shadow-[#f2a65a]/30"
-                    : isCurrent
-                      ? "animate-pulse border-[#f2a65a]/60 bg-[#141416]"
-                      : "border-white/20 bg-[#141416]"
-                }`}
-                data-testid={`pin-dot-${index}`}
-              />
-            );
-          })}
-        </div>
+            {/* PIN boxes (masked) */}
+            <div
+              className={`mt-5 flex items-center justify-center gap-3 ${
+                isShaking ? "animate-bounce" : ""
+              }`}
+              data-testid="pin-dots-display"
+            >
+              {[0, 1, 2, 3].map((index) => {
+                const isFilled = index < pin.length;
+                const isCurrent = index === pin.length && !isSubmitting;
+                return (
+                  <div
+                    key={index}
+                    className={`flex h-14 w-14 items-center justify-center rounded-xl border-2 transition-all sm:h-16 sm:w-16 ${
+                      isFilled
+                        ? "border-[#f2a65a] bg-[#1f1810]"
+                        : isCurrent
+                          ? "border-[#f2a65a]/70 bg-[#16140f]"
+                          : "border-white/20 bg-[#16140f]"
+                    }`}
+                    data-testid={`pin-dot-${index}`}
+                    data-filled={isFilled ? "true" : "false"}
+                  >
+                    {isFilled ? (
+                      <span className="h-3.5 w-3.5 rounded-full bg-[#f2a65a]" />
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
 
-        {/* Error Alert */}
-        {error && (
-          <div
-            className="mb-4 flex w-full items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/40 p-3 text-xs text-red-300 backdrop-blur-sm sm:text-sm"
-            role="alert"
-            data-testid="pin-error-alert"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
-            <p className="flex-1">{error}</p>
+            <div className="mt-4 flex min-h-[3.25rem] w-full flex-col items-center justify-center">
+              {error && (
+                <div
+                  className="flex w-full items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/50 p-3 text-left text-sm font-semibold text-red-300"
+                  role="alert"
+                  data-testid="pin-error-alert"
+                >
+                  <AlertCircle
+                    className="h-4 w-4 shrink-0 text-red-400"
+                    aria-hidden
+                  />
+                  <p className="flex-1">{error}</p>
+                </div>
+              )}
+              {isSubmitting && (
+                <div
+                  className="flex items-center gap-2 text-sm text-[#f2a65a]"
+                  data-testid="pin-loading"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  <span>Verifying PIN...</span>
+                </div>
+              )}
+            </div>
+
+            <form action={kioskManagementBeginAction} className="mt-2">
+              <button
+                type="submit"
+                disabled={!hydrated || isSubmitting}
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/20 px-6 text-base font-semibold text-[#f6f3ed] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[#f2a65a] disabled:opacity-50"
+              >
+                Management sign-in
+              </button>
+            </form>
           </div>
-        )}
 
-        {/* Loading Spinner during PIN Verification */}
-        {isSubmitting && (
+          {/* Numeric Touch Keypad */}
           <div
-            className="mb-4 flex items-center gap-2 text-sm text-[#f2a65a]"
-            data-testid="pin-loading"
+            className="mx-auto grid w-full max-w-sm grid-cols-3 gap-2.5 sm:gap-3"
+            data-testid="numeric-keypad"
           >
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Verifying PIN...</span>
-          </div>
-        )}
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+              <button
+                key={digit}
+                type="button"
+                disabled={!hydrated || isSubmitting}
+                onClick={() => handleDigit(digit)}
+                className={keyBase}
+                data-testid={`digit-${digit}`}
+              >
+                {digit}
+              </button>
+            ))}
 
-        {/* Numeric Touch Keypad */}
-        <div
-          className="grid w-full grid-cols-3 gap-3 rounded-2xl border border-white/10 bg-[#141416]/90 p-4 shadow-2xl backdrop-blur-md"
-          data-testid="numeric-keypad"
-        >
-          {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
             <button
-              key={digit}
+              type="button"
+              disabled={!hydrated || isSubmitting || pin.length === 0}
+              onClick={handleClear}
+              className={utilBase}
+              data-testid="keypad-clear"
+            >
+              Clear
+            </button>
+
+            <button
               type="button"
               disabled={!hydrated || isSubmitting}
-              onClick={() => handleDigit(digit)}
-              className="flex h-16 items-center justify-center rounded-xl border border-white/5 bg-[#1b1b1e] text-2xl font-semibold text-[#f6f3ed] transition hover:border-[#f2a65a]/40 hover:bg-[#252329] focus:ring-2 focus:ring-[#f2a65a]/40 focus:outline-none active:scale-95 disabled:opacity-40 sm:h-18"
-              data-testid={`digit-${digit}`}
+              onClick={() => handleDigit("0")}
+              className={keyBase}
+              data-testid="digit-0"
             >
-              {digit}
+              0
             </button>
-          ))}
 
-          {/* Bottom Row: Clear, 0, Backspace */}
-          <button
-            type="button"
-            disabled={!hydrated || isSubmitting || pin.length === 0}
-            onClick={handleClear}
-            className="flex h-16 flex-col items-center justify-center rounded-xl border border-white/5 bg-[#1b1b1e]/60 text-xs font-medium text-[#aaa7a1] transition hover:bg-[#1b1b1e] hover:text-[#f6f3ed] active:scale-95 disabled:opacity-30 sm:h-18"
-            data-testid="keypad-clear"
-          >
-            <RotateCcw className="mb-0.5 h-4 w-4" />
-            Clear
-          </button>
-
-          <button
-            type="button"
-            disabled={!hydrated || isSubmitting}
-            onClick={() => handleDigit("0")}
-            className="flex h-16 items-center justify-center rounded-xl border border-white/5 bg-[#1b1b1e] text-2xl font-semibold text-[#f6f3ed] transition hover:border-[#f2a65a]/40 hover:bg-[#252329] focus:ring-2 focus:ring-[#f2a65a]/40 focus:outline-none active:scale-95 disabled:opacity-40 sm:h-18"
-            data-testid="digit-0"
-          >
-            0
-          </button>
-
-          <button
-            type="button"
-            disabled={!hydrated || isSubmitting || pin.length === 0}
-            onClick={handleBackspace}
-            className="flex h-16 flex-col items-center justify-center rounded-xl border border-white/5 bg-[#1b1b1e]/60 text-xs font-medium text-[#aaa7a1] transition hover:bg-[#1b1b1e] hover:text-[#f6f3ed] active:scale-95 disabled:opacity-30 sm:h-18"
-            data-testid="keypad-backspace"
-          >
-            Delete
-          </button>
+            <button
+              type="button"
+              disabled={!hydrated || isSubmitting || pin.length === 0}
+              onClick={handleBackspace}
+              className={utilBase}
+              data-testid="keypad-backspace"
+            >
+              Delete
+            </button>
+          </div>
         </div>
       </main>
 
-      {/* Footer Instructions */}
-      <footer className="relative z-10 text-center text-xs text-[#aaa7a1]/70">
-        <form action={kioskManagementBeginAction}>
-          <button
-            type="submit"
-            disabled={!hydrated || isSubmitting}
-            className="mb-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 px-5 text-sm font-semibold text-[#f6f3ed] focus-visible:outline-2 focus-visible:outline-[#f2a65a] disabled:opacity-50"
-          >
-            Management sign-in
-          </button>
-        </form>
-        <p>Use your individual 4-digit employee PIN to sign in.</p>
-        <p className="mt-0.5">
-          Sessions automatically clear after 45 seconds of inactivity.
+      <footer className="relative z-10 px-4 pb-4 text-center text-xs text-[#aaa7a1]/80">
+        <p>
+          Use your individual 4-digit employee PIN to sign in. Sessions
+          automatically clear after 45 seconds of inactivity.
         </p>
       </footer>
     </div>

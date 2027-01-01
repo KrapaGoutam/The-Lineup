@@ -101,19 +101,23 @@ export function ManagementWorkspace({
     : null;
 
   return (
-    <div className="flex flex-col gap-4">
-      <nav aria-label="Management sections">
-        <ul className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+      <nav
+        aria-label="Management sections"
+        className="lg:sticky lg:top-4 lg:w-52 lg:shrink-0"
+      >
+        <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-2">
           {tabs.map((t) => (
-            <li key={t.id}>
+            <li key={t.id} className="lg:w-full">
               <Button
                 type="button"
                 aria-current={tab === t.id ? "page" : undefined}
                 variant={tab === t.id ? "default" : "outline"}
                 className={
-                  tab === t.id
+                  "min-h-12 lg:w-full lg:justify-start lg:px-4 lg:text-left lg:text-base " +
+                  (tab === t.id
                     ? "bg-[#f2a65a] text-[#1c1007] hover:bg-[#f2a65a]/90"
-                    : "border-white/20 text-[#f6f3ed] hover:bg-white/10"
+                    : "border-white/20 text-[#f6f3ed] hover:bg-white/10")
                 }
                 onClick={() => setTab(t.id)}
               >
@@ -124,102 +128,107 @@ export function ManagementWorkspace({
         </ul>
       </nav>
 
-      {tab !== "settings" && overdue.length > 0 && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-950/30 p-4"
-        >
-          <p className="text-sm text-red-100">
-            <strong>
-              {overdue.length} {overdue.length === 1 ? "shift" : "shifts"} from
-              an earlier day still {overdue.length === 1 ? "needs" : "need"} a
-              clock-out.
-            </strong>{" "}
-            They have been open over 16 hours and are excluded from All Clock
-            Out.
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        {tab !== "settings" && overdue.length > 0 && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-950/30 p-4"
+          >
+            <p className="text-sm text-red-100">
+              <strong>
+                {overdue.length} {overdue.length === 1 ? "shift" : "shifts"}{" "}
+                from an earlier day still{" "}
+                {overdue.length === 1 ? "needs" : "need"} a clock-out.
+              </strong>{" "}
+              They have been open over 16 hours and are excluded from All Clock
+              Out.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-red-400/50 text-red-100 hover:bg-red-950/50"
+              onClick={() => {
+                setFilter("needs_clock_out");
+                setAttKey((k) => k + 1);
+                setTab("attendance");
+              }}
+            >
+              Review
+            </Button>
+          </div>
+        )}
+
+        {att.error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-red-500/30 bg-red-950/40 p-3 text-sm text-red-300"
+          >
+            {att.error}
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="border-red-400/50 text-red-100 hover:bg-red-950/50"
-            onClick={() => {
+        )}
+
+        {tab === "settings" ? (
+          <div className="flex flex-col gap-4">
+            {settings}
+            {state.authority === "owner" && (
+              <AutoSettingsPanel
+                key={state.locationId}
+                onExpired={onExpired}
+                hydrated={hydrated}
+              />
+            )}
+          </div>
+        ) : tab === "auto_review" ? (
+          <AutoReviewView
+            onExpired={onExpired}
+            onOpenAttendance={() => {
               setFilter("needs_clock_out");
               setAttKey((k) => k + 1);
               setTab("attendance");
             }}
+          />
+        ) : unavailable ? (
+          <p
+            role="status"
+            className="rounded-2xl border border-white/10 bg-[#141416] p-5"
           >
-            Review
-          </Button>
-        </div>
-      )}
+            {unavailable.reason === "not_internal"
+              ? "TheLineup attendance is not turned on for this workspace (it uses a different attendance source), so there is nothing to manage here."
+              : "The Attendance module is turned off for this workspace."}
+          </p>
+        ) : (
+          <>
+            {tab === "dashboard" && <DashboardView att={att} />}
+            {tab === "calendar" && <CalendarView att={att} actions={actions} />}
+            {tab === "timeline" && <TimelineView att={att} />}
+            {tab === "attendance" && (
+              <AttendanceView
+                key={attKey}
+                att={att}
+                actions={actions}
+                onAdd={() => setAdding(true)}
+                initialFilter={filter}
+              />
+            )}
+            {tab === "bulk" && (
+              <BulkView att={att} actions={actions} onExpired={onExpired} />
+            )}
+          </>
+        )}
 
-      {att.error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-950/40 p-3 text-sm text-red-300"
-        >
-          {att.error}
-        </p>
-      )}
-
-      {tab === "settings" ? (
-        <div className="flex flex-col gap-4">
-          {settings}
-          {state.authority === "owner" && (
-            <AutoSettingsPanel
-              key={state.locationId}
-              onExpired={onExpired}
-              hydrated={hydrated}
-            />
-          )}
-        </div>
-      ) : tab === "auto_review" ? (
-        <AutoReviewView
-          onExpired={onExpired}
-          onOpenAttendance={() => {
-            setFilter("needs_clock_out");
-            setAttKey((k) => k + 1);
-            setTab("attendance");
-          }}
-        />
-      ) : unavailable ? (
-        <p
-          role="status"
-          className="rounded-2xl border border-white/10 bg-[#141416] p-5"
-        >
-          {unavailable.reason === "not_internal"
-            ? "TheLineup attendance is not turned on for this workspace (it uses a different attendance source), so there is nothing to manage here."
-            : "The Attendance module is turned off for this workspace."}
-        </p>
-      ) : (
-        <>
-          {tab === "dashboard" && <DashboardView att={att} />}
-          {tab === "calendar" && <CalendarView att={att} actions={actions} />}
-          {tab === "timeline" && <TimelineView att={att} />}
-          {tab === "attendance" && (
-            <AttendanceView
-              key={attKey}
-              att={att}
-              actions={actions}
-              onAdd={() => setAdding(true)}
-              initialFilter={filter}
-            />
-          )}
-          {tab === "bulk" && (
-            <BulkView att={att} actions={actions} onExpired={onExpired} />
-          )}
-        </>
-      )}
-
-      {dialogProps && adding && available && (
-        <AddAttendanceDialog {...dialogProps} employees={available.employees} />
-      )}
-      {dialogProps && editing && (
-        <EditAttendanceDialog {...dialogProps} session={editing} />
-      )}
-      {dialogProps && voiding && (
-        <VoidAttendanceDialog {...dialogProps} session={voiding} />
-      )}
+        {dialogProps && adding && available && (
+          <AddAttendanceDialog
+            {...dialogProps}
+            employees={available.employees}
+          />
+        )}
+        {dialogProps && editing && (
+          <EditAttendanceDialog {...dialogProps} session={editing} />
+        )}
+        {dialogProps && voiding && (
+          <VoidAttendanceDialog {...dialogProps} session={voiding} />
+        )}
+      </div>
     </div>
   );
 }

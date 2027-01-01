@@ -209,4 +209,120 @@ describe("KioskAttendanceScreen Component", () => {
     expect(dialog).not.toHaveClass("print:hidden");
     expect(dialog.querySelector('[class~="print:hidden"]')).not.toBeNull();
   });
+
+  describe("inline Clock Out confirmation (Phase 4D)", () => {
+    const activeStatus = () =>
+      vi.mocked(clockActions.kioskGetActiveStatusAction).mockResolvedValue({
+        ok: true,
+        data: {
+          employee: {
+            profileId: "prof-1",
+            displayName: "Alice Chef",
+            organizationId: "org-1",
+            locationId: "loc-1",
+          },
+          currentSession: {
+            id: "sess-1",
+            status: "active",
+            clockInAt: new Date(Date.now() - 3_600_000).toISOString(),
+          },
+        } as never,
+      });
+    const renderScreen = () =>
+      render(
+        <KioskAttendanceScreen
+          context={MOCK_CONTEXT}
+          employee={MOCK_EMPLOYEE}
+          onFinished={vi.fn()}
+        />,
+      );
+
+    it("first tap only opens the confirm step; nothing is submitted", async () => {
+      activeStatus();
+      const user = userEvent.setup();
+      renderScreen();
+      await user.click(await screen.findByTestId("clock-out-button"));
+      expect(screen.getByTestId("clock-out-confirm")).toBeInTheDocument();
+      expect(clockActions.kioskClockOutAction).not.toHaveBeenCalled();
+      await user.click(screen.getByTestId("clock-out-cancel-button"));
+      expect(screen.queryByTestId("clock-out-confirm")).toBeNull();
+      expect(screen.getByTestId("clock-out-button")).toBeInTheDocument();
+      expect(clockActions.kioskClockOutAction).not.toHaveBeenCalled();
+    });
+
+    it("double-tapping Confirm sends exactly one request", async () => {
+      activeStatus();
+      let resolve!: (v: never) => void;
+      vi.mocked(clockActions.kioskClockOutAction).mockReturnValue(
+        new Promise((r) => {
+          resolve = r as never;
+        }),
+      );
+      const user = userEvent.setup();
+      renderScreen();
+      await user.click(await screen.findByTestId("clock-out-button"));
+      const confirm = screen.getByTestId("clock-out-confirm-button");
+      await user.dblClick(confirm);
+      expect(clockActions.kioskClockOutAction).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("clock-out-confirm-button")).toBeDisabled();
+      expect(screen.getByTestId("clock-out-cancel-button")).toBeDisabled();
+      resolve({ ok: false, error: "x" } as never);
+    });
+
+    it("reuses ONE idempotency key across a failed attempt and Try again", async () => {
+      activeStatus();
+      vi.mocked(clockActions.kioskClockOutAction)
+        .mockResolvedValueOnce({ ok: false, error: "Network down" } as never)
+        .mockResolvedValueOnce({
+          ok: true,
+          data: {
+            success: true,
+            idempotent: false,
+            sessionId: "sess-1",
+            eventId: 2,
+            status: "completed",
+            clockOutAt: new Date().toISOString(),
+          },
+        } as never);
+      const user = userEvent.setup();
+      renderScreen();
+      await user.click(await screen.findByTestId("clock-out-button"));
+      await user.click(screen.getByTestId("clock-out-confirm-button"));
+      expect(
+        await screen.findByTestId("clock-out-confirm-error"),
+      ).toHaveTextContent("Network down");
+      expect(screen.getByTestId("clock-out-confirm-button")).toHaveTextContent(
+        "Try again",
+      );
+      await user.click(screen.getByTestId("clock-out-confirm-button"));
+      await waitFor(() =>
+        expect(screen.getByTestId("success-confirmation")).toHaveTextContent(
+          "Successfully Clocked Out!",
+        ),
+      );
+      const calls = vi.mocked(clockActions.kioskClockOutAction).mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[0][0]?.idempotencyKey).toBeTruthy();
+      expect(calls[0][0]?.idempotencyKey).toBe(calls[1][0]?.idempotencyKey);
+    });
+
+    it("a cancelled attempt gets a fresh key on the next confirmation", async () => {
+      activeStatus();
+      vi.mocked(clockActions.kioskClockOutAction).mockResolvedValue({
+        ok: false,
+        error: "no",
+      } as never);
+      const user = userEvent.setup();
+      renderScreen();
+      await user.click(await screen.findByTestId("clock-out-button"));
+      await user.click(screen.getByTestId("clock-out-confirm-button"));
+      await screen.findByTestId("clock-out-confirm-error");
+      await user.click(screen.getByTestId("clock-out-cancel-button"));
+      await user.click(screen.getByTestId("clock-out-button"));
+      await user.click(screen.getByTestId("clock-out-confirm-button"));
+      await screen.findByTestId("clock-out-confirm-error");
+      const calls = vi.mocked(clockActions.kioskClockOutAction).mock.calls;
+      expect(calls[0][0]?.idempotencyKey).not.toBe(calls[1][0]?.idempotencyKey);
+    });
+  });
 });

@@ -58,8 +58,8 @@ export function PeriodPicker({
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="flex min-w-44 flex-col gap-1">
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-w-44 items-center gap-2">
         <Label className="text-[#f6f3ed]" htmlFor={`${idPrefix}-period`}>
           Period
         </Label>
@@ -118,14 +118,14 @@ export function PeriodPicker({
         </>
       )}
       {resolved && (
-        <p className="pb-3 text-sm text-[#aaa7a1]">
+        <p className="text-sm text-[#aaa7a1]">
           {resolved.start === resolved.end
             ? resolved.start
             : `${resolved.start} to ${resolved.end}`}
         </p>
       )}
       {error && (
-        <p role="alert" className="pb-3 text-sm text-red-300">
+        <p role="alert" className="text-sm text-red-300">
           {error}
         </p>
       )}
