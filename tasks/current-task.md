@@ -8,7 +8,7 @@ Branch feature/v2-0-16-phase-5 (local). See docs/features/v2-0-16-phase-5-decisi
 
 ## Current State & Next Step
 
-Pass 1 committed locally, nothing pushed. Next: wait for the owner approval in section 4 of the decision package, then implement Pass 2 on this branch. The production build in .next predates the Pass 1 edits; rebuild for Pass 2 acceptance.
+Pass 2: D1, F1, FIN, E1, E2, E3 implemented and committed locally on feature/v2-0-16-phase-5 (nothing pushed). Migrations 20270103090000, 20270103100000, 20270104090000, 20270104100000, 20270104110000; local ledger 115; full pgTAP 108 files / 4,810 assertions PASS. Real-session suites pass (payroll-atomic 5, chore-wheel-v2-016-e 6, floor-data-ops, chore 013/013-c). Docs: docs/features/v2-0-16-phase-5-pass-2-migrations.md. REMAINING: remaining local real-DB checks (inventory/cooler, recipes, kiosk auto-clock-out spec, session recovery), ONE integrated acceptance cycle (format/lint/tsc, clean build, Playwright desktop/tablet/mobile + WebKit, a11y, perf vs V2.0.15), workflow/preview safety inspection, push, ONE PR into feature/v2-0-16-revamp, CI, conditional merge, then the 11-point report. Do not start Pass 3 / hosted / activation.
 
 ---
 
