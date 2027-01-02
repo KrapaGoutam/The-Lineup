@@ -1,12 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import {
   createTasksFixture,
   must,
-  tasksEnv,
   type TasksFixture,
   type TasksTestUser,
 } from "./support/tasks-fixture";
@@ -31,12 +29,9 @@ vi.mock("@/features/tasks/data/tasks-actor", () => ({
 const als = new AsyncLocalStorage<Store>();
 request.als = als;
 import {
-  getChoreHistoryAction,
-  getChoreRunDetailAction,
   getChoreSnapshotAction,
   runChoreCommandAction,
 } from "@/features/tasks/actions/chore-actions";
-import { getTasksSnapshotAction } from "@/features/tasks/actions/tasks-actions";
 import type { ChoreCommand } from "@/features/tasks/domain/chore-commands";
 import type { ChoreBoardView } from "@/features/tasks/domain/chore-types";
 
@@ -103,23 +98,6 @@ async function snap(who: Who = MGR()) {
   if (!result.ok) throw Error(result.error);
   return result.data;
 }
-const detailOf = (who: Who, cycleId: string) =>
-  as(who, (expectedContext) =>
-    getChoreRunDetailAction({
-      restaurantSlug: fx.org.slug,
-      expectedContext,
-      cycleId,
-    }),
-  );
-const historyOf = (who: Who, month: string | null, boardId: string | null) =>
-  as(who, (expectedContext) =>
-    getChoreHistoryAction({
-      restaurantSlug: fx.org.slug,
-      expectedContext,
-      month,
-      boardId,
-    }),
-  );
 async function ok(p: ReturnType<typeof run>) {
   const r = await p;
   if (!r.ok) throw Error(r.error);

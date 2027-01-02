@@ -4,13 +4,13 @@ Branch `feature/v2-0-16-phase-5` (local, unpushed at the time of writing). **Not
 
 Local ledger after a clean `supabase db reset`: **115 migrations, latest `20270104110000`** (110 baseline, latest `20261230090000`, plus the five below). Verified with `select count(*), max(version) from supabase_migrations.schema_migrations`.
 
-| # | Filename | Purpose |
-|---|----------|---------|
-| 1 | `20270103090000_v2_0_16_floor_descriptor.sql` | F1: nullable `locations.floor_descriptor`, validator, guard trigger, `location_floor_descriptor_set` |
-| 2 | `20270103100000_v2_0_16_finance_01_atomic_payroll_rpcs.sql` | FIN: seven atomic payroll RPCs and the idempotency-key table |
-| 3 | `20270104090000_v2_0_16_e1_chore_next_run_config.sql` | E1: frozen run requirements, progress and tick read them |
-| 4 | `20270104100000_v2_0_16_e2_chore_board_delete_unused.sql` | E2: `chore_board_delete_check`, `chore_board_delete_unused` |
-| 5 | `20270104110000_v2_0_16_e3_chore_open_run_correction.sql` | E3: `chore_run_corrections`, `chore_run_correct` |
+| #   | Filename                                                    | Purpose                                                                                              |
+| --- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 1   | `20270103090000_v2_0_16_floor_descriptor.sql`               | F1: nullable `locations.floor_descriptor`, validator, guard trigger, `location_floor_descriptor_set` |
+| 2   | `20270103100000_v2_0_16_finance_01_atomic_payroll_rpcs.sql` | FIN: seven atomic payroll RPCs and the idempotency-key table                                         |
+| 3   | `20270104090000_v2_0_16_e1_chore_next_run_config.sql`       | E1: frozen run requirements, progress and tick read them                                             |
+| 4   | `20270104100000_v2_0_16_e2_chore_board_delete_unused.sql`   | E2: `chore_board_delete_check`, `chore_board_delete_unused`                                          |
+| 5   | `20270104110000_v2_0_16_e3_chore_open_run_correction.sql`   | E3: `chore_run_corrections`, `chore_run_correct`                                                     |
 
 Data operations (NOT migrations, never auto-applied): `supabase/data-ops/v2-0-16-monks-floor/` (D1 coordinates, F1 descriptor). Each has an apply script, an inverse script, exact row assertions and a local rehearsal test.
 

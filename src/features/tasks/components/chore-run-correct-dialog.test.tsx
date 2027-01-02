@@ -65,7 +65,8 @@ const board: ChoreBoardView = {
 
 describe("ChoreRunCorrectDialog (E3)", () => {
   it("needs a reason, then sends the run it was looking at and a request key", async () => {
-    const run = vi.fn(async (_c: ChoreCommand) => ({
+    const run = vi.fn(async (command: ChoreCommand) => ({
+      command,
       ok: true as const,
       outcome: "corrected",
     }));
