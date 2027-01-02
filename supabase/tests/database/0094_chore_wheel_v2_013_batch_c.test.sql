@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(173);
+select plan(174);
 
 -- V2.0.13 Batch C: independent run closure, recurrence sweep, immutable snapshots,
 -- append-only corrections. Cast (org 1: locations A and B; org 2: C):
@@ -91,7 +91,7 @@ select is((select count(*)::int from information_schema.role_table_grants
 select is((select count(*)::int from information_schema.role_table_grants
   where grantee='anon' and table_schema='public' and table_name like 'chore\_cycle\_%'),0,'anon holds no privilege on the snapshot tables');
 select is((select count(*)::int from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chore\_%'
-  and has_function_privilege('authenticated',p.oid,'execute')),15,'exactly fifteen chore RPCs are callable by signed-in users (11 + close, start, correct, sweep)');
+  and has_function_privilege('authenticated',p.oid,'execute')),18,'exactly eighteen chore RPCs are callable by signed-in users (11 + close, start, correct, sweep + V2.0.16 E2 delete_check, delete_unused + E3 run_correct)');
 select is((select count(*)::int from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chore\_%'
   and has_function_privilege('anon',p.oid,'execute')),0,'anon can execute no chore RPC');
 select ok(not has_function_privilege('authenticated','private.chore_finish_cycle(public.chore_boards,uuid,text,text,uuid,text,text)','execute')
@@ -284,14 +284,14 @@ select pg_temp.tick('00000000-0000-4000-8000-000000094002',current_setting('app.
 select pg_temp.tick('00000000-0000-4000-8000-000000094003',current_setting('app.dd')::uuid,'Bucket 1','Bea');
 reset role;
 update public.chore_cycles set business_date = business_date - 1 where board_id=current_setting('app.dd')::uuid and status='open';
--- Yesterday's run (3 of 4) becomes complete WITHOUT a tick: Bea's column is removed. (A tick can no
+-- E1: yesterday's run (3 of 4) must NOT become complete by removing Bea's column (it used to: the defect). (A tick can no
 -- longer finish a stale run; see F-1 below.)
 select pg_temp.act('00000000-0000-4000-8000-000000094001');
 select public.chore_column_set_state(pg_temp.cid(current_setting('app.dd')::uuid,'Bea'),'archived');
 reset role;
-select is((select count(*)::int from public.chore_cycles where board_id=current_setting('app.dd')::uuid and status='open'),1,'a structure edit that completes a stale run does not close it by itself');
-select is(public.chore_cycles_sweep('00000000-0000-4000-8000-000000094010','00000000-0000-4000-8000-000000094021'),2,'the sweep closes the complete stale run as Completed and starts the new day''s run');
-select is((select status||'/'||closed_by_kind||'/'||close_trigger from public.chore_cycles where board_id=current_setting('app.dd')::uuid and sequence=1),'completed/system/automatic','yesterday''s run is Completed by the system, not Expired');
+select is((select count(*)::int from public.chore_cycles where board_id=current_setting('app.dd')::uuid and status='open'),1,'a structure edit never closes a stale run by itself');
+select is(public.chore_cycles_sweep('00000000-0000-4000-8000-000000094010','00000000-0000-4000-8000-000000094021'),2,'the sweep expires the unfinished stale run and starts the new day''s run');
+select is((select status||'/'||closed_by_kind||'/'||close_trigger from public.chore_cycles where board_id=current_setting('app.dd')::uuid and sequence=1),'expired/system/expired','E1: removing Bea''s column does not complete yesterday''s run (it stays 3 of 4); the system expires it as Not Completed');
 select is((select count(*)::int from public.chore_cycles where board_id=current_setting('app.dd')::uuid and sequence=2 and status='open' and opened_by_kind='system'),1,'and the current day''s run is open');
 -- Weekly: ISO week (Monday) in the location's calendar.
 select is(private.chore_period_start('weekly',date '2026-11-22'),date '2026-11-16','a Sunday belongs to the week that started the Monday before');
@@ -343,12 +343,15 @@ select is((select string_agg(completed_by_name,',' order by completed_by_name) f
 select ok((select structure_version from public.chore_boards where id=current_setting('app.mango')::uuid) > (select structure_version from public.chore_cycle_snapshots where cycle_id=current_setting('app.mc1')::uuid),'template edits bumped the structure version beyond the frozen run''s');
 select is((select count(*)::int from public.chore_completions where cycle_id=pg_temp.cyc(current_setting('app.mango')::uuid)),2,'the mid-run edits erased no valid completed work (Ann''s and Bea''s cells are still recorded)');
 -- Required work is now Bucket 1 + Bucket TWO on the one live column; Bucket 1 is already done (by Ann).
-select is(pg_temp.tick('00000000-0000-4000-8000-000000094006',current_setting('app.mango')::uuid,'Bucket TWO (renamed)','Ann (renamed)'),'checked_closed','run 2 closes against the CURRENT structure (one live column) using the earlier valid cell');
+-- E1: run 2 froze four required cells (2 chores x Ann + Bea). Removing Bea did not shrink it, so Ann's tick leaves it open.
+select is(pg_temp.tick('00000000-0000-4000-8000-000000094006',current_setting('app.mango')::uuid,'Bucket TWO (renamed)','Ann (renamed)'),'checked','E1: run 2 stays open after the mid-run edits: Bea''s cells are still required of this run');
+-- The run ends when its frozen work is done; a manager records Bea's last cell (her column is retired, so only management may).
+select is(pg_temp.tick('00000000-0000-4000-8000-000000094001',current_setting('app.mango')::uuid,'Bucket TWO (renamed)','Bea'),'checked_closed','E1: run 2 closes against the structure it froze, the moment that work is done');
 reset role;
 select ok((select structure_changed from public.chore_cycle_snapshots where board_id=current_setting('app.mango')::uuid and sequence=2),'the snapshot records that the configuration changed while the run was in progress');
 select is((select string_agg(label||':'||coalesce(profile_name,'-')||':'||was_live::text,'|' order by label) from public.chore_cycle_snapshot_columns where board_id=current_setting('app.mango')::uuid and cycle_id=(select cycle_id from public.chore_cycle_snapshots where board_id=current_setting('app.mango')::uuid and sequence=2)),'Ann (renamed):dee:true|Bea:bea:false','a removed column that carries completions is kept in the snapshot as evidence (was_live = false)');
-select is((select count(*)::int from public.chore_cycle_snapshot_cells where cycle_id=(select cycle_id from public.chore_cycle_snapshots where board_id=current_setting('app.mango')::uuid and sequence=2)),3,'all three completed cells are in the snapshot, including the removed column''s');
-select is((select required_done||'of'||required_total from public.chore_cycle_snapshots where board_id=current_setting('app.mango')::uuid and sequence=2),'2of2','the recorded ratio uses ONE consistent rule set (the structure at close)');
+select is((select count(*)::int from public.chore_cycle_snapshot_cells where cycle_id=(select cycle_id from public.chore_cycle_snapshots where board_id=current_setting('app.mango')::uuid and sequence=2)),4,'all four completed cells are in the snapshot, including the removed column''s');
+select is((select required_done||'of'||required_total from public.chore_cycle_snapshots where board_id=current_setting('app.mango')::uuid and sequence=2),'4of4','the recorded ratio uses ONE consistent rule set (the structure the run froze)');
 
 -- 9. Corrections append, never overwrite -----------------------------------------------------
 select pg_temp.act('00000000-0000-4000-8000-000000094001');
