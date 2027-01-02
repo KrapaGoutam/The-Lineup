@@ -116,6 +116,10 @@ begin
   select * into q from public.chore_cycle_requirements
   where cycle_id = cy.id and row_id = p_row_id and column_id = p_column_id;
   if q.cycle_id is null then
+    if exists (select 1 from public.chore_cycle_requirements r where r.cycle_id = cy.id and r.row_id = p_row_id)
+       and exists (select 1 from public.chore_cycle_requirements r where r.cycle_id = cy.id and r.column_id = p_column_id) then
+      raise exception 'That chore does not apply to this column.' using errcode = '22023';
+    end if;
     raise exception 'That chore or person is not part of this run. It starts with the next run.' using errcode = '22023';
   end if;
   select * into w from public.chore_rows where id = p_row_id and board_id = b.id;
