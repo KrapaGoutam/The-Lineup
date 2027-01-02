@@ -4,7 +4,8 @@ Branch feature/v2-0-16-phase-5 (local). See docs/features/v2-0-16-phase-5-decisi
 
 - [x] Columns panel focus, floor Turn per browser+location, expired-session picker, optional print columns, Board editor panels
 - [x] Decision package written (D1, F1, FIN, E1, E2, E3)
-- [ ] Owner approval of the package, then Pass 2 (migrations, rehearsal, integrated acceptance, one PR)
+- [x] Owner approval of the package; Pass 2 implemented and integrated local acceptance complete
+- [ ] Push, ONE PR into feature/v2-0-16-revamp, CI on the exact head, Preview DEV-only check, conditional merge (never development/main)
 
 ## Current State & Next Step
 
