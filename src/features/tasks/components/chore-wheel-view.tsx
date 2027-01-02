@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Settings2 } from "lucide-react";
+import { Check, Settings2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 import { recurrenceSummary } from "../domain/chore-cycles";
@@ -65,6 +66,15 @@ export function ChoreWheelView({
   const [selected, setSelected] = useState<string | null>(initialBoardId);
   const [notice, setNotice] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // Last-tap guard: when the tick that completes a run closes it (a continuous board
+  // opens a fresh run at once), the matrix is replaced by a "Run complete" card until
+  // someone chooses to carry on. A second tap aimed at the finished run therefore can't
+  // land on the new run's first cell, with no timer involved. The server independently
+  // refuses a tick that names a finished run (expected-run check).
+  const [justCompleted, setJustCompleted] = useState<{
+    boardId: string;
+    sequence: number | null;
+  } | null>(null);
 
   useEffect(() => {
     ensureLoaded();
@@ -94,6 +104,10 @@ export function ChoreWheelView({
     );
     if (!result.ok) setNotice(result.error);
     else if (result.outcome === "checked_closed") {
+      setJustCompleted({
+        boardId: board.id,
+        sequence: board.cycle?.sequence ?? null,
+      });
       setInfo(
         `Run ${board.cycle?.sequence ?? ""} is complete and was saved to History.`,
       );
@@ -146,58 +160,67 @@ export function ChoreWheelView({
     );
   }
 
+  // Only continuous boards open the next run in the same transaction, so only they get
+  // the "Run complete" card. Daily / weekly boards go to the between-runs state.
+  const completedHere =
+    justCompleted !== null &&
+    justCompleted.boardId === board.id &&
+    board.recurrenceIntent === "continuous";
+  const nextRun =
+    completedHere &&
+    board.cycle !== null &&
+    board.cycle.sequence !== justCompleted?.sequence
+      ? board.cycle.sequence
+      : null;
   const progress = boardProgress(board);
   const live = isBoardLive(board);
   const peopleCount = liveColumns(board).length;
 
   return (
     <section aria-label="Chore Wheel" className="space-y-4">
-      {boards.length > 1 ? (
-        <nav aria-label="Chore boards" className="-mx-1 overflow-x-auto px-1">
-          <div className="flex gap-1.5">
-            {boards.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                aria-current={b.id === board.id ? "page" : undefined}
-                onClick={() => setSelected(b.id)}
-                className={cn(
-                  "focus-visible:ring-ring min-h-11 rounded-xl px-4 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2",
-                  b.id === board.id
-                    ? "bg-primary text-primary-foreground"
-                    : "border-border bg-surface text-foreground border",
-                )}
-              >
-                {b.name}
-              </button>
-            ))}
-          </div>
-        </nav>
-      ) : null}
-
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold" data-testid="chore-board-name">
-            {board.name}
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            {contextLabel ? `${contextLabel} · ` : ""}
-            {board.cycle ? `Run ${board.cycle.sequence}` : "No open run"} ·{" "}
-            {peopleCount} {peopleCount === 1 ? "column" : "columns"}
-          </p>
-          <p
-            className="text-muted-foreground text-xs"
-            data-testid="chore-recurrence"
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {boards.length > 1 ? (
+          <nav
+            aria-label="Chore boards"
+            className="-mx-1 max-w-full overflow-x-auto px-1"
           >
-            {recurrenceSummary(board.recurrenceIntent, board.resetIntent)}
-          </p>
-          {board.description ? (
-            <p className="text-muted-foreground mt-1 text-sm">
-              {board.description}
-            </p>
-          ) : null}
-        </div>
+            <div className="border-border bg-card flex gap-1 rounded-2xl border p-1">
+              {boards.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  aria-current={b.id === board.id ? "page" : undefined}
+                  onClick={() => setSelected(b.id)}
+                  className={cn(
+                    "focus-visible:ring-ring min-h-10 rounded-xl px-3.5 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2",
+                    b.id === board.id
+                      ? "bg-surface text-foreground ring-border shadow-sm ring-1"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {b.name}
+                </button>
+              ))}
+            </div>
+          </nav>
+        ) : (
+          <span />
+        )}
         <div className="flex items-center gap-2">
+          {boards.length > 1 ? (
+            <Select
+              aria-label="All boards"
+              value={board.id}
+              onChange={(e) => setSelected(e.target.value)}
+              className="min-h-10 w-auto max-w-56"
+            >
+              {boards.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          ) : null}
           {!live ? <Badge tone="warning">Turned off</Badge> : null}
           {viewer.isManager && onManage ? (
             <Button
@@ -210,45 +233,67 @@ export function ChoreWheelView({
             </Button>
           ) : null}
         </div>
+      </div>
+
+      <header className="min-w-0">
+        <h2 className="text-base font-semibold" data-testid="chore-board-name">
+          {board.name}
+        </h2>
+        <p className="text-muted-foreground text-sm">
+          {contextLabel ? `${contextLabel} · ` : ""}
+          {board.cycle ? `Run ${board.cycle.sequence}` : "No open run"} ·{" "}
+          {peopleCount} {peopleCount === 1 ? "column" : "columns"}
+          {board.description ? ` · ${board.description}` : ""}
+        </p>
+        <p
+          className="text-muted-foreground text-xs"
+          data-testid="chore-recurrence"
+        >
+          {recurrenceSummary(board.recurrenceIntent, board.resetIntent)}
+        </p>
       </header>
 
       {board.cycle ? (
         <div
           data-testid="chore-summary"
-          className="border-border grid grid-cols-2 gap-3 rounded-2xl border p-3 sm:grid-cols-4"
+          className="border-border bg-card rounded-2xl border px-4 py-3"
         >
-          <Stat
-            id="required"
-            label="Required checks"
-            value={progress.required}
-          />
-          <Stat id="completed" label="Completed" value={progress.completed} />
-          <Stat id="remaining" label="Remaining" value={progress.remaining} />
-          <Stat id="percent" label="Complete" value={`${progress.percent}%`} />
-          <div className="col-span-2 sm:col-span-4">
-            <div
-              role="progressbar"
-              aria-label={`${board.name} completion`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress.percent}
-              className="bg-muted h-2.5 overflow-hidden rounded-full"
-            >
-              <div
-                className={cn(
-                  "h-full rounded-full transition-[width] motion-reduce:transition-none",
-                  progress.percent === 100 ? "bg-ok" : "bg-primary",
-                )}
-                style={{ width: `${progress.percent}%` }}
-              />
-            </div>
-            {progress.optionalTotal > 0 ? (
-              <p className="text-muted-foreground mt-1.5 text-xs">
-                Optional: {progress.optionalCompleted} of{" "}
-                {progress.optionalTotal} (not counted above)
-              </p>
-            ) : null}
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <Stat id="completed" label="Completed" value={progress.completed} />
+            <Stat
+              id="required"
+              label="Required checks"
+              value={progress.required}
+            />
+            <Stat id="remaining" label="Remaining" value={progress.remaining} />
+            <Stat
+              id="percent"
+              label="Complete"
+              value={`${progress.percent}%`}
+            />
           </div>
+          <div
+            role="progressbar"
+            aria-label={`${board.name} completion`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+            className="bg-muted mt-2.5 h-2 overflow-hidden rounded-full"
+          >
+            <div
+              className={cn(
+                "h-full rounded-full transition-[width] motion-reduce:transition-none",
+                progress.percent === 100 ? "bg-ok" : "bg-primary",
+              )}
+              style={{ width: `${progress.percent}%` }}
+            />
+          </div>
+          {progress.optionalTotal > 0 ? (
+            <p className="text-muted-foreground mt-1.5 text-xs">
+              Optional: {progress.optionalCompleted} of {progress.optionalTotal}{" "}
+              (not counted above)
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -302,7 +347,43 @@ export function ChoreWheelView({
         </div>
       ) : null}
 
-      {!board.cycle ? null : phone ? (
+      {completedHere ? (
+        <section
+          aria-label="Run complete"
+          data-testid="chore-run-complete-hold"
+          className="border-border bg-card rounded-2xl border px-4 py-8 text-center"
+        >
+          <span className="bg-ok mx-auto grid size-12 place-items-center rounded-full text-white">
+            <Check aria-hidden="true" className="size-7" strokeWidth={3} />
+          </span>
+          <h3 className="mt-3 text-lg font-semibold">
+            Run {justCompleted?.sequence ?? ""} complete
+          </h3>
+          <p className="text-muted-foreground mx-auto mt-1 max-w-md text-sm">
+            Every required chore is ticked. The run is saved with who ticked
+            what.
+            {nextRun !== null
+              ? ` Run ${nextRun} is ready with the same board and all boxes empty.`
+              : ""}
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {onOpenHistory ? (
+              <Button
+                variant="secondary"
+                onClick={() => onOpenHistory(board.id)}
+              >
+                View run {justCompleted?.sequence ?? ""}
+              </Button>
+            ) : null}
+            <Button
+              data-testid="chore-continue"
+              onClick={() => setJustCompleted(null)}
+            >
+              {nextRun !== null ? `Continue to run ${nextRun}` : "Continue"}
+            </Button>
+          </div>
+        </section>
+      ) : !board.cycle ? null : phone ? (
         <ChorePersonList
           board={board}
           viewer={viewer}
@@ -331,9 +412,12 @@ function Stat({
   value: number | string;
 }) {
   return (
-    <div data-testid={`chore-stat-${id}`}>
-      <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="text-xl font-semibold tabular-nums">{value}</p>
+    <div
+      data-testid={`chore-stat-${id}`}
+      className="flex items-baseline gap-1.5"
+    >
+      <span className="text-lg font-semibold tabular-nums">{value}</span>
+      <span className="text-muted-foreground text-xs">{label}</span>
     </div>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, Link2, Pencil, UserCheck, UserX } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import type { SignedInUser } from "@/components/login-screen";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Menu } from "@/components/ui/menu";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { Designation } from "@/features/auth/domain/passcode";
 import {
@@ -112,9 +112,6 @@ export function TeamWorkspace({
   return (
     <div className="space-y-4">
       <div>
-        <div className="mb-2 flex items-center gap-2">
-          <Badge tone="accent">Module 4</Badge>
-        </div>
         <h1 className="text-3xl font-semibold tracking-[-0.04em]">Team</h1>
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
           Everyone active at this restaurant. Owner, Manager, and Assistant
@@ -127,7 +124,12 @@ export function TeamWorkspace({
 
       <Card>
         <CardHeader>
-          <h2 className="font-semibold">Active members</h2>
+          <h2 className="font-semibold">
+            Members{" "}
+            <span className="text-muted-foreground font-normal">
+              · {team.length}
+            </span>
+          </h2>
         </CardHeader>
         <CardContent className="divide-border divide-y p-0 pt-4">
           {team.map((member) => {
@@ -178,10 +180,12 @@ export function TeamWorkspace({
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <span
-                    className="size-3 flex-none rounded-full"
+                    className="grid size-10 flex-none place-items-center rounded-full text-xs font-semibold text-black/80"
                     style={{ backgroundColor: member.color }}
                     aria-hidden="true"
-                  />
+                  >
+                    {memberInitials(member.name)}
+                  </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">
                       {member.name}
@@ -212,76 +216,66 @@ export function TeamWorkspace({
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {canReset ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Rename ${member.name}`}
-                      onClick={() => setRenameTarget(member)}
-                    >
-                      <Pencil aria-hidden="true" />
-                      Rename
-                    </Button>
-                  ) : null}
-                  {options.map((option) => (
-                    <Button
-                      key={option}
-                      variant="secondary"
-                      size="sm"
-                      aria-label={`Set ${member.name} to ${designationLabel(option)}`}
-                      onClick={() => onChangeDesignation(member.id, option)}
-                    >
-                      Make {designationLabel(option)}
-                    </Button>
-                  ))}
-                  {canReset ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Reset ${member.name}'s passcode`}
-                      onClick={() => setResetTarget(member)}
-                    >
-                      <KeyRound aria-hidden="true" />
-                      Reset passcode
-                    </Button>
-                  ) : null}
-                  {canManageAttendance ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Link ${member.name}'s attendance record`}
-                      onClick={() => setAttendanceTarget(member)}
-                    >
-                      <Link2 aria-hidden="true" />
-                      Link attendance
-                    </Button>
-                  ) : null}
-                  {canChangeStatus ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={
-                        isActive
-                          ? `Deactivate ${member.name}`
-                          : `Reactivate ${member.name}`
-                      }
-                      onClick={() =>
-                        setStatusTarget({
-                          member,
-                          mode: isActive ? "deactivate" : "reactivate",
-                        })
-                      }
-                    >
-                      {isActive ? (
-                        <UserX aria-hidden="true" />
-                      ) : (
-                        <UserCheck aria-hidden="true" />
-                      )}
-                      {isActive ? "Deactivate" : "Reactivate"}
-                    </Button>
-                  ) : null}
-                </div>
+                <Menu
+                  label={`Actions for ${member.name}`}
+                  variant="secondary"
+                  size="sm"
+                  triggerContent={
+                    <>
+                      Actions <ChevronDown aria-hidden="true" />
+                    </>
+                  }
+                  items={[
+                    ...(canReset
+                      ? [
+                          {
+                            id: "rename",
+                            label: `Rename ${member.name}`,
+                            onSelect: () => setRenameTarget(member),
+                          },
+                        ]
+                      : []),
+                    ...options.map((option) => ({
+                      id: `designation-${option}`,
+                      label: `Set ${member.name} to ${designationLabel(option)}`,
+                      onSelect: () => onChangeDesignation(member.id, option),
+                    })),
+                    ...(canReset
+                      ? [
+                          {
+                            id: "reset",
+                            label: `Reset ${member.name}'s passcode`,
+                            onSelect: () => setResetTarget(member),
+                          },
+                        ]
+                      : []),
+                    ...(canManageAttendance
+                      ? [
+                          {
+                            id: "link",
+                            label: `Link ${member.name}'s attendance record`,
+                            onSelect: () => setAttendanceTarget(member),
+                          },
+                        ]
+                      : []),
+                    ...(canChangeStatus
+                      ? [
+                          {
+                            id: "status",
+                            label: isActive
+                              ? `Deactivate ${member.name}`
+                              : `Reactivate ${member.name}`,
+                            destructive: isActive,
+                            onSelect: () =>
+                              setStatusTarget({
+                                member,
+                                mode: isActive ? "deactivate" : "reactivate",
+                              }),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               </div>
             );
           })}
@@ -344,6 +338,14 @@ export function TeamWorkspace({
       ) : null}
     </div>
   );
+}
+
+function memberInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return (
+    (words[0]![0] ?? "") + (words.length > 1 ? (words.at(-1)![0] ?? "") : "")
+  ).toUpperCase();
 }
 
 type AttendanceLinkDialogProps = Parameters<typeof AttendanceLinkDialog>[0];

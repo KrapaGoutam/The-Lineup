@@ -42,6 +42,7 @@ import {
   undoBoardAction,
 } from "@/features/allocation/actions/allocation-actions";
 import { getAllocationHistoryWindow } from "@/features/allocation/domain/allocation-history-window";
+import { AllocationViewBar } from "@/features/allocation/components/allocation-view-bar";
 import { CombinedView } from "@/features/allocation/components/combined/combined-view";
 import type {
   AssignRequest,
@@ -89,6 +90,8 @@ import { canonicalizeTableLabel } from "@/features/allocation/domain/table-input
 import { can } from "@/features/auth/domain/passcode";
 import type { TipsAuditEntry } from "@/features/tips/domain/tips-status";
 import { team as seedTeam, type TeamMember } from "@/lib/demo-data";
+import { DEMO_FLOOR_DESCRIPTOR } from "@/features/allocation/domain/floor-descriptor";
+import { FloorDescriptorProvider } from "@/features/allocation/components/floor-descriptor-context";
 import { cn } from "@/lib/utils";
 
 const EMPTY_BOARD: RotationBoard = {
@@ -1027,6 +1030,33 @@ export function AllocationWorkspace({
     return result;
   }
 
+  // Host Stand tray shortcut: End the holder's whole assignment and give the table to
+  // this server in ONE atomic assign (claim.endAndAssignNow -> execute assign with
+  // confirmTransfer + endWholeAssignment). Not-plain situations fall back to the
+  // existing decision dialog; a free table is an ordinary assign.
+  async function endAndAssignFromCombined({
+    label,
+    columnId,
+    roundId,
+  }: AssignRequest): Promise<ExecResult> {
+    const targetRound =
+      roundId ?? findEarliestEmptyRoundForColumn(board, columnId)?.id;
+    if (!targetRound) {
+      return {
+        ok: false,
+        error: "This server has no open turn yet. Add a row and try again.",
+      };
+    }
+    const outcome = claim.endAndAssignNow({
+      label,
+      columnId,
+      roundId: targetRound,
+    });
+    if (outcome === "committed") return { ok: true };
+    if (outcome === "presented") return { ok: true, deferred: true };
+    return assignFromCombined({ label, columnId, roundId: targetRound });
+  }
+
   // Decoupled view switcher: removed from user workstation layout, preserved
   // for automated test harnesses and headless tooling.
   const decoupledViewTabs = (
@@ -1097,905 +1127,920 @@ export function AllocationWorkspace({
   );
 
   return (
-    <div className={cn("space-y-4", isCombined && "space-y-2")}>
-      {!demoMode && initialContext?.boardLoadError && !isHistoricalView ? (
-        <div
-          role="alert"
-          className="border-destructive/30 bg-destructive/10 flex items-center justify-between gap-3 rounded-xl border px-4 py-2 text-sm"
-        >
-          <span className="text-destructive">
-            {initialContext.boardLoadError}
-          </span>
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground text-xs underline"
-            onClick={() => router.refresh()}
+    <FloorDescriptorProvider
+      descriptor={
+        demoMode
+          ? DEMO_FLOOR_DESCRIPTOR
+          : (initialContext?.floorDescriptor ?? null)
+      }
+    >
+      <div className={cn("space-y-4", isCombined && "space-y-2")}>
+        {!demoMode && initialContext?.boardLoadError && !isHistoricalView ? (
+          <div
+            role="alert"
+            className="border-destructive/30 bg-destructive/10 flex items-center justify-between gap-3 rounded-xl border px-4 py-2 text-sm"
           >
-            Refresh
-          </button>
-        </div>
-      ) : null}
-      {!demoMode &&
-      !isHistoricalView &&
-      (initialContext?.claimDivergences.length ?? 0) > 0 ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100"
-        >
-          <span>
-            Table ownership on screen disagrees with the floor ledger for{" "}
-            {initialContext!.claimDivergences
-              .map((divergence) => `Table ${divergence.label}`)
-              .join(", ")}
-            . Refresh to resync.
-          </span>
-          <button
-            type="button"
-            className="text-xs underline"
-            onClick={() => router.refresh()}
-          >
-            Refresh
-          </button>
-        </div>
-      ) : null}
-      {notice ? (
-        <div
-          role="status"
-          className="border-border bg-muted/40 flex items-center justify-between rounded-xl border px-4 py-2 text-sm"
-        >
-          <span>{notice}</span>
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground text-xs underline"
-            onClick={() => setNotice(null)}
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
-      {actionError ? (
-        <div className="border-destructive/30 bg-destructive/10 flex items-center justify-between rounded-xl border px-4 py-2 text-sm">
-          <span className="text-destructive">{actionError}</span>
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground text-xs underline"
-            onClick={() => setActionError(null)}
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
-      {isCombined ? null : (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <Badge tone="accent">Module 2</Badge>
-              <Badge tone="success">
-                <span className="size-1.5 rounded-full bg-emerald-300" /> Live
-                board
-              </Badge>
-            </div>
-            <h1 className="text-3xl font-semibold tracking-[-0.04em]">
-              Table allocation rotation
-            </h1>
-            <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
-              Add each table as it is assigned. The next row opens automatically
-              when every active server has a turn.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              onClick={undo}
-              disabled={
-                (demoMode ? history.past.length === 0 : !canUndo) || readOnly
-              }
-            >
-              <Undo2 aria-hidden="true" /> Undo
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={redo}
-              disabled={
-                (demoMode ? history.future.length === 0 : !canRedo) || readOnly
-              }
-            >
-              <Redo2 aria-hidden="true" /> Redo
-            </Button>
-            {canOperateFloor ? (
-              <Button
-                variant="outline"
-                onClick={() => execute({ type: "add-row" })}
-              >
-                <Rows3 aria-hidden="true" /> Add row
-              </Button>
-            ) : null}
-            {canOperateFloor ? (
-              <Button
-                variant="outline"
-                onClick={() => execute({ type: "clear-board" })}
-              >
-                <Eraser aria-hidden="true" /> Clear board
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      )}
-
-      {decoupledViewTabs}
-      {isCombined ? null : dateRow}
-
-      {dateError ? (
-        <div className="border-destructive/30 bg-destructive/10 flex items-center justify-between rounded-xl border px-4 py-2 text-sm">
-          <span className="text-destructive">{dateError}</span>
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground text-xs underline"
-            onClick={() => setDateError(null)}
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
-
-      {isHistoricalView && !showDemoHistoricalNotice ? (
-        <div className="border-border bg-muted/40 text-muted-foreground flex items-center justify-between rounded-xl border px-4 py-2 text-sm">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
-            You&apos;re viewing {viewDate} — a previous day. This board is
-            read-only.
-          </div>
-          {isCombined ? (
-            <Button
+            <span className="text-destructive">
+              {initialContext.boardLoadError}
+            </span>
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => changeViewDate(todayDate)}
+              className="text-muted-foreground hover:text-foreground text-xs underline"
+              onClick={() => router.refresh()}
             >
-              <RotateCcw className="mr-1 size-3" aria-hidden="true" /> Back to
-              today
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {boardLocked && !isHistoricalView ? (
-        <Card className="border-amber-400/30 bg-amber-400/10">
-          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-center gap-2 text-sm font-medium text-amber-100">
-              <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
-              Tips are finalized for today — the board is locked for everyone.
-            </p>
-            {isManager ? (
-              showReopenForm ? (
-                <form
-                  onSubmit={submitReopen}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <Input
-                    name="reason"
-                    placeholder="Reason for reopening"
-                    aria-label="Reason for reopening tips"
-                    className="h-9 w-48"
-                    required
-                    minLength={3}
-                  />
-                  <Button type="submit" size="sm">
-                    Confirm
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowReopenForm(false)}
-                  >
-                    Cancel
-                  </Button>
-                </form>
-              ) : (
+              Refresh
+            </button>
+          </div>
+        ) : null}
+        {!demoMode &&
+        !isHistoricalView &&
+        (initialContext?.claimDivergences.length ?? 0) > 0 ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100"
+          >
+            <span>
+              Table ownership on screen disagrees with the floor ledger for{" "}
+              {initialContext!.claimDivergences
+                .map((divergence) => `Table ${divergence.label}`)
+                .join(", ")}
+              . Refresh to resync.
+            </span>
+            <button
+              type="button"
+              className="text-xs underline"
+              onClick={() => router.refresh()}
+            >
+              Refresh
+            </button>
+          </div>
+        ) : null}
+        {notice ? (
+          <div
+            role="status"
+            className="border-border bg-muted/40 flex items-center justify-between rounded-xl border px-4 py-2 text-sm"
+          >
+            <span>{notice}</span>
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground text-xs underline"
+              onClick={() => setNotice(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+        {actionError ? (
+          <div className="border-destructive/30 bg-destructive/10 flex items-center justify-between rounded-xl border px-4 py-2 text-sm">
+            <span className="text-destructive">{actionError}</span>
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground text-xs underline"
+              onClick={() => setActionError(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+        {isCombined ? null : (
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <div className="mb-2 flex items-center gap-2">
+                <Badge tone="accent">Module 2</Badge>
+                <Badge tone="success">
+                  <span className="size-1.5 rounded-full bg-emerald-300" /> Live
+                  board
+                </Badge>
+              </div>
+              <h1 className="text-3xl font-semibold tracking-[-0.04em]">
+                Table allocation rotation
+              </h1>
+              <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
+                Add each table as it is assigned. The next row opens
+                automatically when every active server has a turn.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={undo}
+                disabled={
+                  (demoMode ? history.past.length === 0 : !canUndo) || readOnly
+                }
+              >
+                <Undo2 aria-hidden="true" /> Undo
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={redo}
+                disabled={
+                  (demoMode ? history.future.length === 0 : !canRedo) ||
+                  readOnly
+                }
+              >
+                <Redo2 aria-hidden="true" /> Redo
+              </Button>
+              {canOperateFloor ? (
                 <Button
                   variant="outline"
-                  size="sm"
-                  onClick={() => setShowReopenForm(true)}
+                  onClick={() => execute({ type: "add-row" })}
                 >
-                  Reopen tips for corrections
+                  <Rows3 aria-hidden="true" /> Add row
                 </Button>
-              )
-            ) : null}
-          </CardContent>
-          {reopenError ? (
-            <CardContent className="pt-0">
-              <p className="text-destructive text-xs" aria-live="polite">
-                {reopenError}
-              </p>
-            </CardContent>
-          ) : null}
-          {lastTipsAuditEntry ? (
-            <CardContent className="text-muted-foreground pt-0 text-xs">
-              Last: {lastTipsAuditEntry.action} by{" "}
-              {lastTipsAuditEntry.actorName}
-              {lastTipsAuditEntry.reason
-                ? ` — ${lastTipsAuditEntry.reason}`
-                : ""}
-            </CardContent>
-          ) : null}
-        </Card>
-      ) : null}
+              ) : null}
+              {canOperateFloor ? (
+                <Button
+                  variant="outline"
+                  onClick={() => execute({ type: "clear-board" })}
+                >
+                  <Eraser aria-hidden="true" /> Clear board
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )}
 
-      {showDemoHistoricalNotice ? (
-        <Card>
-          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <span className="bg-muted text-muted-foreground grid size-10 flex-none place-items-center rounded-xl">
-                <ShieldAlert className="size-5" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="font-semibold">Demo mode only shows today</p>
-                <p className="text-muted-foreground text-xs">
-                  Browsing past service days needs a real, signed-in
-                  organization — this demo board has no historical data to show
-                  for {viewDate}.
-                </p>
-              </div>
+        {decoupledViewTabs}
+        <AllocationViewBar view={activeView} onSelect={setActiveView} />
+        {isCombined ? null : dateRow}
+
+        {dateError ? (
+          <div className="border-destructive/30 bg-destructive/10 flex items-center justify-between rounded-xl border px-4 py-2 text-sm">
+            <span className="text-destructive">{dateError}</span>
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground text-xs underline"
+              onClick={() => setDateError(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
+        {isHistoricalView && !showDemoHistoricalNotice ? (
+          <div className="border-border bg-muted/40 text-muted-foreground flex items-center justify-between rounded-xl border px-4 py-2 text-sm">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
+              You&apos;re viewing {viewDate} — a previous day. This board is
+              read-only.
             </div>
             {isCombined ? (
               <Button
                 type="button"
-                variant="secondary"
+                variant="ghost"
                 size="sm"
+                className="h-7 text-xs"
                 onClick={() => changeViewDate(todayDate)}
               >
                 <RotateCcw className="mr-1 size-3" aria-hidden="true" /> Back to
                 today
               </Button>
             ) : null}
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          {activeView === "dashboard" || isCombined ? null : (
-            <section
-              className="grid gap-3 sm:grid-cols-3"
-              aria-label="Allocation summary"
-            >
-              <Card>
-                <CardContent>
-                  <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
-                    Servers on floor
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {
-                      visibleColumns.filter(({ status }) => status === "active")
-                        .length
-                    }
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent>
-                  <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
-                    Next turn
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {nextColumn?.name.split(" ")[0] ?? "New round"}
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent>
-                  <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
-                    Recorded events
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">{eventCount}</p>
-                </CardContent>
-              </Card>
-            </section>
-          )}
+          </div>
+        ) : null}
 
-          {canOperateFloor && availableMembers.length && !isCombined ? (
-            <Card className="border-primary/15">
-              <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="bg-primary/10 text-primary grid size-10 place-items-center rounded-xl">
-                    <UserPlus className="size-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="font-semibold">Floor team changed?</p>
-                    <p className="text-muted-foreground text-xs">
-                      Add a server column without rebuilding the board.
-                      {clockedInProfileIds.length
-                        ? " Clocked-in staff are listed first."
-                        : ""}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {availableMembers.map((member) => {
-                    const clockedIn = clockedInProfileIds.includes(member.id);
-                    return (
-                      <Button
-                        key={member.id}
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          execute({
-                            type: "add-column",
-                            column: {
-                              id: member.id,
-                              name: member.name,
-                              position: board.columns.length,
-                              status: "active",
-                            },
-                          })
-                        }
-                      >
-                        <Plus aria-hidden="true" /> {member.shortName}
-                        {clockedIn ? (
-                          <span
-                            className="size-1.5 rounded-full bg-emerald-300"
-                            aria-label="Clocked in"
-                          />
-                        ) : null}
-                      </Button>
-                    );
-                  })}
-                </div>
+        {boardLocked && !isHistoricalView ? (
+          <Card className="border-amber-400/30 bg-amber-400/10">
+            <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-center gap-2 text-sm font-medium text-amber-100">
+                <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
+                Tips are finalized for today — the board is locked for everyone.
+              </p>
+              {isManager ? (
+                showReopenForm ? (
+                  <form
+                    onSubmit={submitReopen}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <Input
+                      name="reason"
+                      placeholder="Reason for reopening"
+                      aria-label="Reason for reopening tips"
+                      className="h-9 w-48"
+                      required
+                      minLength={3}
+                    />
+                    <Button type="submit" size="sm">
+                      Confirm
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowReopenForm(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </form>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowReopenForm(true)}
+                  >
+                    Reopen tips for corrections
+                  </Button>
+                )
+              ) : null}
+            </CardContent>
+            {reopenError ? (
+              <CardContent className="pt-0">
+                <p className="text-destructive text-xs" aria-live="polite">
+                  {reopenError}
+                </p>
               </CardContent>
-            </Card>
-          ) : null}
+            ) : null}
+            {lastTipsAuditEntry ? (
+              <CardContent className="text-muted-foreground pt-0 text-xs">
+                Last: {lastTipsAuditEntry.action} by{" "}
+                {lastTipsAuditEntry.actorName}
+                {lastTipsAuditEntry.reason
+                  ? ` — ${lastTipsAuditEntry.reason}`
+                  : ""}
+              </CardContent>
+            ) : null}
+          </Card>
+        ) : null}
 
-          {activeView === "combined" ? (
-            <CombinedView
-              board={board}
-              columns={visibleColumns}
-              team={team}
-              readModel={readModel}
-              metrics={dineInMetrics}
-              roster={roster}
-              clockedInProfileIds={clockedInProfileIds}
-              locationName={locationName}
-              scopeKey={initialContext?.locationId ?? "demo"}
-              liveLabel={
-                demoMode
-                  ? isHistoricalView
-                    ? `${viewDate} (Demo)`
-                    : "Demo board"
-                  : isHistoricalView
-                    ? `${viewDate} (Read-only)`
-                    : "Live board"
-              }
-              tablesLoadError={physicalTablesLoadError}
-              disabled={!canOperateFloor}
-              readOnly={readOnly}
-              canUndo={demoMode ? history.past.length > 0 : canUndo}
-              canRedo={demoMode ? history.future.length > 0 : canRedo}
-              serviceDate={viewDate}
-              todayDate={todayDate}
-              onDateChange={changeViewDate}
-              dateLoading={dateLoading}
-              execute={execute}
-              onAssign={assignFromCombined}
-              onUndo={undo}
-              onRedo={redo}
-            />
-          ) : activeView === "floor" ? (
-            <FloorView
-              tables={resolvedTables}
-              offMapTables={readModel.offMapTables}
-              intercept={claim.intercept}
-              servers={readModel.servers}
-              tablesLoadError={physicalTablesLoadError}
-              activeColumns={visibleColumns}
-              team={team}
-              board={board}
-              disabled={!canOperateFloor}
-              onAssign={({ label, columnId, roundId, confirmTransfer }) =>
-                execute({
-                  type: "assign",
-                  roundId,
-                  columnId,
-                  tableLabel: label,
-                  confirmTransfer,
-                })
-              }
-              onUnassign={({ columnId, roundId }) =>
-                execute({ type: "clear-cell", roundId, columnId })
-              }
-              onTransfer={({ sourceRoundId, sourceColumnId, destColumnId }) =>
-                execute({
-                  type: "transfer",
-                  sourceRoundId,
-                  sourceColumnId,
-                  destColumnId,
-                })
-              }
-              onEndTable={({ roundId, columnId }) =>
-                execute({ type: "end-table", roundId, columnId })
-              }
-              onEndAndAssign={({ endRoundIds, columnId, tableLabel }) =>
-                execute({
-                  type: "end-and-assign",
-                  endRoundIds,
-                  columnId,
-                  tableLabel,
-                })
-              }
-            />
-          ) : activeView === "servers" ? (
-            <ServerBoardView
-              columns={visibleColumns}
-              team={team}
-              tables={resolvedTables}
-              offMapTables={readModel.offMapTables}
-              intercept={claim.intercept}
-              servers={readModel.servers}
-              tablesLoadError={physicalTablesLoadError}
-              board={board}
-              disabled={!canOperateFloor}
-              onAssign={({ label, columnId, roundId, confirmTransfer }) =>
-                execute({
-                  type: "assign",
-                  roundId,
-                  columnId,
-                  tableLabel: label,
-                  confirmTransfer,
-                })
-              }
-              onMove={(columnId, direction) =>
-                execute({ type: "move-column", columnId, direction })
-              }
-              onSetStatus={(columnId, status) =>
-                execute({ type: "set-column-status", columnId, status })
-              }
-              onClearColumn={(columnId) =>
-                execute({ type: "clear-column", columnId })
-              }
-              onTransfer={({ sourceRoundId, sourceColumnId, destColumnId }) =>
-                execute({
-                  type: "transfer",
-                  sourceRoundId,
-                  sourceColumnId,
-                  destColumnId,
-                })
-              }
-              onEndTable={({ roundId, columnId }) =>
-                execute({ type: "end-table", roundId, columnId })
-              }
-              onEndAndAssign={({ endRoundIds, columnId, tableLabel }) =>
-                execute({
-                  type: "end-and-assign",
-                  endRoundIds,
-                  columnId,
-                  tableLabel,
-                })
-              }
-              onUnassign={({ columnId, roundId }) =>
-                execute({ type: "clear-cell", roundId, columnId })
-              }
-            />
-          ) : activeView === "dashboard" ? (
-            <DashboardView
-              columns={visibleColumns}
-              board={board}
-              readModel={readModel}
-              dineInToday={dineInMetrics.dineInToday}
-              recentActivity={
-                demoMode ? crossEditToActivity(crossEditLog) : recentActivity
-              }
-              timeZone={initialContext?.timeZone}
-              onOpenGrid={() => setActiveView("grid")}
-            />
-          ) : (
-            <>
-              <Card className="overflow-hidden">
-                <CardHeader className="flex flex-row items-start justify-between gap-4">
+        {showDemoHistoricalNotice ? (
+          <Card>
+            <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <span className="bg-muted text-muted-foreground grid size-10 flex-none place-items-center rounded-xl">
+                  <ShieldAlert className="size-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-semibold">Demo mode only shows today</p>
+                  <p className="text-muted-foreground text-xs">
+                    Browsing past service days needs a real, signed-in
+                    organization — this demo board has no historical data to
+                    show for {viewDate}.
+                  </p>
+                </div>
+              </div>
+              {isCombined ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => changeViewDate(todayDate)}
+                >
+                  <RotateCcw className="mr-1 size-3" aria-hidden="true" /> Back
+                  to today
+                </Button>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            {activeView === "dashboard" || isCombined ? null : (
+              <section
+                className="grid gap-3 sm:grid-cols-3"
+                aria-label="Allocation summary"
+              >
+                <Card>
+                  <CardContent>
+                    <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
+                      Servers on floor
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold">
+                      {
+                        visibleColumns.filter(
+                          ({ status }) => status === "active",
+                        ).length
+                      }
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent>
+                    <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
+                      Next turn
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold">
+                      {nextColumn?.name.split(" ")[0] ?? "New round"}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent>
+                    <p className="text-muted-foreground text-xs font-semibold tracking-[0.12em] uppercase">
+                      Recorded events
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold">{eventCount}</p>
+                  </CardContent>
+                </Card>
+              </section>
+            )}
+
+            {canOperateFloor && availableMembers.length && !isCombined ? (
+              <Card className="border-primary/15">
+                <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     <span className="bg-primary/10 text-primary grid size-10 place-items-center rounded-xl">
-                      <UsersRound className="size-5" aria-hidden="true" />
+                      <UserPlus className="size-5" aria-hidden="true" />
                     </span>
                     <div>
-                      <h2 className="font-semibold">Dinner rotation</h2>
+                      <p className="font-semibold">Floor team changed?</p>
                       <p className="text-muted-foreground text-xs">
-                        Scrollable on smaller screens · combined tables accepted
+                        Add a server column without rebuilding the board.
+                        {clockedInProfileIds.length
+                          ? " Clocked-in staff are listed first."
+                          : ""}
                       </p>
                     </div>
                   </div>
-                  <Badge tone="neutral">{board.rounds.length} rows</Badge>
-                </CardHeader>
-                <CardContent className="overflow-x-auto p-0 pt-5">
-                  <div className="border-border min-w-max border-t">
-                    <div
-                      className="grid"
-                      style={{
-                        gridTemplateColumns: `72px repeat(${visibleColumns.length}, minmax(190px, 1fr))`,
-                      }}
-                    >
-                      <div className="border-border bg-secondary text-muted-foreground sticky left-0 z-20 border-r p-3 text-xs font-semibold">
-                        Turn
-                      </div>
-                      {visibleColumns.map((column, columnIndex) => {
-                        const member = team.find(({ id }) => id === column.id);
-                        const own = column.id === user.profileId;
-                        return (
-                          <div
-                            key={column.id}
-                            className={cn(
-                              "border-border bg-secondary border-r p-3 last:border-r-0",
-                              own && "bg-primary/10",
-                            )}
-                          >
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="size-2.5 rounded-full"
-                                style={{ backgroundColor: member?.color }}
-                              />
-                              <p className="min-w-0 flex-1 truncate text-sm font-semibold">
-                                {column.name}
-                              </p>
-                              {own ? <Badge tone="accent">You</Badge> : null}
-                            </div>
-                            <p className="text-muted-foreground mt-1 text-[11px] capitalize">
-                              {column.status}
-                            </p>
-                            {canOperateFloor ? (
-                              <div className="mt-2 flex flex-wrap gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Move ${column.name} up`}
-                                  disabled={columnIndex === 0}
-                                  onClick={() =>
-                                    execute({
-                                      type: "move-column",
-                                      columnId: column.id,
-                                      direction: "up",
-                                    })
-                                  }
-                                >
-                                  <ChevronUp />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Move ${column.name} down`}
-                                  disabled={
-                                    columnIndex === visibleColumns.length - 1
-                                  }
-                                  onClick={() =>
-                                    execute({
-                                      type: "move-column",
-                                      columnId: column.id,
-                                      direction: "down",
-                                    })
-                                  }
-                                >
-                                  <ChevronDown />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    execute({
-                                      type: "set-column-status",
-                                      columnId: column.id,
-                                      status:
-                                        column.status === "paused"
-                                          ? "active"
-                                          : "paused",
-                                    })
-                                  }
-                                >
-                                  {column.status === "paused" ? (
-                                    <Play />
-                                  ) : (
-                                    <Pause />
-                                  )}
-                                  {column.status === "paused"
-                                    ? "Resume"
-                                    : "Pause"}
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    execute({
-                                      type: "clear-column",
-                                      columnId: column.id,
-                                    })
-                                  }
-                                >
-                                  <RotateCcw /> Clear
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Remove ${column.name}`}
-                                  onClick={() =>
-                                    execute({
-                                      type: "set-column-status",
-                                      columnId: column.id,
-                                      status: "removed",
-                                    })
-                                  }
-                                >
-                                  <Trash2 />
-                                </Button>
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                      {board.rounds.map((round) => (
-                        <div className="contents" key={round.id}>
-                          <div className="border-border bg-card sticky left-0 z-10 flex min-h-20 flex-col items-center justify-center border-t border-r p-2">
-                            <span className="font-mono text-sm font-bold">
-                              {round.sequence}
-                            </span>
-                            {canOperateFloor ? (
-                              <div className="mt-1 flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-8 min-h-8"
-                                  aria-label={`Clear row ${round.sequence}`}
-                                  onClick={() =>
-                                    execute({
-                                      type: "clear-row",
-                                      roundId: round.id,
-                                    })
-                                  }
-                                >
-                                  <Eraser className="size-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-8 min-h-8"
-                                  aria-label={`Delete row ${round.sequence}`}
-                                  // Delete is structural, not content-clearing —
-                                  // only safe once the row has nothing recorded
-                                  // (clear first, then delete). See
-                                  // board_delete_row's own migration comment.
-                                  disabled={round.cells.some(
-                                    (cell) => cell.status !== "empty",
-                                  )}
-                                  onClick={() =>
-                                    execute({
-                                      type: "delete-row",
-                                      roundId: round.id,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </Button>
-                              </div>
-                            ) : null}
-                          </div>
-                          {visibleColumns.map((column) => {
-                            const cell = round.cells.find(
-                              ({ columnId }) => columnId === column.id,
-                            );
-                            const canWrite =
-                              column.status === "active" &&
-                              mayWriteColumn() &&
-                              !readOnly;
-                            const crossColumn = isCrossColumnEdit({
-                              profileId: user.profileId,
-                              columnId: column.id,
-                            });
-                            const isPickerTarget =
-                              activeView === "picker" &&
-                              pickerTarget?.roundId === round.id &&
-                              pickerTarget?.columnId === column.id;
-                            return (
-                              <div
-                                key={`${round.id}-${column.id}`}
-                                className={cn(
-                                  "border-border min-h-20 border-t border-r p-3 last:border-r-0",
-                                  column.status === "paused" && "bg-muted",
-                                  isPickerTarget &&
-                                    "ring-ring ring-2 ring-inset",
-                                )}
-                                // Picker: tapping an eligible cell selects
-                                // it as the target and immediately opens
-                                // the Table Layout popup -- no separate
-                                // "Choose table" step in between (Picker/
-                                // Server follow-up). #109 U1: the cell's own
-                                // buttons (Skip turn, Edit, Unassign, ...)
-                                // run their action and do NOT also open it.
-                                onClick={
-                                  activeView === "picker" && canWrite
-                                    ? openPickerUnlessInnerAction(() => {
-                                        setPickerTarget({
-                                          roundId: round.id,
-                                          columnId: column.id,
-                                        });
-                                        setPickerMapOpen(true);
-                                      })
-                                    : undefined
-                                }
-                              >
-                                <TableEntry
-                                  cellId={`${column.name}|${round.sequence}`}
-                                  value={cell?.tableLabel ?? null}
-                                  status={cell?.status ?? "empty"}
-                                  offMap={isOffMap(cell?.tableLabel ?? "")}
-                                  disabled={!canWrite}
-                                  onSubmit={(tableLabel) => {
-                                    // Cross-view integrity (X2): typing a table
-                                    // another server holds no longer silently
-                                    // takes it. The shared occupied-table flow
-                                    // asks Transfer / End + Assign / Cancel; a
-                                    // free table assigns directly.
-                                    if (
-                                      claim.intercept({
-                                        label: tableLabel.trim(),
-                                        columnId: column.id,
-                                        roundId: round.id,
-                                      })
-                                    ) {
-                                      return;
-                                    }
-                                    execute({
-                                      type: "assign",
-                                      roundId: round.id,
-                                      columnId: column.id,
-                                      tableLabel,
-                                    });
-                                    // Attribution is recorded for every
-                                    // cross-column write, unconditionally — there
-                                    // is no reason field to gate it on anymore.
-                                    if (crossColumn) logCrossEdit(column.id);
-                                  }}
-                                  onClear={() => {
-                                    execute({
-                                      type: "clear-cell",
-                                      roundId: round.id,
-                                      columnId: column.id,
-                                    });
-                                    if (crossColumn) {
-                                      setCrossEditLog((log) => [
-                                        ...log,
-                                        {
-                                          at: new Date().toISOString(),
-                                          actorName: user.name,
-                                          columnName: column.name,
-                                        },
-                                      ]);
-                                    }
-                                  }}
-                                  onSkipTurn={() =>
-                                    execute({
-                                      type: "skip-turn",
-                                      roundId: round.id,
-                                      columnId: column.id,
-                                    })
-                                  }
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ))}
-                    </div>
+                  <div className="flex flex-wrap gap-2">
+                    {availableMembers.map((member) => {
+                      const clockedIn = clockedInProfileIds.includes(member.id);
+                      return (
+                        <Button
+                          key={member.id}
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            execute({
+                              type: "add-column",
+                              column: {
+                                id: member.id,
+                                name: member.name,
+                                position: board.columns.length,
+                                status: "active",
+                              },
+                            })
+                          }
+                        >
+                          <Plus aria-hidden="true" /> {member.shortName}
+                          {clockedIn ? (
+                            <span
+                              className="size-1.5 rounded-full bg-emerald-300"
+                              aria-label="Clocked in"
+                            />
+                          ) : null}
+                        </Button>
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
-              {activeView === "picker" ? (
-                // Picker/Server follow-up: clicking an eligible empty cell
-                // (above) immediately opens this popup -- there is no
-                // inline "Table picker" section rendered below the grid
-                // anymore, and no intermediate "Choose table" click. Skip
-                // Turn lives inside the popup itself, alongside the table
-                // layout, rather than as a separate always-visible button.
-                <Dialog
-                  open={pickerMapOpen && !!pickerTarget}
-                  onClose={() => {
-                    setPickerMapOpen(false);
-                    setPickerTarget(null);
-                  }}
-                  title={
-                    pickerColumnForTarget
-                      ? `Choose a table for ${pickerColumnForTarget.name}`
-                      : "Choose a table"
-                  }
-                  description={
-                    pickerRoundForTarget
-                      ? `Turn ${pickerRoundForTarget.sequence}`
-                      : undefined
-                  }
-                >
-                  <TableMap
-                    tables={resolvedTables}
-                    loadError={physicalTablesLoadError}
-                    hasOffMapTables={readModel.offMapTables.length > 0}
-                    selectedLabel={null}
-                    disabled={!canOperateFloor}
-                    onSelectTable={pickTable}
-                  />
-                  <OffMapTables
-                    tables={readModel.offMapTables}
-                    disabled={!canOperateFloor}
-                    heading="Off-map / unpositioned tables"
-                    onSelectTable={pickTable}
-                  />
-                  {canOperateFloor && pickerTarget ? (
-                    <div className="border-border flex flex-col gap-1.5 border-t pt-3">
-                      <p className="text-muted-foreground text-xs">
-                        No table this turn?
-                      </p>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          execute({
-                            type: "skip-turn",
-                            roundId: pickerTarget.roundId,
-                            columnId: pickerTarget.columnId,
-                          });
-                          setPickerTarget(null);
-                          setPickerMapOpen(false);
-                        }}
-                      >
-                        <SkipForward aria-hidden="true" /> Skip turn (0)
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setPickerMapOpen(false);
-                          setPickerTarget(null);
-                        }}
-                      >
-                        Cancel
-                      </Button>
+            ) : null}
+
+            {activeView === "combined" ? (
+              <CombinedView
+                board={board}
+                columns={visibleColumns}
+                team={team}
+                readModel={readModel}
+                metrics={dineInMetrics}
+                roster={roster}
+                clockedInProfileIds={clockedInProfileIds}
+                locationName={locationName}
+                scopeKey={initialContext?.locationId ?? "demo"}
+                liveLabel={
+                  demoMode
+                    ? isHistoricalView
+                      ? `${viewDate} (Demo)`
+                      : "Demo board"
+                    : isHistoricalView
+                      ? `${viewDate} (Read-only)`
+                      : "Live board"
+                }
+                tablesLoadError={physicalTablesLoadError}
+                disabled={!canOperateFloor}
+                readOnly={readOnly}
+                canUndo={demoMode ? history.past.length > 0 : canUndo}
+                canRedo={demoMode ? history.future.length > 0 : canRedo}
+                serviceDate={viewDate}
+                todayDate={todayDate}
+                onDateChange={changeViewDate}
+                dateLoading={dateLoading}
+                execute={execute}
+                onAssign={assignFromCombined}
+                onEndAndAssign={endAndAssignFromCombined}
+                onUndo={undo}
+                onRedo={redo}
+              />
+            ) : activeView === "floor" ? (
+              <FloorView
+                tables={resolvedTables}
+                offMapTables={readModel.offMapTables}
+                intercept={claim.intercept}
+                servers={readModel.servers}
+                tablesLoadError={physicalTablesLoadError}
+                activeColumns={visibleColumns}
+                team={team}
+                board={board}
+                disabled={!canOperateFloor}
+                onAssign={({ label, columnId, roundId, confirmTransfer }) =>
+                  execute({
+                    type: "assign",
+                    roundId,
+                    columnId,
+                    tableLabel: label,
+                    confirmTransfer,
+                  })
+                }
+                onUnassign={({ columnId, roundId }) =>
+                  execute({ type: "clear-cell", roundId, columnId })
+                }
+                onTransfer={({ sourceRoundId, sourceColumnId, destColumnId }) =>
+                  execute({
+                    type: "transfer",
+                    sourceRoundId,
+                    sourceColumnId,
+                    destColumnId,
+                  })
+                }
+                onEndTable={({ roundId, columnId }) =>
+                  execute({ type: "end-table", roundId, columnId })
+                }
+                onEndAndAssign={({ endRoundIds, columnId, tableLabel }) =>
+                  execute({
+                    type: "end-and-assign",
+                    endRoundIds,
+                    columnId,
+                    tableLabel,
+                  })
+                }
+              />
+            ) : activeView === "servers" ? (
+              <ServerBoardView
+                columns={visibleColumns}
+                team={team}
+                tables={resolvedTables}
+                offMapTables={readModel.offMapTables}
+                intercept={claim.intercept}
+                servers={readModel.servers}
+                tablesLoadError={physicalTablesLoadError}
+                board={board}
+                disabled={!canOperateFloor}
+                onAssign={({ label, columnId, roundId, confirmTransfer }) =>
+                  execute({
+                    type: "assign",
+                    roundId,
+                    columnId,
+                    tableLabel: label,
+                    confirmTransfer,
+                  })
+                }
+                onMove={(columnId, direction) =>
+                  execute({ type: "move-column", columnId, direction })
+                }
+                onSetStatus={(columnId, status) =>
+                  execute({ type: "set-column-status", columnId, status })
+                }
+                onClearColumn={(columnId) =>
+                  execute({ type: "clear-column", columnId })
+                }
+                onTransfer={({ sourceRoundId, sourceColumnId, destColumnId }) =>
+                  execute({
+                    type: "transfer",
+                    sourceRoundId,
+                    sourceColumnId,
+                    destColumnId,
+                  })
+                }
+                onEndTable={({ roundId, columnId }) =>
+                  execute({ type: "end-table", roundId, columnId })
+                }
+                onEndAndAssign={({ endRoundIds, columnId, tableLabel }) =>
+                  execute({
+                    type: "end-and-assign",
+                    endRoundIds,
+                    columnId,
+                    tableLabel,
+                  })
+                }
+                onUnassign={({ columnId, roundId }) =>
+                  execute({ type: "clear-cell", roundId, columnId })
+                }
+              />
+            ) : activeView === "dashboard" ? (
+              <DashboardView
+                columns={visibleColumns}
+                board={board}
+                readModel={readModel}
+                dineInToday={dineInMetrics.dineInToday}
+                recentActivity={
+                  demoMode ? crossEditToActivity(crossEditLog) : recentActivity
+                }
+                timeZone={initialContext?.timeZone}
+                onOpenGrid={() => setActiveView("grid")}
+              />
+            ) : (
+              <>
+                <Card className="overflow-hidden">
+                  <CardHeader className="flex flex-row items-start justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <span className="bg-primary/10 text-primary grid size-10 place-items-center rounded-xl">
+                        <UsersRound className="size-5" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2 className="font-semibold">Dinner rotation</h2>
+                        <p className="text-muted-foreground text-xs">
+                          Scrollable on smaller screens · combined tables
+                          accepted
+                        </p>
+                      </div>
                     </div>
-                  ) : null}
-                </Dialog>
-              ) : null}
-            </>
-          )}
+                    <Badge tone="neutral">{board.rounds.length} rows</Badge>
+                  </CardHeader>
+                  <CardContent className="overflow-x-auto p-0 pt-5">
+                    <div className="border-border min-w-max border-t">
+                      <div
+                        className="grid"
+                        style={{
+                          gridTemplateColumns: `72px repeat(${visibleColumns.length}, minmax(190px, 1fr))`,
+                        }}
+                      >
+                        <div className="border-border bg-secondary text-muted-foreground sticky left-0 z-20 border-r p-3 text-xs font-semibold">
+                          Turn
+                        </div>
+                        {visibleColumns.map((column, columnIndex) => {
+                          const member = team.find(
+                            ({ id }) => id === column.id,
+                          );
+                          const own = column.id === user.profileId;
+                          return (
+                            <div
+                              key={column.id}
+                              className={cn(
+                                "border-border bg-secondary border-r p-3 last:border-r-0",
+                                own && "bg-primary/10",
+                              )}
+                            >
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className="size-2.5 rounded-full"
+                                  style={{ backgroundColor: member?.color }}
+                                />
+                                <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+                                  {column.name}
+                                </p>
+                                {own ? <Badge tone="accent">You</Badge> : null}
+                              </div>
+                              <p className="text-muted-foreground mt-1 text-[11px] capitalize">
+                                {column.status}
+                              </p>
+                              {canOperateFloor ? (
+                                <div className="mt-2 flex flex-wrap gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Move ${column.name} up`}
+                                    disabled={columnIndex === 0}
+                                    onClick={() =>
+                                      execute({
+                                        type: "move-column",
+                                        columnId: column.id,
+                                        direction: "up",
+                                      })
+                                    }
+                                  >
+                                    <ChevronUp />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Move ${column.name} down`}
+                                    disabled={
+                                      columnIndex === visibleColumns.length - 1
+                                    }
+                                    onClick={() =>
+                                      execute({
+                                        type: "move-column",
+                                        columnId: column.id,
+                                        direction: "down",
+                                      })
+                                    }
+                                  >
+                                    <ChevronDown />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                      execute({
+                                        type: "set-column-status",
+                                        columnId: column.id,
+                                        status:
+                                          column.status === "paused"
+                                            ? "active"
+                                            : "paused",
+                                      })
+                                    }
+                                  >
+                                    {column.status === "paused" ? (
+                                      <Play />
+                                    ) : (
+                                      <Pause />
+                                    )}
+                                    {column.status === "paused"
+                                      ? "Resume"
+                                      : "Pause"}
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() =>
+                                      execute({
+                                        type: "clear-column",
+                                        columnId: column.id,
+                                      })
+                                    }
+                                  >
+                                    <RotateCcw /> Clear
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Remove ${column.name}`}
+                                    onClick={() =>
+                                      execute({
+                                        type: "set-column-status",
+                                        columnId: column.id,
+                                        status: "removed",
+                                      })
+                                    }
+                                  >
+                                    <Trash2 />
+                                  </Button>
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                        {board.rounds.map((round) => (
+                          <div className="contents" key={round.id}>
+                            <div className="border-border bg-card sticky left-0 z-10 flex min-h-20 flex-col items-center justify-center border-t border-r p-2">
+                              <span className="font-mono text-sm font-bold">
+                                {round.sequence}
+                              </span>
+                              {canOperateFloor ? (
+                                <div className="mt-1 flex gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-8 min-h-8"
+                                    aria-label={`Clear row ${round.sequence}`}
+                                    onClick={() =>
+                                      execute({
+                                        type: "clear-row",
+                                        roundId: round.id,
+                                      })
+                                    }
+                                  >
+                                    <Eraser className="size-3.5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-8 min-h-8"
+                                    aria-label={`Delete row ${round.sequence}`}
+                                    // Delete is structural, not content-clearing —
+                                    // only safe once the row has nothing recorded
+                                    // (clear first, then delete). See
+                                    // board_delete_row's own migration comment.
+                                    disabled={round.cells.some(
+                                      (cell) => cell.status !== "empty",
+                                    )}
+                                    onClick={() =>
+                                      execute({
+                                        type: "delete-row",
+                                        roundId: round.id,
+                                      })
+                                    }
+                                  >
+                                    <Trash2 className="size-3.5" />
+                                  </Button>
+                                </div>
+                              ) : null}
+                            </div>
+                            {visibleColumns.map((column) => {
+                              const cell = round.cells.find(
+                                ({ columnId }) => columnId === column.id,
+                              );
+                              const canWrite =
+                                column.status === "active" &&
+                                mayWriteColumn() &&
+                                !readOnly;
+                              const crossColumn = isCrossColumnEdit({
+                                profileId: user.profileId,
+                                columnId: column.id,
+                              });
+                              const isPickerTarget =
+                                activeView === "picker" &&
+                                pickerTarget?.roundId === round.id &&
+                                pickerTarget?.columnId === column.id;
+                              return (
+                                <div
+                                  key={`${round.id}-${column.id}`}
+                                  className={cn(
+                                    "border-border min-h-20 border-t border-r p-3 last:border-r-0",
+                                    column.status === "paused" && "bg-muted",
+                                    isPickerTarget &&
+                                      "ring-ring ring-2 ring-inset",
+                                  )}
+                                  // Picker: tapping an eligible cell selects
+                                  // it as the target and immediately opens
+                                  // the Table Layout popup -- no separate
+                                  // "Choose table" step in between (Picker/
+                                  // Server follow-up). #109 U1: the cell's own
+                                  // buttons (Skip turn, Edit, Unassign, ...)
+                                  // run their action and do NOT also open it.
+                                  onClick={
+                                    activeView === "picker" && canWrite
+                                      ? openPickerUnlessInnerAction(() => {
+                                          setPickerTarget({
+                                            roundId: round.id,
+                                            columnId: column.id,
+                                          });
+                                          setPickerMapOpen(true);
+                                        })
+                                      : undefined
+                                  }
+                                >
+                                  <TableEntry
+                                    cellId={`${column.name}|${round.sequence}`}
+                                    value={cell?.tableLabel ?? null}
+                                    status={cell?.status ?? "empty"}
+                                    offMap={isOffMap(cell?.tableLabel ?? "")}
+                                    disabled={!canWrite}
+                                    onSubmit={(tableLabel) => {
+                                      // Cross-view integrity (X2): typing a table
+                                      // another server holds no longer silently
+                                      // takes it. The shared occupied-table flow
+                                      // asks Transfer / End + Assign / Cancel; a
+                                      // free table assigns directly.
+                                      if (
+                                        claim.intercept({
+                                          label: tableLabel.trim(),
+                                          columnId: column.id,
+                                          roundId: round.id,
+                                        })
+                                      ) {
+                                        return;
+                                      }
+                                      execute({
+                                        type: "assign",
+                                        roundId: round.id,
+                                        columnId: column.id,
+                                        tableLabel,
+                                      });
+                                      // Attribution is recorded for every
+                                      // cross-column write, unconditionally — there
+                                      // is no reason field to gate it on anymore.
+                                      if (crossColumn) logCrossEdit(column.id);
+                                    }}
+                                    onClear={() => {
+                                      execute({
+                                        type: "clear-cell",
+                                        roundId: round.id,
+                                        columnId: column.id,
+                                      });
+                                      if (crossColumn) {
+                                        setCrossEditLog((log) => [
+                                          ...log,
+                                          {
+                                            at: new Date().toISOString(),
+                                            actorName: user.name,
+                                            columnName: column.name,
+                                          },
+                                        ]);
+                                      }
+                                    }}
+                                    onSkipTurn={() =>
+                                      execute({
+                                        type: "skip-turn",
+                                        roundId: round.id,
+                                        columnId: column.id,
+                                      })
+                                    }
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+                {activeView === "picker" ? (
+                  // Picker/Server follow-up: clicking an eligible empty cell
+                  // (above) immediately opens this popup -- there is no
+                  // inline "Table picker" section rendered below the grid
+                  // anymore, and no intermediate "Choose table" click. Skip
+                  // Turn lives inside the popup itself, alongside the table
+                  // layout, rather than as a separate always-visible button.
+                  <Dialog
+                    open={pickerMapOpen && !!pickerTarget}
+                    onClose={() => {
+                      setPickerMapOpen(false);
+                      setPickerTarget(null);
+                    }}
+                    title={
+                      pickerColumnForTarget
+                        ? `Choose a table for ${pickerColumnForTarget.name}`
+                        : "Choose a table"
+                    }
+                    description={
+                      pickerRoundForTarget
+                        ? `Turn ${pickerRoundForTarget.sequence}`
+                        : undefined
+                    }
+                  >
+                    <TableMap
+                      tables={resolvedTables}
+                      loadError={physicalTablesLoadError}
+                      hasOffMapTables={readModel.offMapTables.length > 0}
+                      selectedLabel={null}
+                      disabled={!canOperateFloor}
+                      onSelectTable={pickTable}
+                    />
+                    <OffMapTables
+                      tables={readModel.offMapTables}
+                      disabled={!canOperateFloor}
+                      heading="Off-map / unpositioned tables"
+                      onSelectTable={pickTable}
+                    />
+                    {canOperateFloor && pickerTarget ? (
+                      <div className="border-border flex flex-col gap-1.5 border-t pt-3">
+                        <p className="text-muted-foreground text-xs">
+                          No table this turn?
+                        </p>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            execute({
+                              type: "skip-turn",
+                              roundId: pickerTarget.roundId,
+                              columnId: pickerTarget.columnId,
+                            });
+                            setPickerTarget(null);
+                            setPickerMapOpen(false);
+                          }}
+                        >
+                          <SkipForward aria-hidden="true" /> Skip turn (0)
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setPickerMapOpen(false);
+                            setPickerTarget(null);
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : null}
+                  </Dialog>
+                ) : null}
+              </>
+            )}
 
-          {crossEditLog.length > 0 && !isCombined ? (
-            <Card>
-              <CardHeader>
-                <h2 className="text-sm font-semibold">Cross-column edits</h2>
-                <p className="text-muted-foreground text-xs">
-                  Anyone can edit any column now — every edit to someone
-                  else&apos;s column is recorded here with who did it and when,
-                  visible to the whole team, not just managers.
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-1.5 text-xs">
-                {crossEditLog
-                  .slice(-5)
-                  .reverse()
-                  .map((entry, index) => (
-                    <p key={index} className="text-muted-foreground">
-                      <span className="text-foreground font-medium">
-                        {entry.actorName}
-                      </span>{" "}
-                      edited {entry.columnName}&apos;s column
-                    </p>
-                  ))}
-              </CardContent>
-            </Card>
-          ) : null}
-        </>
-      )}
+            {crossEditLog.length > 0 && !isCombined ? (
+              <Card>
+                <CardHeader>
+                  <h2 className="text-sm font-semibold">Cross-column edits</h2>
+                  <p className="text-muted-foreground text-xs">
+                    Anyone can edit any column now — every edit to someone
+                    else&apos;s column is recorded here with who did it and
+                    when, visible to the whole team, not just managers.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-1.5 text-xs">
+                  {crossEditLog
+                    .slice(-5)
+                    .reverse()
+                    .map((entry, index) => (
+                      <p key={index} className="text-muted-foreground">
+                        <span className="text-foreground font-medium">
+                          {entry.actorName}
+                        </span>{" "}
+                        edited {entry.columnName}&apos;s column
+                      </p>
+                    ))}
+                </CardContent>
+              </Card>
+            ) : null}
+          </>
+        )}
 
-      {claim.dialog}
+        {claim.dialog}
 
-      {isCombined ? null : (
-        <p className="text-muted-foreground text-xs">
-          Undo and redo restore the previous board state. In Supabase mode the
-          same operations are stored as append-only events with actor and
-          timestamp.
-        </p>
-      )}
-    </div>
+        {isCombined ? null : (
+          <p className="text-muted-foreground text-xs">
+            Undo and redo restore the previous board state. In Supabase mode the
+            same operations are stored as append-only events with actor and
+            timestamp.
+          </p>
+        )}
+      </div>
+    </FloorDescriptorProvider>
   );
 }

@@ -64,7 +64,7 @@ select ok(not has_function_privilege('anon','public.chore_cell_set(uuid,uuid,uui
 select is((select count(*)::int from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chore\_%'
   and has_function_privilege('anon',p.oid,'execute')),0,'anon can execute no chore RPC');
 select is((select count(*)::int from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chore\_%'
-  and has_function_privilege('authenticated',p.oid,'execute')),15,'exactly fifteen chore RPCs are callable by signed-in users (eleven from Batch B + four from Batch C)');
+  and has_function_privilege('authenticated',p.oid,'execute')),18,'exactly eighteen chore RPCs are callable by signed-in users (eleven from Batch B + four from Batch C + V2.0.16 E2 delete_check, delete_unused + E3 run_correct)');
 select ok(not has_function_privilege('authenticated','private.chore_board_authorize(uuid,boolean,text,boolean,boolean)','execute')
   and not has_function_privilege('authenticated','private.chore_emit(public.chore_boards,uuid,uuid,uuid,text,jsonb)','execute'),'internal helpers are private');
 select ok(pg_get_function_arguments('public.chore_cell_set(uuid,uuid,uuid,boolean,uuid)'::regprocedure) !~* 'actor|profile|user',
@@ -230,13 +230,13 @@ select is((select string_agg(title,'|' order by sort_order) from public.chore_ro
 select pg_temp.act('00000000-0000-4000-8000-000000093001');
 select lives_ok($$select public.chore_column_set_state(current_setting('app.cPos')::uuid,'inactive')$$,'turn a column off');
 select pg_temp.act('00000000-0000-4000-8000-000000093002');
-select throws_ok($$select public.chore_cell_set(current_setting('app.board')::uuid,current_setting('app.rLassi')::uuid,current_setting('app.cPos')::uuid,false)$$,'22023',null,'a turned-off column cannot be ticked');
+select throws_ok($$select public.chore_cell_set(current_setting('app.board')::uuid,current_setting('app.rLassi')::uuid,current_setting('app.cPos')::uuid,false)$$,'42501',null,'E1: a turned-off column stays in the run it froze, but only management may touch it (staff are refused)');
 select pg_temp.act('00000000-0000-4000-8000-000000093001');
 select lives_ok($$select public.chore_row_set_state(current_setting('app.rOpt')::uuid,'archived')$$,'archive a chore');
 reset role;
 select is((select count(*)::int from public.chore_completions where row_id=current_setting('app.rOpt')::uuid),1,'archiving a chore keeps its completion record');
 select pg_temp.act('00000000-0000-4000-8000-000000093002');
-select throws_ok($$select public.chore_cell_set(current_setting('app.board')::uuid,current_setting('app.rOpt')::uuid,current_setting('app.cBea')::uuid,false)$$,'22023',null,'an archived chore cannot be changed');
+select throws_ok($$select public.chore_cell_set(current_setting('app.board')::uuid,current_setting('app.rOpt')::uuid,current_setting('app.cBea')::uuid,false)$$,'42501',null,'E1: an archived chore stays in the run it froze; another person''s cell is still refused for staff');
 select pg_temp.act('00000000-0000-4000-8000-000000093001');
 select lives_ok($$select public.chore_column_set_state(current_setting('app.cPos')::uuid,'archived')$$,'archive a column');
 reset role;

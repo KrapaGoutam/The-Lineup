@@ -16,6 +16,7 @@ import {
   type ChoreViewer,
 } from "../domain/chore-types";
 import type { ChoreRunResult } from "../hooks/use-chore-controller";
+import { ChoreRunCorrectDialog } from "./chore-run-correct-dialog";
 import { formatBusinessDate } from "./chore-run-format";
 
 type Props = {
@@ -45,6 +46,7 @@ export function ChoreRunPanel({ board, viewer, run, onOpenHistory }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const auto = board.resetIntent === "automatic_after_completion";
 
   async function exec(command: ChoreCommand) {
@@ -123,6 +125,18 @@ export function ChoreRunPanel({ board, viewer, run, onOpenHistory }: Props) {
 
   return (
     <>
+      {viewer.isManager && board.run && pendingText(board.run.pending) ? (
+        <p
+          role="status"
+          data-testid="chore-next-run-notice"
+          className="border-border bg-surface rounded-xl border px-3.5 py-2.5 text-sm"
+        >
+          <strong>Applies from the next run.</strong>{" "}
+          {pendingText(board.run.pending)} This run keeps counting what it
+          started with.
+        </p>
+      ) : null}
+
       {readiness === "no_required_work" ? (
         <p
           role="status"
@@ -211,6 +225,16 @@ export function ChoreRunPanel({ board, viewer, run, onOpenHistory }: Props) {
               Cancel this run…
             </Button>
           ) : null}
+          {viewer.isManager ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setCorrecting(true)}
+              data-testid="chore-correct-run"
+            >
+              Correct a check…
+            </Button>
+          ) : null}
           {history}
           <span className="text-muted-foreground text-xs">
             Run {cycle.sequence}
@@ -219,6 +243,14 @@ export function ChoreRunPanel({ board, viewer, run, onOpenHistory }: Props) {
             {formatBusinessDate(cycle.businessDate)}
           </span>
         </div>
+      ) : null}
+
+      {correcting ? (
+        <ChoreRunCorrectDialog
+          board={board}
+          run={run}
+          onClose={() => setCorrecting(false)}
+        />
       ) : null}
 
       {cancelling ? (
@@ -230,6 +262,25 @@ export function ChoreRunPanel({ board, viewer, run, onOpenHistory }: Props) {
       ) : null}
     </>
   );
+}
+
+/** "2 chores or people added, 1 being retired." or null when nothing differs. */
+function pendingText(p: {
+  added: number;
+  retiring: number;
+  changed: number;
+}): string | null {
+  const parts: string[] = [];
+  if (p.added > 0) {
+    parts.push(
+      `${p.added} new chore${p.added === 1 ? "" : "s"} or ${p.added === 1 ? "person" : "people"} added`,
+    );
+  }
+  if (p.retiring > 0) parts.push(`${p.retiring} turned off or archived`);
+  if (p.changed > 0) {
+    parts.push(`${p.changed} chore rule${p.changed === 1 ? "" : "s"} changed`);
+  }
+  return parts.length === 0 ? null : `${parts.join(", ")}.`;
 }
 
 /**

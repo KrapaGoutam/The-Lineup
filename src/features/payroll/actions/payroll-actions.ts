@@ -1098,6 +1098,8 @@ export async function recordPaymentAction(input: {
   amountCents: number;
   paymentDate: string;
   comment?: string | null;
+  /** One key per form attempt: a repeated submit returns the same payment (atomic path). */
+  idempotencyKey?: string;
   expectedContext?: unknown;
 }): Promise<ActionResult<PayrollPayment>> {
   const parsed = z
@@ -1107,6 +1109,7 @@ export async function recordPaymentAction(input: {
       amountCents: amountCentsSchema,
       paymentDate: paymentDateSchema,
       comment: commentSchema,
+      idempotencyKey: z.uuid().optional(),
       expectedContext: z.unknown().optional(),
     })
     .safeParse(input);
@@ -1149,6 +1152,7 @@ export async function recordPaymentAction(input: {
     paymentDate: parsed.data.paymentDate,
     comment: parsed.data.comment ?? null,
     actorProfileId: actor.viewer.profileId,
+    idempotencyKey: parsed.data.idempotencyKey,
   });
 }
 
@@ -1416,6 +1420,8 @@ export async function recordAdjustmentAction(input: {
   periodId: number;
   deltaCents: number;
   reason: string;
+  /** One key per form attempt: a repeated submit returns the same adjustment (atomic path). */
+  idempotencyKey?: string;
   expectedContext?: unknown;
 }): Promise<ActionResult<PayrollAdjustment>> {
   const parsed = z
@@ -1424,6 +1430,7 @@ export async function recordAdjustmentAction(input: {
       periodId: periodIdSchema,
       deltaCents: deltaCentsSchema,
       reason: reasonSchema,
+      idempotencyKey: z.uuid().optional(),
       expectedContext: z.unknown().optional(),
     })
     .safeParse(input);
@@ -1465,6 +1472,7 @@ export async function recordAdjustmentAction(input: {
     deltaCents: parsed.data.deltaCents,
     reason: parsed.data.reason,
     actorProfileId: actor.viewer.profileId,
+    idempotencyKey: parsed.data.idempotencyKey,
   });
 }
 

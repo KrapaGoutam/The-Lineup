@@ -26,6 +26,8 @@ type Props = {
   onToggle: (done: boolean) => void;
   /** Larger target for the phone list. */
   large?: boolean;
+  /** Wide labelled tile for the desktop / tablet matrix. */
+  tile?: boolean;
 };
 
 const STATE_LABEL: Record<CellState, string> = {
@@ -51,6 +53,7 @@ export function ChoreCell({
   pending,
   onToggle,
   large = false,
+  tile = false,
 }: Props) {
   const state = cellState(board, row, column);
   const completion = findCompletion(board, row.id, column.id);
@@ -79,6 +82,49 @@ export function ChoreCell({
         completion.enteredAs === "manager_correction" ? " (manager entry)" : ""
       }`
     : null;
+
+  if (tile) {
+    return (
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        aria-label={`${name}: ${STATE_LABEL[state]}`}
+        aria-busy={pending || undefined}
+        aria-disabled={disabled || undefined}
+        data-state={state}
+        data-testid="chore-cell"
+        title={reason ?? who ?? undefined}
+        onClick={() => {
+          if (disabled) return;
+          onToggle(!done);
+        }}
+        className={cn(
+          "focus-visible:ring-ring flex min-h-12 w-full min-w-24 items-center justify-center gap-1.5 rounded-xl border-2 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 motion-reduce:transition-none",
+          done
+            ? "border-foreground bg-foreground text-background"
+            : state === "covered"
+              ? "border-border bg-muted/60 text-muted-foreground border-dashed"
+              : optional
+                ? "border-input text-muted-foreground bg-surface border-dashed"
+                : "border-input bg-surface hover:border-primary",
+          disabled && !done
+            ? "cursor-not-allowed opacity-60"
+            : "cursor-pointer",
+          pending ? "animate-pulse motion-reduce:animate-none" : "",
+        )}
+      >
+        {done ? (
+          <>
+            <Check aria-hidden="true" className="size-4" strokeWidth={3} />
+            Done
+          </>
+        ) : state === "covered" ? (
+          <span className="text-xs">Covered</span>
+        ) : null}
+      </button>
+    );
+  }
 
   return (
     <button

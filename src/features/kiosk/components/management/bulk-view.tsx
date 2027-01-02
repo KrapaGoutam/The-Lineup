@@ -47,32 +47,39 @@ export function BulkView({
   const [tab, setTab] = React.useState<Tab>("clock_out");
   return (
     <section aria-labelledby="bulk-h" className="flex flex-col gap-4">
-      <h2 id="bulk-h" className="text-xl font-semibold">
-        Bulk management
-      </h2>
-      <p className="text-sm text-[#aaa7a1]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="bulk-h" className="text-xl font-semibold">
+          Bulk management
+        </h2>
+        <div
+          role="tablist"
+          aria-label="Bulk actions"
+          className="flex flex-wrap gap-1 rounded-2xl border border-white/15 p-1"
+        >
+          {TABS.map((t) => (
+            <Button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              type="button"
+              variant="ghost"
+              className={
+                "min-h-11 rounded-xl px-4 " +
+                (tab === t.id
+                  ? "border border-white/20 bg-white/10 font-semibold text-[#f6f3ed]"
+                  : "text-[#aaa7a1] hover:bg-white/5")
+              }
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <p className="rounded-xl bg-white/5 px-3 py-2 text-xs text-[#aaa7a1]">
         Every bulk action is all-or-nothing: if any row cannot be saved, nothing
         is changed and the row is named.
       </p>
-      <div
-        role="tablist"
-        aria-label="Bulk actions"
-        className="flex flex-wrap gap-2"
-      >
-        {TABS.map((t) => (
-          <Button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            type="button"
-            variant={tab === t.id ? "default" : "outline"}
-            className={tab === t.id ? primary : outline}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </Button>
-        ))}
-      </div>
       <div role="tabpanel">
         {tab === "clock_out" && (
           <ClockOutPanel att={att} actions={actions} onExpired={onExpired} />
@@ -121,66 +128,59 @@ function ClockOutPanel({
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              className={primary}
-              disabled={selected.length === 0}
-              onClick={() => setPreview(selected)}
+          <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#141416]">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 p-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 border-white/20 text-[#f6f3ed] hover:bg-white/10"
+                onClick={() =>
+                  setPicked(
+                    picked.size === eligible.length
+                      ? new Set()
+                      : new Set(eligible.map((s) => s.id)),
+                  )
+                }
+              >
+                {picked.size === eligible.length
+                  ? "Clear selection"
+                  : "Select all"}
+              </Button>
+              <span className="pr-2 text-sm text-[#aaa7a1]">
+                {selected.length} selected
+              </span>
+            </div>
+            <ul
+              aria-label="Clocked in employees"
+              className="divide-y divide-white/10"
             >
-              Clock out selected ({selected.length})
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={outline}
-              onClick={() => setPreview(eligible)}
-            >
-              All Clock Out ({eligible.length})
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-[#aaa7a1]"
-              onClick={() =>
-                setPicked(
-                  picked.size === eligible.length
-                    ? new Set()
-                    : new Set(eligible.map((s) => s.id)),
-                )
-              }
-            >
-              {picked.size === eligible.length
-                ? "Clear selection"
-                : "Select all"}
-            </Button>
+              {eligible.map((s) => (
+                <li key={s.id}>
+                  <label className="flex min-h-14 cursor-pointer flex-wrap items-center gap-4 px-4 py-2">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-[#f2a65a]"
+                      checked={picked.has(s.id)}
+                      onChange={(e) => {
+                        const next = new Set(picked);
+                        if (e.target.checked) next.add(s.id);
+                        else next.delete(s.id);
+                        setPicked(next);
+                      }}
+                    />
+                    <span className="font-semibold">{s.name}</span>
+                    <span className="ml-auto font-mono text-sm text-[#aaa7a1]">
+                      since {clock(s.clockInAt, data.timeZone)} ·{" "}
+                      {duration(workedSeconds(s, nowMs))} worked
+                      {s.status === "on_break"
+                        ? " · on break (break will be ended)"
+                        : ""}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul aria-label="Clocked in employees" className="flex flex-col gap-2">
-            {eligible.map((s) => (
-              <li key={s.id}>
-                <label className="flex min-h-11 cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#0f0f11] p-3">
-                  <input
-                    type="checkbox"
-                    checked={picked.has(s.id)}
-                    onChange={(e) => {
-                      const next = new Set(picked);
-                      if (e.target.checked) next.add(s.id);
-                      else next.delete(s.id);
-                      setPicked(next);
-                    }}
-                  />
-                  <span className="font-medium">{s.name}</span>
-                  <span className="text-sm text-[#aaa7a1]">
-                    since {clock(s.clockInAt, data.timeZone)} ·{" "}
-                    {duration(workedSeconds(s, nowMs))} worked
-                    {s.status === "on_break"
-                      ? " · on break (break will be ended)"
-                      : ""}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
         </>
       )}
       {overdue.length > 0 && (
@@ -218,6 +218,26 @@ function ClockOutPanel({
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {eligible.length > 0 && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            type="button"
+            className={primary}
+            disabled={selected.length === 0}
+            onClick={() => setPreview(selected)}
+          >
+            Clock out selected ({selected.length})
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className={outline}
+            onClick={() => setPreview(eligible)}
+          >
+            All Clock Out ({eligible.length})
+          </Button>
         </div>
       )}
       {preview && (

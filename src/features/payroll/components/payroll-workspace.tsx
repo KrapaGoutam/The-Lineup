@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import Link from "next/link";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Lock, X } from "lucide-react";
@@ -36,7 +37,9 @@ import {
   type PayrollLedger,
   type PayrollRateOptions,
 } from "@/features/payroll/actions/payroll-actions";
+import { buildLedgerTimeline } from "@/features/payroll/domain/ledger-timeline";
 import type {
+  PayrollAdjustment,
   PayrollPayment,
   PayrollPeriod,
 } from "@/features/payroll/data/payroll-data";
@@ -84,6 +87,25 @@ function Header({
   isOrgManager?: boolean;
   canManage?: boolean;
 }) {
+  if (canManage) {
+    // Managers get the Option 1k dashboard, which carries its own "Payroll" title (KPI cards).
+    // This slim row keeps only what is not repeated there: the scope and the Reporting Center link.
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {isOrgManager ? (
+          <Badge tone="neutral">Organization Scope</Badge>
+        ) : (
+          <Badge tone="accent">Location Scope</Badge>
+        )}
+        <Link
+          href={buildReportingHref({ view: "payroll" })}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Open Payroll in Reporting Center
+        </Link>
+      </div>
+    );
+  }
   return (
     <div>
       <div className="mb-2 flex items-center gap-2">
@@ -231,7 +253,13 @@ export function PayrollWorkspace({
   }
   return (
     <div className="space-y-4">
-      <Header isOrgManager={access.isOrgManager} canManage={access.canManage} />
+      {/* The dashboard is screen-only: only an open statement's own print area may print. */}
+      <div className="print:hidden">
+        <Header
+          isOrgManager={access.isOrgManager}
+          canManage={access.canManage}
+        />
+      </div>
       <PrivilegedPayrollView
         restaurantSlug={restaurantSlug}
         todayLocalDate={todayLocalDate}
@@ -345,13 +373,15 @@ function PrivilegedPayrollView({
           Loading dashboard…
         </p>
       ) : (
-        <PayrollKpiCards
-          dashboard={dashboard}
-          users={rateOptions?.users ?? []}
-          onGoToPayRates={onGoToPayRates}
-          onToggleGenerate={() => setShowGenerateForm(true)}
-          onOpenPrintDialog={() => setPrintDialogState({})}
-        />
+        <div className="print:hidden">
+          <PayrollKpiCards
+            dashboard={dashboard}
+            users={rateOptions?.users ?? []}
+            onGoToPayRates={onGoToPayRates}
+            onToggleGenerate={() => setShowGenerateForm(true)}
+            onOpenPrintDialog={() => setPrintDialogState({})}
+          />
+        </div>
       )}
 
       {showGenerateForm ? (
@@ -384,7 +414,7 @@ function PrivilegedPayrollView({
       ) : null}
 
       {dashboard ? (
-        <div className="grid items-start gap-4.5 xl:grid-cols-[1fr_360px]">
+        <div className="grid items-start gap-4.5 xl:grid-cols-[1fr_360px] print:hidden">
           <PayrollPeriodGroups
             restaurantSlug={restaurantSlug}
             periods={dashboard.periods}
@@ -1607,7 +1637,7 @@ function PeriodLedgerPanel({
           value={money(balance.confirmedPaymentsCents)}
         />
         <BalanceTile
-          label="Adjustments"
+          label="Adjustments (credit reduces balance)"
           value={money(balance.adjustmentsCents)}
         />
         <BalanceTile
@@ -1623,6 +1653,14 @@ function PeriodLedgerPanel({
         </p>
       ) : null}
       {balance.fullyPaid ? <Badge tone="accent">Paid ✓</Badge> : null}
+
+      <LedgerTimeline
+        grossCents={balance.grossCents}
+        generatedAt={period.generatedAt}
+        payments={payments}
+        adjustments={adjustments}
+        balanceCents={balance.balanceCents}
+      />
 
       <div>
         <h3 className="mb-2 text-sm font-semibold">Payments</h3>
@@ -1676,7 +1714,7 @@ function PeriodLedgerPanel({
               <thead>
                 <tr className="text-muted-foreground border-border border-b text-xs uppercase">
                   <th className="py-1.5 pr-3 font-medium">Date</th>
-                  <th className="py-1.5 pr-3 font-medium">Amount</th>
+                  <th className="py-1.5 pr-3 font-medium">Effect on balance</th>
                   <th className="py-1.5 font-medium">Reason</th>
                 </tr>
               </thead>
@@ -1687,8 +1725,15 @@ function PeriodLedgerPanel({
                       {formatPaymentDate(adjustment.createdAt.slice(0, 10))}
                     </td>
                     <td className="py-1.5 pr-3 font-mono">
-                      {adjustment.deltaCents > 0 ? "+" : ""}
-                      {money(adjustment.deltaCents)}
+                      {/* Stored sign: balance = gross - payments - adjustments, so a positive
+                          stored amount LOWERS the balance owed and a negative one raises it. */}
+                      {adjustment.deltaCents > 0 ? "−" : "+"}
+                      {money(Math.abs(adjustment.deltaCents))}
+                      <span className="text-muted-foreground ml-2 font-sans text-xs">
+                        {adjustment.deltaCents > 0
+                          ? "reduces balance owed"
+                          : "increases balance owed"}
+                      </span>
                     </td>
                     <td className="py-1.5">{adjustment.reason}</td>
                   </tr>
@@ -1726,7 +1771,11 @@ function PeriodLedgerPanel({
   // the CSV download uses, so the two formats can never show different
   // numbers for the same period.
   const printArea = (
-    <div id={printAreaId} className="hidden print:block">
+    <div
+      id={printAreaId}
+      className={showCombinedStatement ? "hidden" : "hidden print:block"}
+    >
+      <ReportPageSetupFor templateId="payroll-statement" />
       <ReportLetterhead
         reportTitle="Payroll Compensation Statement"
         employeeName={personLabel}
@@ -2059,6 +2108,63 @@ function UnconfirmPaymentDialog({
   );
 }
 
+function LedgerTimeline(props: {
+  grossCents: number;
+  generatedAt: string;
+  payments: PayrollPayment[];
+  adjustments: PayrollAdjustment[];
+  balanceCents: number;
+}) {
+  const { rows, reconciles } = buildLedgerTimeline(props);
+  return (
+    <div data-testid="ledger-timeline">
+      <h3 className="mb-2 text-sm font-semibold">Ledger</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[30rem] text-left text-sm">
+          <caption className="sr-only">
+            Chronological ledger with running balance
+          </caption>
+          <thead>
+            <tr className="text-muted-foreground border-border border-b text-xs uppercase">
+              <th className="py-1.5 pr-3 font-medium">Date</th>
+              <th className="py-1.5 pr-3 font-medium">Entry</th>
+              <th className="py-1.5 pr-3 text-right font-medium">Amount</th>
+              <th className="py-1.5 text-right font-medium">Running balance</th>
+            </tr>
+          </thead>
+          <tbody className="divide-border divide-y">
+            {rows.map((r) => (
+              <tr
+                key={r.key}
+                className={
+                  r.kind === "draft_payment" ? "text-muted-foreground" : ""
+                }
+              >
+                <td className="py-1.5 pr-3">{formatPaymentDate(r.date)}</td>
+                <td className="py-1.5 pr-3">{r.label}</td>
+                <td className="py-1.5 pr-3 text-right font-mono">
+                  {r.kind === "generated"
+                    ? money(r.amountCents)
+                    : r.kind === "draft_payment"
+                      ? money(r.amountCents)
+                      : `${r.effectCents < 0 ? "−" : "+"}${money(Math.abs(r.effectCents))}`}
+                </td>
+                <td className="py-1.5 text-right font-mono">
+                  {reconciles ? money(r.runningCents) : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-muted-foreground mt-1.5 text-xs">
+        Balance = generated − confirmed payments − adjustments. Draft payments
+        are shown for reference and do not reduce the balance.
+      </p>
+    </div>
+  );
+}
+
 function BalanceTile({
   label,
   value,
@@ -2356,6 +2462,8 @@ function RecordPaymentForm({
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  // One key per attempt: a repeated submit of the same form cannot record twice.
+  const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2383,12 +2491,14 @@ function RecordPaymentForm({
         amountCents,
         paymentDate: date,
         comment: comment.trim() || null,
+        idempotencyKey: attemptKey,
         expectedContext,
       });
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      setAttemptKey(crypto.randomUUID());
       setAmount("");
       setDate("");
       setComment("");
@@ -2467,6 +2577,8 @@ function RecordAdjustmentForm({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  // One key per attempt: a repeated submit of the same form cannot record twice.
+  const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2504,12 +2616,14 @@ function RecordAdjustmentForm({
         periodId,
         deltaCents,
         reason: reason.trim(),
+        idempotencyKey: attemptKey,
         expectedContext,
       });
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      setAttemptKey(crypto.randomUUID());
       setAmount("");
       setReason("");
       onRecorded();

@@ -16,27 +16,59 @@ No marketing hero appears before the operational workspace.
 
 Defined in `src/app/globals.css` as plain hex/rgba custom properties on `:root` (dark, the built-in base) and `:root[data-theme="light"]` (a full override block) — not oklch. `useTheme()` (`src/hooks/use-theme.ts`) resolves a light/dark/system preference to a concrete `data-theme` attribute before first paint, so the CSS itself never falls back to a bare `prefers-color-scheme` media query.
 
-| Token                  | Dark                    | Light               | Use                                                                             |
-| ---------------------- | ----------------------- | ------------------- | ------------------------------------------------------------------------------- |
-| `--background`         | `#0b0b0d`               | `#e9e7e2`           | App canvas                                                                      |
-| `--foreground`         | `#f6f3ed`               | `#1c1a17`           | Primary text                                                                    |
-| `--card`               | `#141416`               | `#ffffff`           | Fully elevated panels (cards, dialogs, popovers)                                |
-| `--surface`            | `#141416`               | `#f4f2ee`           | Shell chrome on the canvas that isn't a card (countdown pill, mobile sheet)     |
-| `--muted-foreground`   | `#aaa7a1`               | `rgba(28,26,23,.6)` | Secondary labels                                                                |
-| `--faint`              | `#666460`               | `rgba(28,26,23,.4)` | Tertiary/eyebrow labels (uppercase micro-copy)                                  |
-| `--avatar`             | `#2a2a2c`               | `rgba(0,0,0,.08)`   | Avatar chip background                                                          |
-| `--primary`            | `#f2a65a`               | `#d97706`           | Next action, focus, and countdown digits in the normal tier                     |
-| `--primary-foreground` | `#1c1007`               | `#ffffff`           | Text/icons on `--primary`                                                       |
-| `--warn`               | `#f59e0b`               | `#d97706`           | Countdown/attendance "getting close" tier (< 60m, Auto-closed)                  |
-| `--ok`                 | `#10b981`               | `#059669`           | Confirmed/paid state                                                            |
-| `--destructive`        | `#ef4444`               | `#dc2626`           | Destructive/error, and the countdown/attendance urgent tier (< 15m, Open shift) |
-| `--border`             | `rgba(255,255,255,.12)` | `rgba(0,0,0,.12)`   | Hairlines                                                                       |
+| Token                                 | Dark                    | Light                 | Use                                                                                                                                         |
+| ------------------------------------- | ----------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--background`                        | `#100f0d`               | `#f3f0e9`             | App canvas (Review 1 "Canvas")                                                                                                              |
+| `--foreground`                        | `#f3eee5`               | `#1d1915`             | Primary text (Review 1 "Ink")                                                                                                               |
+| `--card`                              | `#191714`               | `#fffdf9`             | Fully elevated panels (cards, dialogs, popovers) (Review 1 "Surface")                                                                       |
+| `--surface`                           | `#191714`               | `#faf7f1`             | Shell chrome on the canvas that isn't a card (countdown pill, mobile sheet)                                                                 |
+| `--inset` / `--muted` / `--secondary` | `#221f1b`               | `#ede9e0`             | Wells, segmented-control track, table header, secondary fills (Review 1 "Inset")                                                            |
+| `--muted-foreground`                  | `#b0a99b`               | `#60584e`             | Secondary labels (Review 1 "Muted"); >= 4.5:1 on canvas, card and inset                                                                     |
+| `--faint`                             | `#666460`               | `rgba(28,26,23,.4)`   | Tertiary/eyebrow labels (uppercase micro-copy); decorative, not for essential text                                                          |
+| `--avatar`                            | `#2a2723`               | `rgba(0,0,0,.08)`     | Avatar chip background                                                                                                                      |
+| `--primary` / `--ring`                | `#f2a65a`               | `#9a4607`             | Next action, selected state, focus ring (Review 1 "Accent"); light fill passes 6.46:1 with white                                            |
+| `--primary-foreground`                | `#1c1007`               | `#ffffff`             | Text/icons on `--primary`                                                                                                                   |
+| `--plaque` / `--plaque-foreground`    | `#2e2318` / `#f2a65a`   | `#221c16` / `#f2a65a` | The single "Next" plaque per screen (Review 1 "Plaque")                                                                                     |
+| `--warn`                              | `#f59e0b`               | `#d97706`             | Countdown/attendance "getting close" tier (< 60m, Auto-closed). Light value is 3.1:1 on card, so pair it with text/icon, never colour alone |
+| `--ok`                                | `#10b981`               | `#059669`             | Confirmed/paid state                                                                                                                        |
+| `--destructive`                       | `#ef4444`               | `#dc2626`             | Destructive/error, and the countdown/attendance urgent tier (< 15m, Open shift)                                                             |
+| `--border`                            | `rgba(255,255,255,.12)` | `rgba(0,0,0,.12)`     | Decorative hairlines and dividers ONLY                                                                                                      |
+| `--input`                             | `#7a746a`               | `#857a6c`             | **Control border** (inputs, selects, buttons): >= 3:1 on canvas, surface, inset and card (Review 2 correction #1)                           |
+
+Radius scale (px): cell `--r-cell` 8, control `--r-control` 9, table `--r-table` 11, panel `--r-panel` 14, dialog `--r-dialog` 16 (Tailwind: `rounded-cell`, `rounded-control`, `rounded-table`, `rounded-panel`, `rounded-dialog`). State motion is `--motion-fast` (150 ms); the global reduced-motion rule zeroes it.
+
+`src/app/design-tokens.test.ts` parses these tokens and asserts the contrast ratios above (text >= 4.5:1, control borders >= 3:1 on all four surfaces, primary pair >= 4.5:1, focus ring >= 3:1). Edit a token and that test tells you whether the correction still holds. It does not replace real-device or screen-reader checks (Phase 5).
 
 `--server-one` through `--server-seven` (both themes) are unchanged by Feature 021 and stay out of scope for any future token pass without a separate decision — they identify which server a table/shift belongs to on the live floor, and must stay pairwise distinguishable by hue.
 
 There are no separate `--warnSoft`/`--warnLine`/`--dangerSoft`/`--dangerLine` tokens. Soft, tinted urgency backgrounds (the countdown pill's warn/danger states, the Attendance `Auto-closed`/`Open shift` badges) are the same `--warn`/`--destructive` colors at Tailwind's own opacity modifiers — `bg-warn/15 border-warn/30`, `bg-destructive/15 border-destructive/30` — the same convention `Badge`'s tones and `Button`'s `outline` variant already used before Feature 021.
 
 Use Geist Sans for product text and Geist Mono for times, table labels, counts, and identifiers — always paired with `tabular-nums` on anything that ticks or updates in place (the countdown pill, attendance card-ledger hours) so digits never jitter width. Main text is at least 16 px; operational labels are at least 14 px. Use a compact density on desktop and comfortable density on touch surfaces.
+
+### Fonts (V2.0.16 Phase 3)
+
+Geist Sans and Geist Mono are self-hosted variable WOFF2 files in `src/app/fonts/` (SIL OFL 1.1; the license is beside them in `OFL-LICENSE.txt`) loaded with `next/font/local` in `src/app/layout.tsx`, which exposes `--font-geist-sans` and `--font-geist-mono`. `globals.css` builds `--font-sans` / `--font-mono` from them with Inter / system fallbacks. No third-party font request is made. Before this phase the CSS named Geist but never loaded it, so the fallback face was what users saw.
+
+## Shared primitives (V2.0.16 Phase 3)
+
+All in `src/components/ui/`, native-element based, no new dependency. Later packages consume these instead of writing module-local versions.
+
+| Primitive                                       | File                                | Notes                                                                                             |
+| ----------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Button, Input, Select, Card, Badge, Label       | `button.tsx` ...                    | Restyled to the token set; Button gained `destructive`; `sm` keeps a 44px hit area                |
+| Dialog                                          | `dialog.tsx`                        | Native `<dialog>`; added `initialFocus` (safe choice) and `busy` (blocks Escape, backdrop, Close) |
+| Sheet (drawer / bottom sheet)                   | `sheet.tsx`                         | Same native behaviour as Dialog via `use-native-dialog.ts`                                        |
+| ConfirmDialog                                   | `confirm-dialog.tsx`                | Focus lands on Cancel; pending confirm blocks every dismissal and double submit; errors announced |
+| Popover, Menu                                   | `popover.tsx`, `menu.tsx`           | Non-modal; Escape and outside press close; Menu is the WAI-ARIA menu button with disabled reasons |
+| SegmentedControl, ViewSwitcher, Tabs, TabPanel  | `segmented-control.tsx`, `tabs.tsx` | Radiogroup / tablist semantics, arrow keys, roving tabindex                                       |
+| Toolbar                                         | `toolbar.tsx`                       | `role="toolbar"` with required label                                                              |
+| Table                                           | `table.tsx`                         | Caption required, `scope="col"`, tabular numerals, focusable scroll region                        |
+| Skeleton, LoadingRegion, EmptyState, ErrorState | `skeleton.tsx` ...                  | One loading announcement; error state is `role="alert"` with a bounded retry                      |
+| NumericKeypad                                   | `numeric-keypad.tsx`                | Extracted from sign-in with identical markup; `leftKey="clear"` is the approved Option B layout   |
+
+### Print foundation
+
+`src/components/print/report-layout.ts` is the frozen layout CONTRACT shared by the report renderers (4C) and the Print Management screens (4F): `ReportTemplateDefinition`, `ReportLayoutRequest`, `resolveReportLayout` and `pageRuleCss`. **A field a template marks `required` can never be hidden by any request**; that is enforced in this pure function so it holds at the point documents are produced. It has no storage and no UI. `report-table.tsx` and the `.report-table` styles give report tables tabular numerals; pagination behaviour stays in the `.report-document` print rules.
 
 ## Component mapping
 

@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 
 import {
   cellKey,
+  columnProgress,
   liveColumns,
   liveRows,
   rowProgress,
@@ -71,9 +72,28 @@ export function ChoreMatrix({ board, viewer, pendingCells, onToggle }: Props) {
                 key={column.id}
                 scope="col"
                 data-testid="chore-column-header"
-                className="min-w-24 px-3 py-2 text-center font-semibold"
+                className="min-w-28 px-2 py-2 text-center font-semibold"
               >
-                <span className="block">{column.label}</span>
+                <span className="flex items-center justify-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="bg-muted grid size-7 place-items-center rounded-full text-[11px] font-bold"
+                  >
+                    {column.label
+                      .split(/\s+/)
+                      .map((w) => w[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </span>
+                  <span>{column.label}</span>
+                </span>
+                <span className="text-muted-foreground block text-xs font-normal tabular-nums">
+                  {(() => {
+                    const p = columnProgress(board, column);
+                    return `${p.done}/${p.total}`;
+                  })()}
+                </span>
                 {column.profileId === viewer.profileId ? (
                   <Badge tone="accent" className="mt-1">
                     You
@@ -98,7 +118,7 @@ export function ChoreMatrix({ board, viewer, pendingCells, onToggle }: Props) {
               >
                 <th
                   scope="row"
-                  className="bg-background sticky left-0 z-10 px-3 py-1.5 text-left font-medium"
+                  className="bg-card sticky left-0 z-10 px-3 py-2 text-left font-medium"
                 >
                   <span className="block">{row.title}</span>
                   <span className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs font-normal">
@@ -117,8 +137,9 @@ export function ChoreMatrix({ board, viewer, pendingCells, onToggle }: Props) {
                   ) : null}
                 </th>
                 {columns.map((column) => (
-                  <td key={column.id} className="px-2 py-1 text-center">
+                  <td key={column.id} className="px-1.5 py-1.5 text-center">
                     <ChoreCell
+                      tile
                       board={board}
                       row={row}
                       column={column}

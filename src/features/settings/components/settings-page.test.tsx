@@ -267,3 +267,57 @@ describe("SettingsPage Kiosks entry (V2-008 D7)", () => {
     );
   });
 });
+
+describe("SettingsPage Print Management entry (V2.0.16 4F)", () => {
+  const user = (
+    designation: "owner" | "manager" | "assistant_manager" | "staff",
+  ) =>
+    ({
+      profileId: "p1",
+      name: "Pat",
+      role: designation === "staff" ? "server" : "manager",
+      designation,
+      organizationId: "o1",
+    }) as never;
+
+  it("is offered to an owner only, grouped under Owner only", () => {
+    const { unmount } = render(
+      <SettingsPage
+        {...baseProps()}
+        isManager
+        demoMode={false}
+        recoveryUser={user("owner")}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Print Management" }),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    expect(nav).toHaveTextContent("Owner only");
+    expect(nav).toHaveTextContent("Print Management");
+    unmount();
+    for (const d of ["manager", "assistant_manager", "staff"] as const) {
+      const r = render(
+        <SettingsPage
+          {...baseProps()}
+          isManager={d !== "staff"}
+          demoMode={false}
+          recoveryUser={user(d)}
+        />,
+      );
+      expect(
+        screen.queryByRole("heading", { name: "Print Management" }),
+      ).toBeNull();
+      expect(screen.queryByText("Owner only")).toBeNull();
+      r.unmount();
+    }
+  });
+
+  it("groups the navigation into Personal, This location and Organization", () => {
+    render(<SettingsPage {...baseProps()} isManager demoMode={false} />);
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    for (const title of ["Personal", "This restaurant", "Organization"])
+      expect(nav).toHaveTextContent(title);
+    expect(nav).toHaveTextContent("Personal PIN");
+  });
+});

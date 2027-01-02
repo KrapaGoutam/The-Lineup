@@ -1,14 +1,18 @@
 "use client";
 
+import { useMemo, useSyncExternalStore } from "react";
 import type * as React from "react";
 
 import { otherTablesInAssignment } from "@/features/allocation/domain/assignment-scope";
 import {
-  adjustMonksAisleCoordinates,
+  deriveFloorGeometry,
+  type FloorRotation,
+} from "@/features/allocation/domain/floor-geometry";
+import {
   getInitials,
-  isMonksReferenceLayout,
   type ResolvedFloorTable,
 } from "@/features/allocation/domain/floor-layout";
+import { useFloorDescriptor } from "@/features/allocation/components/floor-descriptor-context";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,17 +47,32 @@ function combinedClause(table: ResolvedFloorTable): string {
   return others.length ? `, combined with ${others.join(" + ")}` : "";
 }
 
+// Wide boxes (lg+) are landscape: a tall room is turned to fit there, by display
+// only. Server render and the first client render agree on "not landscape".
+function subscribeLandscape(onChange: () => void) {
+  const query = window.matchMedia("(min-width: 1024px)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+export function useLandscapeBox(enabled: boolean): boolean {
+  return useSyncExternalStore(
+    subscribeLandscape,
+    () => enabled && window.matchMedia("(min-width: 1024px)").matches,
+    () => false,
+  );
+}
+
 export function TableMap({
   tables,
   selectedLabel,
   onSelectTable,
   disabled = false,
   loadError = false,
-  compact = false,
   fitRatio,
   isTableDisabled,
   className,
   hasOffMapTables = false,
+  rotation = "auto",
 }: {
   tables: ResolvedFloorTable[];
   selectedLabel: string | null;
@@ -80,7 +99,18 @@ export function TableMap({
   isTableDisabled?: (table: ResolvedFloorTable) => boolean;
   className?: string;
   hasOffMapTables?: boolean;
+  /**
+   * Display-only turn of the drawn room (stored coordinates are never changed):
+   * 0 as stored, 90 clockwise, "auto" turns a tall room when the box is wide.
+   */
+  rotation?: FloorRotation;
 }) {
+  const landscape = useLandscapeBox(Boolean(fitRatio));
+  const descriptor = useFloorDescriptor();
+  const geometry = useMemo(
+    () => deriveFloorGeometry(tables, { rotation, landscape, descriptor }),
+    [tables, rotation, landscape, descriptor],
+  );
   if (loadError) {
     return (
       <div
@@ -116,42 +146,105 @@ export function TableMap({
     );
   }
 
-  const isMonks = isMonksReferenceLayout(tables);
-  const displayTables = isMonks ? adjustMonksAisleCoordinates(tables) : tables;
+  const ratio = geometry.aspect;
+  const tileSize = (isBar: boolean) =>
+    isBar
+      ? `clamp(0.5rem, ${geometry.tileEdgePct.bar_seat}cqw, 2.25rem)`
+      : `clamp(0.5rem, ${geometry.tileEdgePct.table}cqw, 2.75rem)`;
+  // Tiles never grow past the gap to their neighbour (so they cannot overlap); the label
+  // scales with the tile. Cramped maps stay selectable through the Picker, Grid and Combined.
+  const tileFont = (isBar: boolean) =>
+    `clamp(6px, ${(isBar ? geometry.tileEdgePct.bar_seat : geometry.tileEdgePct.table) * 0.4}cqw, 11px)`;
 
   return (
     <div
       className={cn(
-        "border-border bg-muted/20 relative aspect-square w-full overflow-hidden rounded-xl border sm:aspect-video",
-        fitRatio &&
-          "lg:aspect-[var(--map-ratio)] lg:w-[min(100cqw,calc(100cqh*var(--map-ratio)))]",
-        // Compact maps are their own size container so tiles can scale with
-        // the map (below) instead of overlapping when the map is small.
-        compact && "[container-type:size]",
+        "border-border bg-muted/20 [container-type:size] relative mx-auto aspect-[var(--map-ratio)] overflow-hidden rounded-xl border",
+        fitRatio
+          ? "w-[min(100%,calc(var(--map-ratio)*60vh))] lg:w-[min(100cqw,calc(100cqh*var(--map-ratio)))]"
+          : "w-[min(100%,calc(var(--map-ratio)*75vh))]",
         className,
       )}
-      style={
-        fitRatio
-          ? ({ "--map-ratio": fitRatio } as React.CSSProperties)
-          : undefined
-      }
+      style={{ "--map-ratio": ratio } as React.CSSProperties}
       role="group"
       aria-label="Floor map"
+      data-rotated={geometry.rotated ? "true" : "false"}
     >
-      {isMonks ? (
-        <div
-          data-testid="floor-walkway-aisle"
-          className="border-border/40 bg-muted/10 pointer-events-none absolute rounded border-y border-dashed transition-colors"
-          style={{
-            left: "18%",
-            width: "74%",
-            top: "43%",
-            height: "6%",
-          }}
-          aria-hidden="true"
-        />
-      ) : null}
-      {displayTables.map((table) => {
+      <svg
+        data-testid="floor-room"
+        className="pointer-events-none absolute inset-0 size-full"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {/* A descriptor wall outline replaces the derived silhouette. */}
+        {geometry.outline ? (
+          <polygon
+            data-testid="floor-walls"
+            points={geometry.outline.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="var(--card)"
+            stroke="var(--border)"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : null}
+        {/* Bordered underlay + filled run rectangles read as one room outline. */}
+        <g
+          stroke="var(--border)"
+          strokeWidth="2.4"
+          vectorEffect="non-scaling-stroke"
+          fill="var(--border)"
+        >
+          {geometry.silhouette.map((r, i) => (
+            <rect
+              key={i}
+              x={r.x}
+              y={r.y}
+              width={r.w}
+              height={r.h}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </g>
+        <g fill="var(--card)">
+          {geometry.silhouette.map((r, i) => (
+            <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} />
+          ))}
+        </g>
+        {geometry.counters.map((counter, i) => (
+          <rect
+            key={i}
+            data-testid="floor-bar-counter"
+            x={counter.x}
+            y={counter.y}
+            width={counter.w}
+            height={counter.h}
+            rx="0.8"
+            fill="var(--muted)"
+            stroke="var(--border)"
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+      {tables.map((table) => {
+        const form = geometry.forms.get(table.label);
+        if (!form || form === "table" || form === "stool") return null;
+        const at = geometry.points.get(table.label)!;
+        return (
+          <TableForm
+            key={`form-${table.label}`}
+            form={form}
+            x={at.x}
+            y={at.y}
+            size={tileSize(table.resourceType === "bar_seat")}
+            turned={geometry.rotated}
+          />
+        );
+      })}
+      {tables.map((table) => {
+        const at = geometry.points.get(table.label)!;
         const occupied = Boolean(table.occupiedBy);
         const selected = selectedLabel === table.label;
         const isBar = table.resourceType === "bar_seat";
@@ -169,14 +262,8 @@ export function TableMap({
             aria-pressed={selected}
             className={cn(
               "border-border bg-card focus-visible:ring-ring absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center border font-mono font-bold shadow-sm transition-transform focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
-              occupied ? "leading-tight" : "text-[11px]",
-              isBar
-                ? compact
-                  ? "rounded-full"
-                  : "size-9 rounded-full"
-                : compact
-                  ? "rounded-lg"
-                  : "size-11 rounded-lg",
+              "leading-tight",
+              isBar ? "rounded-full" : "rounded-lg",
               // Selected is a separate, temporary state from ownership --
               // a stronger ring plus an offset so it stays visible on top
               // of any server accent color, never confusable with
@@ -190,21 +277,11 @@ export function TableMap({
               !occupied && "border-ok/40 bg-ok/10 text-ok hover:bg-ok/20",
             )}
             style={{
-              left: `${table.x}%`,
-              top: `${table.y}%`,
-              // Compact: tile edge is a share of the MAP's own width/height
-              // (cq units resolve against the map, the nearest size
-              // container), so adjacent tables keep apart at any map size.
-              ...(compact
-                ? {
-                    width: isBar
-                      ? "clamp(1.5rem, min(7.5cqw, 10.8cqh), 2.25rem)"
-                      : "clamp(1.75rem, min(9cqw, 13cqh), 2.75rem)",
-                    height: isBar
-                      ? "clamp(1.5rem, min(7.5cqw, 10.8cqh), 2.25rem)"
-                      : "clamp(1.75rem, min(9cqw, 13cqh), 2.75rem)",
-                  }
-                : undefined),
+              left: `${at.x}%`,
+              top: `${at.y}%`,
+              width: tileSize(isBar),
+              height: tileSize(isBar),
+              fontSize: tileFont(isBar),
               ...(occupied
                 ? {
                     backgroundColor: `color-mix(in srgb, ${table.occupiedBy!.color} 25%, var(--card))`,
@@ -216,8 +293,8 @@ export function TableMap({
           >
             {occupied ? (
               <>
-                <span className="text-[9px]">{table.label}</span>
-                <span className="text-[8px] tracking-wide">
+                <span className="text-[0.85em]">{table.label}</span>
+                <span className="text-[0.72em] tracking-wide">
                   {getInitials(table.occupiedBy!.name)}
                 </span>
               </>
@@ -228,5 +305,84 @@ export function TableMap({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Decorative furniture behind a table tile, from the descriptor only: a booth
+ * bench, or chairs around a two-top / four-top. Never interactive and hidden
+ * from assistive tech (the table button carries the meaning).
+ */
+function TableForm({
+  form,
+  x,
+  y,
+  size,
+  turned,
+}: {
+  form: "booth" | "two_top" | "four_top";
+  x: number;
+  y: number;
+  size: string;
+  turned: boolean;
+}) {
+  const base: React.CSSProperties = {
+    left: `${x}%`,
+    top: `${y}%`,
+    position: "absolute",
+    pointerEvents: "none",
+    transform: "translate(-50%, -50%)",
+  };
+  if (form === "booth") {
+    return (
+      <span
+        aria-hidden="true"
+        data-testid="floor-form-booth"
+        className="bg-primary/25 border-primary/40 rounded-md border"
+        style={{
+          ...base,
+          width: `calc(${size} * 1.55)`,
+          height: `calc(${size} * 1.3)`,
+        }}
+      />
+    );
+  }
+  // Chairs sit just outside the tile: 2 on opposite sides, or 4.
+  const chair = `calc(${size} * 0.32)`;
+  const out = `calc(${size} * 0.5 + ${size} * 0.2)`;
+  const spots =
+    form === "four_top"
+      ? [
+          ["0", `-${out}`],
+          ["0", out],
+          [`-${out}`, "0"],
+          [out, "0"],
+        ]
+      : turned
+        ? [
+            ["0", `-${out}`],
+            ["0", out],
+          ]
+        : [
+            [`-${out}`, "0"],
+            [out, "0"],
+          ];
+  return (
+    <>
+      {spots.map(([dx, dy], i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          data-testid="floor-form-chair"
+          className="bg-muted border-border rounded-full border"
+          style={{
+            ...base,
+            width: chair,
+            height: chair,
+            transform: `translate(-50%, -50%) translate(${dx}, ${dy})`,
+          }}
+        />
+      ))}
+    </>
   );
 }

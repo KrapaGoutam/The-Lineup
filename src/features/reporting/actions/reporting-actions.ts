@@ -62,6 +62,8 @@ export interface ReportingOptionsBranch {
 }
 
 export interface ReportingOptions {
+  /** The verified caller; keys per-browser print preferences on a shared device. */
+  readonly viewerId: string;
   readonly organizations: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
@@ -196,6 +198,7 @@ export async function getReportingOptionsAction(): Promise<
     return {
       ok: true,
       data: {
+        viewerId: auth.profileId,
         organizations: [...orgs.values()].sort((a, b) =>
           a.name.localeCompare(b.name),
         ),

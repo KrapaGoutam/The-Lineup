@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useNativeDialog } from "@/components/ui/use-native-dialog";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,6 +18,14 @@ import { cn } from "@/lib/utils";
  * there is nothing yet to be consistent with, and one component that
  * degrades to near-full-screen on small viewports is the smaller
  * surface area.
+ *
+ * V2.0.16 Phase 3 (design-system correction #5), two additive props:
+ * - `initialFocus`: a CSS selector inside the dialog that receives focus
+ *   when it opens (confirmations point it at the SAFE choice, e.g. Cancel).
+ *   Without it the browser focuses the first focusable element.
+ * - `busy`: a save is in progress. Escape, the backdrop and the Close
+ *   button are ignored so a request is never abandoned half-way; callers
+ *   also disable their own action buttons while busy.
  */
 export function Dialog({
   open,
@@ -25,6 +34,8 @@ export function Dialog({
   description,
   children,
   className,
+  initialFocus,
+  busy = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,66 +43,35 @@ export function Dialog({
   description?: string;
   children: React.ReactNode;
   className?: string;
+  initialFocus?: string;
+  busy?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const triggerRef = useRef<HTMLElement | null>(null);
+  const ref = useNativeDialog(open, initialFocus);
   const titleId = useId();
   const descriptionId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (
-      open &&
-      document.activeElement instanceof HTMLElement &&
-      !dialog.contains(document.activeElement)
-    )
-      triggerRef.current = document.activeElement;
-    if (open && !dialog.open) {
-      if (typeof dialog.showModal === "function") {
-        dialog.showModal();
-      } else {
-        dialog.setAttribute("open", "");
-      }
-    }
-    if (!open && dialog.open) {
-      if (typeof dialog.close === "function") {
-        dialog.close();
-      } else {
-        dialog.removeAttribute("open");
-      }
-    }
-    // Conditional callers remove an open dialog instead of rendering open=false.
-    // Removal alone does not consistently restore native focus (mobile More).
-    // Do not call close() here: Strict Mode's simulated effect cleanup would
-    // queue a close event that dismisses the newly reopened dialog.
-    if (open)
-      return () => {
-        if (!dialog.isConnected && triggerRef.current?.isConnected)
-          triggerRef.current.focus();
-      };
-  }, [open]);
 
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
+      aria-busy={busy || undefined}
       onClose={onClose}
       onCancel={(event) => {
         // The browser's default ESC handling already closes the native
         // element; this just syncs the caller's `open` state to match.
         event.preventDefault();
+        if (busy) return;
         onClose();
       }}
       onClick={(event) => {
         // A native <dialog> box always covers the viewport once open --
         // a click lands directly on it (not a child) only when it hit
         // the backdrop area.
-        if (event.target === ref.current) onClose();
+        if (event.target === ref.current && !busy) onClose();
       }}
       className={cn(
-        "text-foreground border-border bg-card m-auto max-h-[90vh] w-[95vw] max-w-[min(92vw,32rem)] overflow-y-auto rounded-2xl border p-0 shadow-2xl backdrop:bg-black/50 sm:w-[min(92vw,32rem)]",
+        "text-foreground border-border bg-card rounded-dialog m-auto max-h-[90vh] w-[95vw] max-w-[min(92vw,32rem)] overflow-y-auto border p-0 shadow-2xl backdrop:bg-black/50 sm:w-[min(92vw,32rem)]",
         className,
       )}
     >
@@ -115,6 +95,7 @@ export function Dialog({
             variant="ghost"
             size="icon"
             onClick={onClose}
+            disabled={busy}
             aria-label="Close"
             className="shrink-0"
           >

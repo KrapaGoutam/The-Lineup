@@ -1,3 +1,117 @@
+# V2.0.16 Phase 5 - Pass 1 (2027-01-02)
+
+Branch feature/v2-0-16-phase-5 (local). See docs/features/v2-0-16-phase-5-decision-package.md.
+
+- [x] Columns panel focus, floor Turn per browser+location, expired-session picker, optional print columns, Board editor panels
+- [x] Decision package written (D1, F1, FIN, E1, E2, E3)
+- [x] Owner approval of the package; Pass 2 implemented and integrated local acceptance complete
+- [ ] Push, ONE PR into feature/v2-0-16-revamp, CI on the exact head, Preview DEV-only check, conditional merge (never development/main)
+
+## Current State & Next Step
+
+Pass 2: D1, F1, FIN, E1, E2, E3 implemented and committed locally on feature/v2-0-16-phase-5 (nothing pushed). Migrations 20270103090000, 20270103100000, 20270104090000, 20270104100000, 20270104110000; local ledger 115; full pgTAP 108 files / 4,810 assertions PASS. Real-session suites pass (payroll-atomic 5, chore-wheel-v2-016-e 6, floor-data-ops, chore 013/013-c). Docs: docs/features/v2-0-16-phase-5-pass-2-migrations.md. REMAINING: remaining local real-DB checks (inventory/cooler, recipes, kiosk auto-clock-out spec, session recovery), ONE integrated acceptance cycle (format/lint/tsc, clean build, Playwright desktop/tablet/mobile + WebKit, a11y, perf vs V2.0.15), workflow/preview safety inspection, push, ONE PR into feature/v2-0-16-revamp, CI, conditional merge, then the 11-point report. Do not start Pass 3 / hosted / activation.
+
+---
+
+# V2.0.16 Phase 4F - Settings, Team, Auth, Workspace, Print Management (2027-01-02)
+
+Branch feature/v2-0-16-p4f-settings-auth-print. See docs/STATUS.md.
+
+- [x] Option B sign-in + keypad, PIN enrollment/change, picker marks + bounded recovery
+- [x] Settings grouping, Team Actions menu, Organization marks
+- [x] Print Management (owner-only, per-browser) + Customize print + page setup on all print surfaces
+- [x] Unit, e2e (3 projects), screenshots, bundle; sign-in scroll-shift fixed
+- [ ] Push, PR into feature/v2-0-16-revamp, CI, Preview DEV-only check, conditional merge
+
+## Current State & Next Step
+
+All code committed locally. Next: push, open PR, wait for CI, verify Preview, merge if conditions hold. Then stop; Phase 5 readiness register is in docs/STATUS.md.
+
+---
+
+# V2.0.16 Phase 4E (merged, PR #382)
+
+---
+
+# V2.0.16 Phase 4D - Staff Kiosk and Kiosk Management (2026-12-31)
+
+Branch feature/v2-0-16-p4d-kiosk. See docs/STATUS.md.
+
+- [x] Staff Kiosk restyle (pairing, PIN, attendance, break, timesheet) with portrait/landscape/phone layouts
+- [x] Inline Clock Out confirmation, one idempotency key per attempt, duplicate protection (unit + component tests)
+- [x] Kiosk Management restyle (side nav, Dashboard, Attendance, Bulk, Calendar, Timeline), scoped light theme
+- [x] Pinch-zoom on /kiosk/manage only
+- [x] Local real-DB kiosk suites (desktop, mobile, WebKit tablet), screenshots, perf and bundle
+- [ ] CI on exact head, Preview DEV-only check, conditional merge into feature/v2-0-16-revamp
+
+## Current State & Next Step
+
+PR into feature/v2-0-16-revamp. Next: wait for CI, verify Preview, merge if all conditions hold. Phase 4E not started.
+
+---
+
+# V2.0.16 Phase 4C - FINAL COMPLETION pass done (2026-12-31)
+
+Branch feature/v2-0-16-p4c-attendance-finance-reports. See docs/STATUS.md.
+
+- [x] Attendance workspace (Overview/Records/Calendar, day detail, grouped records)
+- [x] Tips presentation, Payroll adjustment labels, print numerals
+- [x] Targeted tests, local real-DB attendance suite, cold build
+- [x] Owner-requested completion pass (visual comparison, Payroll local populated verification, print outputs, mobile real clicks)
+- [ ] Phase 5: hosted populated Payroll verification, physical printer, unexplained Phase 4B browser failure stays open
+
+## Current State & Next Step
+
+PR open into feature/v2-0-16-revamp. Next: owner review.
+
+---
+
+# V2.0.16 Phase 4B - COMPLETE, closeout (2026-12-31)
+
+Phase 4A merged (0f176e7). 4B refinements done (mobile Tasks view sheet, Board editor, All boards selector, continue-to-run card). Details and open items in docs/STATUS.md. Next: Phase 4C only after owner authorization.
+
+## (previous) Phase 4A - IMPLEMENTED (2026-12-31)
+
+Record: `docs/features/v2-0-16-phase-4a-dashboard-allocation.md`. Branch `feature/v2-0-16-p4a-dashboard-allocation`.
+
+- [x] Operations Command Center (Needs attention from Low Stock only)
+- [x] Generic floor renderer; label-keyed layout hacks removed (D-FL-1, D-FL-3)
+- [x] Host Stand view bar, contextual tray, End & assign shortcut, floor Turn
+- [x] Targeted unit, browser (3 profiles), real two-client tests
+- [ ] Owner review and merge decision (do not merge without approval)
+- [ ] Separate approvals: location-scoped coordinate correction (FLOOR-DATA), floor descriptor (D-FL-2)
+
+## Current State & Next Step
+
+PR open into `feature/v2-0-16-revamp`. Next: owner review. Do not start Phase 4B before 4A is reviewed.
+
+---
+
+# V2.0.16 Phase 3 - Shared design foundation - INTEGRATED (PR #377, merge `89bfb14`, 2026-12-31); V2.0.16 not released
+
+Record: `docs/features/v2-0-16-phase-3-foundation.md`. Branch `feature/v2-0-16-p3-foundation` (from `feature/v2-0-16-revamp`, from `origin/development` 6147ca3). NOT pushed, no PR opened, nothing deployed, no migration.
+
+- [x] G0: fetched; origin/main 56b91b5 and origin/development 6147ca3 unchanged from the audited values; no branch collision; local-only closeout docs left untouched
+- [x] Baseline on locked dependencies (`npm ci`, owner-approved; package files unchanged): format, lint, typecheck, 373 files / 4,984 tests, build, bundle sizes, runtime timings, 70 screenshots
+- [x] Geist Sans and Mono self-hosted with `next/font/local`; verified WOFF2 + SIL OFL; loaded in the browser, no third-party font request
+- [x] One token set (Review 1 palette + Review 2 corrections); `--input` is the >= 3:1 control border
+- [x] Found and fixed a latent bug: the unlayered `* { border-color }` rule overrode every Tailwind border colour class; moved to `@layer base`
+- [x] Shared primitives, shell classes, print layout contract; login keypad now uses the shared NumericKeypad
+- [x] Gates: format, lint, typecheck, 377 files / 5,040 tests, cold build
+- [x] Browser regression run on the final tree (production demo build): desktop 368/368, host-tablet 367 passed + 1 skipped, server-mobile 361 passed + 7 skipped. The earlier bar-inventory-import double-click failure is fixed (see remediation below); the original test passed 12/12 on server-mobile.
+- [x] Remediation: shared dialog click-through guard (`swallow-repeat-clicks.ts`, wired in `use-native-dialog.ts`) + unit tests + e2e no-open-dialog assertion
+- [x] Performance investigation recorded (no code change needed; see the feature record)
+- [x] Owner review and approval (2026-12-30 report; 2026-12-31 merge authorization)
+- [x] Pushed `feature/v2-0-16-revamp` then `feature/v2-0-16-p3-foundation`; PR #377 opened; CI run 52881369517 green on head `743c114`
+- [x] PR #377 merged into `feature/v2-0-16-revamp` (merge commit `89bfb140cf150966b1ba82fea3e888b938f1fe5a`); `development` 6147ca3 and `main` 56b91b5 verified unchanged; no Production deployment, no database workflow
+- [ ] Phase 5: real-device touch testing, screen-reader/physical passes, cumulative V2.0.15 performance comparison
+
+## Current State & Next Step
+
+Phase 3 is integrated into `feature/v2-0-16-revamp` (`89bfb14`). V2.0.16 is NOT released; hosted DEV and Production acceptance are not done. Phase 4A is PLANNED ONLY (gitignored planning set in `docs/testing/v2-0-16-phase-2b/`: PHASE-4A-\* records and `CLAUDE-CODE-PHASE-4A-IMPLEMENTATION-PROMPT.md`); no 4A code exists. Next: owner reviews the 4A plan and decisions D-FL-1/2/3, D-DB-1 and gives an explicit 4A implementation authorization. Do not start 4A-4F before that.
+
+---
+
 # V2.0.15 Phase 3B - Production release - DONE (2026-12-29)
 
 Record: `docs/features/v2-0-15-stability-performance/PHASE3B-RELEASE-RECORD.md`. PROD ledger 110, DEV ledger 110, main `56b91b5b`, Production deployment `dpl_9KrzBjLGgm9ZmEUEVLNQJXLBoScQ` READY. App rollback target: `dpl_RB21eReqTroLrvs4E1udcriTmSCm`.

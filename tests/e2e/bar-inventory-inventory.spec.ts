@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { showAllInventoryColumns } from "./support/inventory-columns";
+
 // Bar Inventory V1 / BI-3: the Inventory table, column filters, sorting, inline
 // edit and the phone card layout, in demo mode (the in-memory engine mirrors
 // the RPCs; the database is covered by pgTAP and the hosted suites).
@@ -37,6 +39,7 @@ async function openInventory(page: Page) {
   await expect(
     page.getByRole("tab", { name: "Inventory", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
+  await showAllInventoryColumns(page);
 }
 
 // Phones (below md) show cards plus a Filters button instead of the table.
@@ -346,6 +349,13 @@ test("the column chooser hides a column (desktop/tablet)", async ({ page }) => {
     table.getByRole("columnheader", { name: /^Vendor/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Columns" }).click();
+  // The panel must sit fully on screen (a right-anchored popover once ran off the left edge).
+  const box = await page
+    .getByRole("dialog", { name: "Choose columns" })
+    .boundingBox();
+  const vw = page.viewportSize()!.width;
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(vw + 1);
   await page
     .getByRole("dialog", { name: "Choose columns" })
     .getByRole("checkbox", { name: "Vendor", exact: true })

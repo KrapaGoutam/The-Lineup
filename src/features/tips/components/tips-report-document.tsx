@@ -1,3 +1,4 @@
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import type { ReactNode } from "react";
 
 import {
@@ -41,6 +42,7 @@ function Table({
             <th
               key={label}
               scope="col"
+              style={index === 0 ? undefined : { textAlign: "right" }}
               className={`py-1.5 pr-3 font-medium ${index === 0 ? "" : "text-right"}`}
             >
               {label}
@@ -54,7 +56,7 @@ function Table({
   );
 }
 
-const num = "py-1.5 pr-3 text-right font-mono";
+const num = "report-number py-1.5 pr-3 text-right font-mono";
 
 function MoneyCells({
   cash,
@@ -120,6 +122,7 @@ export function TipsReportDocument({
       aria-label={`Tips report, ${periodLabel}`}
       data-testid="tips-report"
     >
+      <ReportPageSetupFor templateId="tips-report" />
       <section className="report-section space-y-6">
         {/* A <div>, not <header>: the shared print stylesheet hides every <header> (app chrome). */}
         <div className="space-y-1" data-testid="tips-report-title">

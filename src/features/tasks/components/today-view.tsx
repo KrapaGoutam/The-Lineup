@@ -34,52 +34,85 @@ type Props = {
   onGoToChecklist: (kind: ChecklistKind) => void;
 };
 
-function SummaryCard({
-  title,
-  headline,
-  detail,
+/** One figure in the status strip; a button when it leads somewhere. */
+function StripItem({
+  label,
+  value,
   tone,
   onClick,
 }: {
-  title: string;
-  headline: string;
-  detail?: string;
+  label: string;
+  value: string;
   tone?: "danger";
   onClick?: () => void;
 }) {
   const body = (
     <>
-      <span className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-        {title}
+      <span className="text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          "font-semibold tabular-nums",
+          tone === "danger" && "text-destructive",
+        )}
+      >
+        {value}
       </span>
-      <span className="mt-1 block text-lg font-semibold">{headline}</span>
-      {detail ? (
-        <span
-          className={cn(
-            "mt-0.5 block text-sm",
-            tone === "danger" ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {detail}
-        </span>
-      ) : null}
     </>
   );
   const className =
-    "border-border bg-card rounded-2xl border p-4 text-left min-h-24";
+    "inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm";
   return onClick ? (
     <button
       type="button"
       onClick={onClick}
       className={cn(
         className,
-        "hover:border-primary/50 focus-visible:ring-ring outline-none focus-visible:ring-2",
+        "hover:bg-muted focus-visible:ring-ring outline-none focus-visible:ring-2",
       )}
     >
       {body}
     </button>
   ) : (
-    <div className={className}>{body}</div>
+    <span className={className}>{body}</span>
+  );
+}
+
+/** Opening / Closing progress card: a bar and the next step is one tap away. */
+function RoutineCard({
+  title,
+  headline,
+  percent,
+  onClick,
+}: {
+  title: string;
+  headline: string;
+  percent: number | null;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="border-border bg-card hover:border-primary/50 focus-visible:ring-ring min-h-16 rounded-2xl border px-4 py-3 text-left outline-none focus-visible:ring-2"
+    >
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-semibold">{title}</span>
+        <span className="text-muted-foreground text-sm tabular-nums">
+          {headline}
+        </span>
+      </span>
+      {percent !== null ? (
+        <span className="bg-muted mt-2 block h-2 overflow-hidden rounded-full">
+          <span
+            className={cn(
+              "block h-full rounded-full",
+              percent === 100 ? "bg-ok" : "bg-primary",
+            )}
+            style={{ width: `${percent}%` }}
+          />
+        </span>
+      ) : null}
+    </button>
   );
 }
 
@@ -133,54 +166,53 @@ export function TodayView({
     );
     const progress = taskProgress(instances.flatMap((c) => c.items));
     return (
-      <SummaryCard
+      <RoutineCard
         title={title}
         headline={
           instances.length === 0
             ? "Not scheduled"
             : `${progress.done} / ${progress.total} completed`
         }
-        detail={instances.length === 0 ? undefined : `${progress.percent}%`}
+        percent={instances.length === 0 ? null : progress.percent}
         onClick={() => onGoToChecklist(kind)}
       />
     );
   };
 
   return (
-    <section aria-label="Today" className="space-y-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <SummaryCard
-          title="My tasks"
-          headline={`${summary.myOpen} open`}
-          detail={
-            summary.myOverdue > 0
-              ? `${summary.myOverdue} overdue`
-              : "Nothing overdue"
-          }
+    <section aria-label="Today" className="space-y-4">
+      <div
+        aria-label="Today summary"
+        className="border-border bg-card flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-3 py-1.5"
+      >
+        <StripItem
+          label="My tasks"
+          value={`${summary.myOpen} open${
+            summary.myOverdue > 0 ? ` · ${summary.myOverdue} overdue` : ""
+          }`}
           tone={summary.myOverdue > 0 ? "danger" : undefined}
           onClick={onGoToMyTasks}
         />
-        {checklistCard("opening", "Opening")}
-        {checklistCard("closing", "Closing")}
         {manager ? (
-          <SummaryCard
-            title="Team tasks"
-            headline={`${summary.teamOpen} open`}
-            detail={
-              summary.teamOverdue > 0
-                ? `${summary.teamOverdue} overdue`
-                : "Nothing overdue"
-            }
+          <StripItem
+            label="Team tasks"
+            value={`${summary.teamOpen} open${
+              summary.teamOverdue > 0 ? ` · ${summary.teamOverdue} overdue` : ""
+            }`}
             tone={summary.teamOverdue > 0 ? "danger" : undefined}
             onClick={onGoToAssigned}
           />
         ) : null}
-        <SummaryCard
-          title="Upcoming"
-          headline={String(summary.upcoming)}
-          detail={summary.upcoming === 1 ? "task later" : "tasks later"}
+        <StripItem
+          label="Upcoming"
+          value={String(summary.upcoming)}
           onClick={onGoToMyTasks}
         />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {checklistCard("opening", "Opening")}
+        {checklistCard("closing", "Closing")}
       </div>
 
       {manager ? (

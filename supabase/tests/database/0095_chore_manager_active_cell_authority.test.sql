@@ -159,7 +159,7 @@ select is((select count(*)::int from public.chore_cycle_corrections where cycle_
 
 -- 7. Signature, privileges, F-1 ---------------------------------------------------------------
 select ok(pg_get_function_arguments('public.chore_cell_set(uuid,uuid,uuid,boolean,uuid)'::regprocedure) !~* 'actor|profile|user','chore_cell_set still takes no actor argument');
-select is((select count(*)::int from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chore\_%' and has_function_privilege('authenticated',p.oid,'execute')),15,'the same fifteen chore RPCs are callable (no new client lever)');
+select is((select count(*)::int from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chore\_%' and has_function_privilege('authenticated',p.oid,'execute')),18,'the same chore RPCs are callable (15 + the three V2.0.16 E2/E3 manager RPCs; this migration adds no lever)');
 select ok(not has_function_privilege('anon','public.chore_cell_set(uuid,uuid,uuid,boolean,uuid)','execute'),'anon still cannot call it');
 select pg_temp.mk('Daily Prep','daily','automatic_after_completion');
 reset role;

@@ -523,7 +523,7 @@ describe("CoolerLayoutView Stage E6 hardening", () => {
 });
 
 describe("CoolerLayoutView Physical Cooler & Shelf Polish (Batch B)", () => {
-  it("renders cooler climate badge and physical cooler enclosure styling", async () => {
+  it("renders the physical cooler enclosure and never a hard-coded temperature", async () => {
     const user = userEvent.setup();
     const snapshot = getTestSnapshot();
     const run = vi.fn().mockResolvedValue({ ok: true });
@@ -539,8 +539,10 @@ describe("CoolerLayoutView Physical Cooler & Shelf Polish (Batch B)", () => {
 
     await user.click(screen.getAllByRole("button", { name: /View Rack/i })[0]);
 
-    // Cooler climate badge
-    expect(screen.getByText("36°F · Commercial Cooler")).toBeInTheDocument();
+    // Phase 4E: no invented climate reading. The area type is the only label.
+    expect(screen.queryByText(/°F/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Commercial Cooler/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("cooler-inside")).toBeInTheDocument();
 
     // Verify shelves are present in top-to-bottom order
     const headings = screen.getAllByRole("heading", { level: 3 });

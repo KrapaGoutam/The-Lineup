@@ -56,4 +56,17 @@ describe("print stylesheet", () => {
   it("does not repeat total rows at every page bottom (tfoot is a normal row group)", () => {
     expect(print).toMatch(/\.report-document tfoot\s*\{[^}]*table-row-group/);
   });
+
+  it("ships the shared report table primitives (tabular numerals, right-aligned numbers)", () => {
+    expect(css).toMatch(
+      /\.report-table\s*\{[^}]*font-variant-numeric:\s*tabular-nums/,
+    );
+    expect(css).toMatch(
+      /\.report-table \.report-number\s*\{[^}]*text-align:\s*right/,
+    );
+  });
+
+  it("keeps the static Letter portrait page defaults (A4 and landscape are injected per print)", () => {
+    expect(css).toMatch(/@page\s*\{[^}]*size:\s*letter portrait/);
+  });
 });

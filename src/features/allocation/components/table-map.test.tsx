@@ -101,22 +101,38 @@ describe("TableMap load error state", () => {
   });
 });
 
-describe("TableMap walkway aisle layout", () => {
-  it("renders the walkway aisle indicator for the Monks reference floor plan", () => {
-    const tables = DEMO_FLOOR_LAYOUT.map((t) => ({
-      ...t,
-      occupiedBy: null,
-    }));
+describe("TableMap generic room rendering", () => {
+  const tables = DEMO_FLOOR_LAYOUT.map((t) => ({ ...t, occupiedBy: null }));
+
+  it("draws the room, the bar counter and every table from coordinates alone", () => {
     render(
       <TableMap tables={tables} selectedLabel={null} onSelectTable={vi.fn()} />,
     );
-    const walkway = screen.getByTestId("floor-walkway-aisle");
-    expect(walkway).toBeInTheDocument();
-    expect(walkway).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByTestId("floor-room")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(screen.getByTestId("floor-bar-counter")).toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(27);
+    // Label-keyed walkway band is gone: nothing depends on table names.
+    expect(screen.queryByTestId("floor-walkway-aisle")).toBeNull();
   });
 
-  it("does not render the walkway aisle indicator for non-Monks layouts", () => {
-    const customTables = [
+  it("renders a renamed layout identically in structure (no label-based geometry)", () => {
+    const renamed = tables.map((t, i) => ({ ...t, label: `Z${i + 1}` }));
+    render(
+      <TableMap
+        tables={renamed}
+        selectedLabel={null}
+        onSelectTable={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("floor-bar-counter")).toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(27);
+  });
+
+  it("draws a small rectangular layout without a bar counter", () => {
+    const two = [
       {
         label: "T1",
         x: 10,
@@ -133,12 +149,11 @@ describe("TableMap walkway aisle layout", () => {
       },
     ];
     render(
-      <TableMap
-        tables={customTables}
-        selectedLabel={null}
-        onSelectTable={vi.fn()}
-      />,
+      <TableMap tables={two} selectedLabel={null} onSelectTable={vi.fn()} />,
     );
-    expect(screen.queryByTestId("floor-walkway-aisle")).toBeNull();
+    expect(screen.queryByTestId("floor-bar-counter")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Table T1, available" }),
+    ).toBeVisible();
   });
 });

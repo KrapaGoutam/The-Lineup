@@ -106,23 +106,35 @@ test("columns reorder with keyboard, persist, and reset without clearing search"
   await expect(
     menu.getByRole("checkbox", { name: "Name", exact: true }),
   ).toBeDisabled();
-  await menu.getByRole("checkbox", { name: "SKU", exact: true }).uncheck();
+  // The standard Inventory hides SKU; choosing it shows the column.
+  await expect(
+    menu.getByRole("checkbox", { name: "SKU", exact: true }),
+  ).not.toBeChecked();
+  await menu.getByRole("checkbox", { name: "SKU", exact: true }).check();
+  await menu.getByRole("checkbox", { name: "Category", exact: true }).uncheck();
   await menu
-    .getByRole("button", { name: "Move Vendor down", exact: true })
+    .getByRole("button", { name: "Move Unit down", exact: true })
     .focus();
   await page.keyboard.press("Enter");
-  if (test.info().project.name !== "server-mobile")
-    await expect(
-      page
-        .getByRole("table", { name: "Inventory", exact: true })
-        .locator("thead th")
-        .first(),
-    ).toContainText("Name");
+  if (test.info().project.name !== "server-mobile") {
+    const heads = await page
+      .getByRole("table", { name: "Inventory", exact: true })
+      .locator("thead th")
+      .allInnerTexts();
+    const at = (label: string) =>
+      heads.findIndex((text) => text.trim().startsWith(label));
+    expect(at("Category")).toBe(-1);
+    expect(at("SKU")).toBeGreaterThan(-1);
+    expect(at("On hand")).toBeLessThan(at("Unit"));
+  }
   await menu
     .getByRole("button", { name: "Reset to Default", exact: true })
     .click();
   await expect(
     menu.getByRole("checkbox", { name: "SKU", exact: true }),
+  ).not.toBeChecked();
+  await expect(
+    menu.getByRole("checkbox", { name: "Category", exact: true }),
   ).toBeChecked();
   await expect(
     page.getByRole("searchbox", { name: "Search Inventory" }),

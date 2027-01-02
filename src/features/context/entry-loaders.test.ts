@@ -120,7 +120,11 @@ describe("initial loaders honour the verified scope (V2-003.001)", () => {
       },
     ]);
     expect(ctx?.locationId).toBe("loc-webster");
-    expect(log.tables).not.toContain("locations");
+    // V2.0.16 F1: the floor descriptor is read from the VERIFIED location's own row, keyed by its
+    // id and nothing else. There is still no primary / first-location lookup.
+    expect(log.eqs.filter((e) => e.table === "locations")).toEqual([
+      { table: "locations", column: "id", value: "loc-webster" },
+    ]);
     expect(
       log.eqs.filter((e) => e.column === "location_id").map((e) => e.value),
     ).toContain("loc-webster");

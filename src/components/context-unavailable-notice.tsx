@@ -1,11 +1,17 @@
 "use client";
 
-import { RefreshCw, ShieldAlert } from "lucide-react";
+import { ChevronRight, RefreshCw, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useState,
+  useTransition,
+  useSyncExternalStore,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { OrganizationMark } from "@/components/organization-mark";
 import { clearActiveContextAction } from "@/features/context/actions/context-actions";
 import { requestSignOut } from "@/lib/client-sign-out";
 import { useContextSwitch } from "@/features/context/components/use-context-switch";
@@ -15,6 +21,9 @@ import { ContextSettings } from "@/features/settings/components/context-settings
 import { SystemAdministrationEntry } from "@/features/organizations/components/system-administration-entry";
 
 const subscribeHydration = () => () => {};
+
+/** How long a location switch may stay "opening" before recovery actions appear. */
+export const SWITCH_STALL_MS = 12_000;
 
 /**
  * V2-003.001/.002: shown when the server could not establish ONE verified
@@ -44,11 +53,27 @@ export function ContextUnavailableNotice({
   const [showSettings, setShowSettings] = useState(false);
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
-  const { switchingTo, switchTo, switchError } = useContextSwitch();
+  const { switchingTo, switchTo, switchError, sessionExpired } =
+    useContextSwitch();
   const [clearing, startClear] = useTransition();
   const [clearFailed, setClearFailed] = useState(false);
 
   const [signingOut, startSignOut] = useTransition();
+  // V2.0.16 Phase 4F: bounded recovery. A switch that never finishes (for
+  // example after the session expired) must not leave the picker looking
+  // frozen: after SWITCH_STALL_MS the user can retry or sign in again.
+  // This is a recovery path, not a claim about the original root cause.
+  const [stalled, setStalled] = useState(false);
+  const switchingKey = switchingTo?.locationId ?? null;
+  useEffect(() => {
+    if (!switchingKey) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setStalled(false);
+      return;
+    }
+    const timer = setTimeout(() => setStalled(true), SWITCH_STALL_MS);
+    return () => clearTimeout(timer);
+  }, [switchingKey]);
   const copy =
     status === "no_access"
       ? {
@@ -86,14 +111,25 @@ export function ContextUnavailableNotice({
           onBack={() => setShowSettings(false)}
         />
       ) : (
-        <Card className="w-full">
-          <CardContent className="flex flex-col gap-3 p-6">
-            <div className="flex items-center gap-2">
+        <Card className="rounded-dialog w-full">
+          <CardContent className="flex flex-col gap-3 p-6 sm:p-8">
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="bg-foreground text-background grid size-7 place-items-center rounded-md text-xs font-semibold"
+              >
+                L
+              </span>
+              <span className="text-sm font-semibold">TheLineup</span>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
               <ShieldAlert
                 aria-hidden
                 className="text-muted-foreground size-5"
               />
-              <h1 className="text-lg font-semibold">{copy.title}</h1>
+              <h1 className="text-xl font-semibold tracking-[-0.02em]">
+                {copy.title}
+              </h1>
             </div>
             <p className="text-muted-foreground text-sm">{copy.body}</p>
             <SystemAdministrationEntry compact />
@@ -112,10 +148,17 @@ export function ContextUnavailableNotice({
                   <section
                     key={group.organizationId}
                     aria-label={group.organizationName}
+                    className="border-border rounded-panel border p-3"
                   >
-                    <h2 className="text-muted-foreground pb-1 text-xs font-semibold tracking-wide uppercase">
-                      {group.organizationName}
-                    </h2>
+                    <div className="flex items-center gap-3 pb-2">
+                      <OrganizationMark
+                        name={group.organizationName}
+                        slug={group.locations[0]?.organizationSlug}
+                      />
+                      <h2 className="text-sm font-semibold">
+                        {group.organizationName}
+                      </h2>
+                    </div>
                     <ul className="flex flex-col gap-1.5">
                       {group.locations.map((context) => (
                         <li key={context.locationId}>
@@ -126,7 +169,13 @@ export function ContextUnavailableNotice({
                             onClick={() => switchTo(context)}
                             data-location-id={context.locationId}
                           >
-                            {context.locationName}
+                            <span className="flex-1 text-left">
+                              {context.locationName}
+                            </span>
+                            <ChevronRight
+                              aria-hidden
+                              className="text-muted-foreground size-4"
+                            />
                           </Button>
                         </li>
                       ))}
@@ -159,6 +208,46 @@ export function ContextUnavailableNotice({
                 Opening {switchingTo.organizationName} —{" "}
                 {switchingTo.locationName}…
               </p>
+            ) : null}
+
+            {stalled || (switchError && !switchingTo) ? (
+              <div
+                data-testid="picker-recovery"
+                className="border-border bg-inset flex flex-col gap-2 rounded-xl border p-3"
+              >
+                <p className="text-sm">
+                  {sessionExpired
+                    ? "Choosing a location needs a signed-in session."
+                    : stalled
+                      ? "This is taking longer than expected. Your previous location is unchanged."
+                      : "If this keeps happening your session may have expired."}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={sessionExpired ? "outline" : "secondary"}
+                    className="min-h-11"
+                    disabled={retrying}
+                    onClick={() => startRetry(() => router.refresh())}
+                  >
+                    <RefreshCw aria-hidden className="size-4" />
+                    {retrying ? "Checking…" : "Reload locations"}
+                  </Button>
+                  <Button
+                    variant={sessionExpired ? "default" : "outline"}
+                    className="min-h-11"
+                    disabled={signingOut}
+                    onClick={() =>
+                      startSignOut(async () => {
+                        await requestSignOut();
+                        window.location.replace("/");
+                      })
+                    }
+                    data-testid="picker-sign-in-again"
+                  >
+                    {signingOut ? "Signing out…" : "Sign in again"}
+                  </Button>
+                </div>
+              </div>
             ) : null}
 
             {status === "no_access" ? (

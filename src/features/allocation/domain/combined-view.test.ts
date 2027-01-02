@@ -4,16 +4,12 @@ import {
   buildActiveRecords,
   buildHistoryRows,
   buildPickerTiles,
-  fitFloorTables,
   parseCombinedMode,
   resolveTarget,
   targetRoundFor,
 } from "@/features/allocation/domain/combined-view";
 import { buildBoardReadModel } from "@/features/allocation/domain/board-read-model";
-import {
-  DEMO_FLOOR_LAYOUT,
-  type FloorLayoutEntry,
-} from "@/features/allocation/domain/floor-layout";
+import { type FloorLayoutEntry } from "@/features/allocation/domain/floor-layout";
 import {
   applyBoardAction,
   createRotationBoard,
@@ -204,54 +200,5 @@ describe("targetRoundFor / buildPickerTiles / parseCombinedMode", () => {
     expect(parseCombinedMode("rotation")).toBe("rotation");
     expect(parseCombinedMode("grid")).toBeNull();
     expect(parseCombinedMode(null)).toBeNull();
-  });
-});
-
-describe("fitFloorTables", () => {
-  it("scales a sparse layout up uniformly without touching the source", () => {
-    const source = [
-      { label: "A", x: 40, y: 40 },
-      { label: "B", x: 60, y: 60 },
-    ];
-    const fitted = fitFloorTables(source);
-    expect(source[0]).toEqual({ label: "A", x: 40, y: 40 });
-    // 20-unit span, 84 room, capped at 1.6 -> centred, still in proportion.
-    expect(fitted[0].x).toBeCloseTo(34);
-    expect(fitted[1].x).toBeCloseTo(66);
-    expect(fitted[0].y).toBeCloseTo(34);
-    expect(fitted[1].y).toBeCloseTo(66);
-  });
-
-  it("leaves a layout that already fills the map nearly as drawn", () => {
-    const fitted = fitFloorTables([
-      { label: "A", x: 8, y: 10 },
-      { label: "B", x: 90, y: 90 },
-    ]);
-    expect(fitted[0].x).toBeGreaterThan(5);
-    expect(fitted[1].x).toBeLessThan(96);
-  });
-
-  it("handles one table and an empty layout", () => {
-    expect(fitFloorTables([])).toEqual([]);
-    expect(fitFloorTables([{ x: 10, y: 10 }])).toEqual([{ x: 50, y: 50 }]);
-  });
-
-  it("produces balanced, visually comparable aisle gaps for Monks reference layout", () => {
-    const fitted = fitFloorTables(DEMO_FLOOR_LAYOUT);
-    const t15 = fitted.find((t) => t.label === "T15");
-    const t10 = fitted.find((t) => t.label === "T10");
-    const t7 = fitted.find((t) => t.label === "T7");
-
-    expect(t15).toBeDefined();
-    expect(t10).toBeDefined();
-    expect(t7).toBeDefined();
-
-    const topToMiddleGap = t10!.y - t15!.y;
-    const middleToLowerGap = t7!.y - t10!.y;
-
-    // Both gaps are around ~25% and balanced within 1% of each other
-    expect(topToMiddleGap).toBeGreaterThan(24);
-    expect(middleToLowerGap).toBeGreaterThan(24);
-    expect(Math.abs(topToMiddleGap - middleToLowerGap)).toBeLessThan(1.0);
   });
 });

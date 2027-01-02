@@ -240,7 +240,8 @@ test("columns and personal views survive a new browser load and support save-as/
     .fill("Alpha");
   await manager.getByRole("button", { name: "Columns", exact: true }).click();
   const menu = manager.getByRole("dialog", { name: "Choose columns" });
-  await menu.getByRole("checkbox", { name: "SKU", exact: true }).uncheck();
+  // The standard Inventory hides SKU (Phase 4E); choosing it is the saved change.
+  await menu.getByRole("checkbox", { name: "SKU", exact: true }).check();
   await menu
     .getByRole("button", { name: "Move Vendor down", exact: true })
     .click();
@@ -263,9 +264,9 @@ test("columns and personal views survive a new browser load and support save-as/
     fresh
       .getByRole("table", { name: "Inventory", exact: true })
       .locator("thead th")
-      .first(),
+      .nth(1),
   ).toContainText("Name");
-  await expect(fresh.getByRole("columnheader", { name: /SKU/ })).toHaveCount(0);
+  await expect(fresh.getByRole("columnheader", { name: /SKU/ })).toHaveCount(1);
   await manager.reload();
   await manager.getByRole("tab", { name: "Inventory", exact: true }).click();
   await expect(

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import * as React from "react";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -99,27 +100,27 @@ export function AttendanceView({
         <h2 id="att-h" className="text-xl font-semibold">
           Attendance
         </h2>
+        <PeriodPicker
+          idPrefix="att"
+          value={selection}
+          today={today}
+          onChange={(s) => {
+            setOnlyOverdue(false);
+            setSelection(s);
+          }}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
-          className="bg-[#f2a65a] text-[#1c1007] hover:bg-[#f2a65a]/90"
+          className="min-h-12 bg-[#f2a65a] px-5 text-[#1c1007] hover:bg-[#f2a65a]/90"
           onClick={onAdd}
           disabled={!data}
         >
-          Add attendance
+          + Add attendance
         </Button>
-      </div>
-      <PeriodPicker
-        idPrefix="att"
-        value={selection}
-        today={today}
-        onChange={(s) => {
-          setOnlyOverdue(false);
-          setSelection(s);
-        }}
-      />
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex min-w-48 flex-col gap-1">
-          <Label className="text-[#f6f3ed]" htmlFor="att-emp">
+        <div className="flex min-w-48 items-center gap-2">
+          <Label className="sr-only text-[#f6f3ed]" htmlFor="att-emp">
             Employee
           </Label>
           <Select
@@ -135,7 +136,7 @@ export function AttendanceView({
             ))}
           </Select>
         </div>
-        <label className="flex items-center gap-2 pb-3 text-sm">
+        <label className="flex min-h-12 items-center gap-2 rounded-xl border border-white/15 px-3 text-sm">
           <input
             type="checkbox"
             checked={onlyOverdue}
@@ -195,93 +196,105 @@ export function AttendanceView({
               period.
             </p>
           )}
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Attendance shifts"
-            className="overflow-x-auto rounded-2xl border border-white/10 bg-[#141416]"
-          >
-            <table className="w-full min-w-[34rem] text-left text-sm">
-              <caption className="sr-only">
-                Hours by employee for {period.label}
-              </caption>
-              <thead className="text-xs text-[#aaa7a1]">
-                <tr>
-                  <th scope="col" className="p-3">
-                    Employee
-                  </th>
-                  <th scope="col" className="p-3">
-                    Days
-                  </th>
-                  <th scope="col" className="p-3">
-                    Shifts
-                  </th>
-                  <th scope="col" className="p-3">
-                    Worked
-                  </th>
-                  <th scope="col" className="p-3">
-                    Payable
-                  </th>
-                  <th scope="col" className="p-3">
-                    Needs attention
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {people.length === 0 ? (
+          <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr] lg:items-start">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Attendance shifts"
+              className="overflow-x-auto rounded-2xl border border-white/10 bg-[#141416] lg:col-start-1 lg:row-start-1 lg:self-start"
+            >
+              <h3 className="border-b border-white/10 px-4 py-3 text-base font-semibold">
+                Totals
+              </h3>
+              <table className="w-full min-w-[28rem] text-left text-sm">
+                <caption className="sr-only">
+                  Hours by employee for {period.label}
+                </caption>
+                <thead className="text-xs text-[#aaa7a1]">
                   <tr>
-                    <td colSpan={6} className="p-3 text-[#aaa7a1]">
-                      No attendance in this period.
-                    </td>
+                    <th scope="col" className="p-3">
+                      Employee
+                    </th>
+                    <th scope="col" className="p-3">
+                      Days
+                    </th>
+                    <th scope="col" className="p-3">
+                      Shifts
+                    </th>
+                    <th scope="col" className="p-3">
+                      Worked
+                    </th>
+                    <th scope="col" className="p-3">
+                      Payable
+                    </th>
+                    <th scope="col" className="p-3">
+                      Needs attention
+                    </th>
                   </tr>
-                ) : (
-                  people.map((p) => (
-                    <tr key={p.profileId} className="border-t border-white/10">
-                      <th scope="row" className="p-3 font-medium">
-                        {p.name}
-                      </th>
-                      <td className="p-3 tabular-nums">{p.daysWorked}</td>
-                      <td className="p-3 tabular-nums">{p.shifts}</td>
-                      <td className="p-3 tabular-nums">
-                        {hours(p.workedSeconds)}
-                      </td>
-                      <td className="p-3 tabular-nums">
-                        {hours(p.payableSeconds)}
-                      </td>
-                      <td className="p-3 text-xs text-[#aaa7a1]">
-                        {[
-                          p.openShifts ? `${p.openShifts} open` : "",
-                          p.shiftsNeedingBreakReview
-                            ? `${p.shiftsNeedingBreakReview} unclassified break`
-                            : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "—"}
+                </thead>
+                <tbody>
+                  {people.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="p-3 text-[#aaa7a1]">
+                        No attendance in this period.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    people.map((p) => (
+                      <tr
+                        key={p.profileId}
+                        className="border-t border-white/10"
+                      >
+                        <th scope="row" className="p-3 font-medium">
+                          {p.name}
+                        </th>
+                        <td className="p-3 tabular-nums">{p.daysWorked}</td>
+                        <td className="p-3 tabular-nums">{p.shifts}</td>
+                        <td className="p-3 tabular-nums">
+                          {hours(p.workedSeconds)}
+                        </td>
+                        <td className="p-3 tabular-nums">
+                          {hours(p.payableSeconds)}
+                        </td>
+                        <td className="p-3 text-xs text-[#aaa7a1]">
+                          {[
+                            p.openShifts ? `${p.openShifts} open` : "",
+                            p.shiftsNeedingBreakReview
+                              ? `${p.shiftsNeedingBreakReview} unclassified break`
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "—"}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="lg:col-start-2 lg:row-start-1">
+              <h3 className="mb-2 px-1 text-base font-semibold">Shifts</h3>
+              <ul aria-label="Shifts" className="flex flex-col gap-2">
+                {rows.map((s) => (
+                  <SessionRecord
+                    key={s.id}
+                    session={s}
+                    timeZone={data.timeZone}
+                    nowMs={nowMs}
+                    today={data.today}
+                    actions={actions}
+                    showDate
+                  />
+                ))}
+              </ul>
+            </div>
           </div>
-          <ul aria-label="Shifts" className="flex flex-col gap-2">
-            {rows.map((s) => (
-              <SessionRecord
-                key={s.id}
-                session={s}
-                timeZone={data.timeZone}
-                nowMs={nowMs}
-                today={data.today}
-                actions={actions}
-                showDate
-              />
-            ))}
-          </ul>
           {/* Print view: the same rows and totals as the screen. */}
           <div
             className="kiosk-print-root hidden print:block"
             aria-hidden="true"
           >
+            <ReportPageSetupFor templateId="kiosk-timesheet" />
             <style>{`@media print { body * { visibility: hidden !important; } .kiosk-print-root, .kiosk-print-root * { visibility: visible !important; } .kiosk-print-root { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 16px; } }`}</style>
             <PrintReport
               title={period.label}

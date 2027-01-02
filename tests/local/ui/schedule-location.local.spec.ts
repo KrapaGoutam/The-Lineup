@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { teamAction } from "../../e2e/support/team-actions";
 import { createServerClient } from "@supabase/ssr";
 import {
   createScheduleFixture,
@@ -394,7 +395,7 @@ test("a stale tab cannot write after the active location changed in another tab 
 
 async function renameInTeamTab(page: Page, from: string, to: string) {
   await openTab(page, /^Team(?:\s|$)/, /./);
-  await page.getByRole("button", { name: `Rename ${from}` }).click();
+  await (await teamAction(page, `${from}`, `Rename ${from}`)).click();
   await page.locator("input#rename-name").fill(to);
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByText("Their name has been updated.")).toBeVisible({

@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRightLeft, LogOut, Plus, SkipForward, X } from "lucide-react";
+import {
+  ArrowRightLeft,
+  LogOut,
+  Plus,
+  Replace,
+  SkipForward,
+  X,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -32,6 +39,7 @@ export function SelectedPanel({
   nextColumnId,
   disabled,
   onAssign,
+  onEndAndAssign,
   onOpenPicker,
   onTransfer,
   onEnd,
@@ -46,6 +54,8 @@ export function SelectedPanel({
   nextColumnId: string | null;
   disabled: boolean;
   onAssign: (label: string, columnId: string) => Promise<ExecResult>;
+  /** End the holder's assignment and give the table to this server in one atomic write. */
+  onEndAndAssign: (label: string, columnId: string) => Promise<ExecResult>;
   onOpenPicker: (columnId: string, roundId?: string) => void;
   onTransfer: (
     roundId: string,
@@ -61,6 +71,7 @@ export function SelectedPanel({
   const noteId = useId();
   const [transferring, setTransferring] = useState(false);
   const [override, setOverride] = useState("");
+  const [reassignTo, setReassignTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,6 +89,7 @@ export function SelectedPanel({
     setTransferring(false);
     setError(null);
     setOverride("");
+    setReassignTo("");
   }
 
   // The server for a free table defaults to the canonical next one; an
@@ -90,16 +102,47 @@ export function SelectedPanel({
 
   // The target the panel is showing RIGHT NOW (read after an await).
   const liveKey = useRef(targetKey);
+  const targetTable = "label" in target ? (target.label ?? null) : null;
+  const liveTable = useRef(targetTable);
+  // A write is on its way: a second activation (double click / double tap) is ignored.
+  const inFlight = useRef(false);
   useEffect(() => {
     liveKey.current = targetKey;
-  }, [targetKey]);
+    liveTable.current = targetTable;
+  }, [targetKey, targetTable]);
 
-  async function run(action: () => Promise<ExecResult>, then?: () => void) {
+  async function run(
+    action: () => Promise<ExecResult>,
+    then?: () => void,
+    /**
+     * The action consumes this table's tray (End & assign): close it when the write
+     * succeeded even though the selection now shows the table's NEW state, so a quick
+     * second tap cannot act on a different, re-defaulted server.
+     */
+    consumesTable = false,
+  ) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     const startedOn = targetKey;
+    const startedTable = targetTable;
     setBusy(true);
     setError(null);
-    const result = await action();
-    setBusy(false);
+    let result: ExecResult;
+    try {
+      result = await action();
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+    if (
+      consumesTable &&
+      result.ok &&
+      !result.deferred &&
+      liveTable.current === startedTable
+    ) {
+      then?.();
+      return;
+    }
     // A late result must not touch a selection the host has moved on to,
     // and a deferred one (a decision dialog opened) wrote nothing yet.
     if (liveKey.current !== startedOn) return;
@@ -255,6 +298,11 @@ export function SelectedPanel({
   // Active (an occupied table, or the live assignment of a record).
   const scope = getAssignmentScope(target.tables);
   const others = servers.filter(({ id }) => id !== target.columnId);
+  // "End & assign" gives the table to the next server in the rotation by default.
+  const reassignee = others.some(({ id }) => id === reassignTo)
+    ? reassignTo
+    : (others.find(({ id }) => id === nextColumnId)?.id ?? others[0]?.id ?? "");
+  const reassigneeName = others.find(({ id }) => id === reassignee)?.name;
   return shell(
     <div className="flex flex-col gap-2">
       <p className="text-sm font-semibold">
@@ -306,6 +354,43 @@ export function SelectedPanel({
         </div>
       ) : (
         <>
+          {others.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="text-muted-foreground shrink-0 text-xs font-semibold">
+                  {reassignee === nextColumnId ? "Next:" : "Server:"}
+                </span>
+                <Select
+                  aria-label="Server to give this table to"
+                  className="min-h-10"
+                  value={reassignee}
+                  disabled={disabled || busy}
+                  onChange={(event) => setReassignTo(event.target.value)}
+                >
+                  {others.map((server) => (
+                    <option key={server.id} value={server.id}>
+                      {server.name}
+                      {server.id === nextColumnId ? " (next)" : ""}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <Button
+                className="min-h-10"
+                disabled={disabled || busy || !reassignee}
+                aria-label={`End and assign ${target.label} to ${reassigneeName ?? "server"}`}
+                onClick={() =>
+                  run(
+                    () => onEndAndAssign(target.label ?? "", reassignee),
+                    onDismiss,
+                    true,
+                  )
+                }
+              >
+                <Replace aria-hidden="true" /> End &amp; assign
+              </Button>
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-1.5">
             <Button
               size="sm"

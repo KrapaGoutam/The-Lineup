@@ -940,6 +940,95 @@ function apply(
       return { value: { ...state, history }, outcome: "corrected" };
     }
 
+    // V2.0.16 E2 (demo twin): only a board that was never used can be deleted.
+    case "boardDelete": {
+      const board = authorizeBoard(state, ctx, command.boardId, {
+        manager: true,
+        allowArchived: true,
+      });
+      const used =
+        board.completions.length > 0 ||
+        (board.cycle?.sequence ?? 2) > 1 ||
+        board.lastRun != null ||
+        state.history.some((d) => d.summary.boardId === board.id);
+      if (used) {
+        refuse(
+          "This board has run history, so it cannot be deleted. Archive it instead.",
+        );
+      }
+      return {
+        value: {
+          ...state,
+          boards: state.boards.filter((b) => b.id !== board.id),
+        },
+        outcome: "deleted",
+      };
+    }
+
+    // V2.0.16 E3 (demo twin): a manager corrects a cell of the OPEN run, with a reason.
+    case "runCorrect": {
+      const board = authorizeBoard(state, ctx, command.boardId, {
+        manager: true,
+        live: true,
+      });
+      const reason = command.reason.trim();
+      if (reason.length < 3 || reason.length > 300) {
+        refuse("Give a reason for the correction (3 to 300 characters).");
+      }
+      if (!board.cycle || board.cycle.id !== command.cycleId) {
+        refuse("This run has already ended. Reload to see the current run.");
+      }
+      const row = board.rows.find((r) => r.id === command.rowId);
+      const column = board.columns.find((c) => c.id === command.columnId);
+      if (!row || !column || !isLiveRow(row) || !isLiveColumn(column)) {
+        return refuse("That chore or column is not available.");
+      }
+      if (row.mode === "selected_columns" && !rowAppliesTo(row, column)) {
+        refuse("That chore does not apply to this column.");
+      }
+      const present = findCompletion(board, row.id, column.id);
+      if (Boolean(present) === command.done) {
+        refuse(
+          `That cell is already ${command.done ? "done" : "not done"}. Nothing to correct.`,
+        );
+      }
+      if (command.done) {
+        const other =
+          row.mode === "any_one"
+            ? board.completions.find(
+                (c) => c.rowId === row.id && c.columnId !== column.id,
+              )
+            : undefined;
+        if (other) {
+          refuse(`This chore is already done by ${other.completedByName}.`);
+        }
+        const checked: ChoreBoardView = {
+          ...board,
+          completions: [
+            ...board.completions,
+            {
+              rowId: row.id,
+              columnId: column.id,
+              completedBy: ctx.viewer.profileId,
+              completedByName: ctx.viewer.name,
+              completedAt: iso,
+              enteredAs: "manager_correction",
+            },
+          ],
+        };
+        return { value: replaceBoard(state, checked), outcome: "corrected" };
+      }
+      return {
+        value: replaceBoard(state, {
+          ...board,
+          completions: board.completions.filter(
+            (c) => !(c.rowId === row.id && c.columnId === column.id),
+          ),
+        }),
+        outcome: "corrected",
+      };
+    }
+
     case "cyclesSweep": {
       let s = state;
       let changed = 0;

@@ -14,6 +14,7 @@ import { ChoreAccessSection, ChoreRulesSection } from "./chore-rules-section";
 import { ChoreRowsSection } from "./chore-rows-section";
 
 export type ChoreSettingsSection =
+  | "editor"
   | "boards"
   | "people"
   | "chores"
@@ -21,6 +22,7 @@ export type ChoreSettingsSection =
   | "access";
 
 export const CHORE_SETTINGS_LABELS: Record<ChoreSettingsSection, string> = {
+  editor: "Board editor",
   boards: "Boards",
   people: "People / Columns",
   chores: "Chores / Rows",
@@ -146,6 +148,60 @@ export function ChoreSettings({
               Board: <strong>{board.name}</strong>
             </p>
           )}
+          {section === "editor" ? (
+            // One workspace for the selected board. Each panel still saves through its own
+            // existing operation (there is no combined "save board" on the server), so each
+            // keeps its own save, validation and error states.
+            <div className="space-y-4" data-testid="chore-editor">
+              <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-2">
+                <div className="min-w-0 space-y-4">
+                  <EditorPanel>
+                    <ChoreRowsSection
+                      key={board.id}
+                      controller={controller}
+                      board={board}
+                    />
+                  </EditorPanel>
+                  <EditorPanel>
+                    <ChoreRulesSection
+                      key={board.id}
+                      controller={controller}
+                      board={board}
+                    />
+                  </EditorPanel>
+                </div>
+                <div className="min-w-0 space-y-4">
+                  <EditorPanel>
+                    <ChorePeopleSection
+                      key={board.id}
+                      controller={controller}
+                      board={board}
+                      team={team}
+                    />
+                  </EditorPanel>
+                  <EditorPanel>
+                    <ChoreAccessSection
+                      key={board.id}
+                      controller={controller}
+                      board={board}
+                    />
+                  </EditorPanel>
+                </div>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                Duplicate, switch on or off and archive boards in{" "}
+                <button
+                  type="button"
+                  aria-label="Go to the Boards section"
+                  className="text-foreground underline"
+                  onClick={() => onSectionChange("boards")}
+                >
+                  Boards
+                </button>
+                . Close or start a run from the board itself in Chore Wheel.
+              </p>
+            </div>
+          ) : null}
           {section === "people" ? (
             <ChorePeopleSection
               key={board.id}
@@ -178,5 +234,14 @@ export function ChoreSettings({
         </>
       )}
     </div>
+  );
+}
+
+/** A bordered panel so each editor area (chores, rules, people, access) reads as its own block. */
+function EditorPanel({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="border-border bg-card rounded-panel border p-4 sm:p-5">
+      {children}
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { teamAction } from "./support/team-actions";
 
 async function signIn(page: Page, passcode: string) {
   await page.goto("/");
@@ -54,9 +55,13 @@ async function linkAttendance(
   memberName: string,
   neonLabel: string,
 ) {
-  await page
-    .getByRole("button", { name: `Link ${memberName}'s attendance record` })
-    .click();
+  await (
+    await teamAction(
+      page,
+      `${memberName}`,
+      `Link ${memberName}'s attendance record`,
+    )
+  ).click();
   await page
     .getByLabel("Attendance-system record")
     .selectOption({ label: neonLabel });
@@ -107,8 +112,12 @@ test("manager pulls the clocked-in team, saves, and the saved split stays frozen
 
   await expect(page.getByText("Mia Chen").first()).toBeVisible();
   await expect(page.getByText("Noah Diaz").first()).toBeVisible();
-  // Exactly two $50.00 figures -- Mia's and Noah's own totals in "Distribution".
-  await expect(page.getByText("$50.00", { exact: true })).toHaveCount(2);
+  // Phase 4C: "Distribution" is a By-person table; the person totals are its Total column.
+  await expect(
+    page
+      .getByRole("table", { name: "Tips by person" })
+      .locator("tbody td:last-child", { hasText: "$50.00" }),
+  ).toHaveCount(2);
   await expect(
     page.getByText("$100.00", { exact: true }).first(),
   ).toBeVisible();
@@ -123,9 +132,9 @@ test("manager pulls the clocked-in team, saves, and the saved split stays frozen
   // attendance record. The guarantee is that this
   // must have zero effect on the already-saved split.
   await goToTab(page, "Team");
-  await page
-    .getByRole("button", { name: "Link Mia Chen's attendance record" })
-    .click();
+  await (
+    await teamAction(page, "Mia Chen", "Link Mia Chen's attendance record")
+  ).click();
   await page.getByRole("button", { name: "Unlink" }).click();
   await expect(
     page.getByText("Their attendance link has been removed."),
@@ -133,7 +142,12 @@ test("manager pulls the clocked-in team, saves, and the saved split stays frozen
   await page.getByRole("button", { name: "Done" }).click();
 
   await goToTab(page, "Tip Split");
-  await expect(page.getByText("$50.00", { exact: true })).toHaveCount(2);
+  // Phase 4C: "Distribution" is a By-person table; the person totals are its Total column.
+  await expect(
+    page
+      .getByRole("table", { name: "Tips by person" })
+      .locator("tbody td:last-child", { hasText: "$50.00" }),
+  ).toHaveCount(2);
   await expect(
     page.getByText("$100.00", { exact: true }).first(),
   ).toBeVisible();

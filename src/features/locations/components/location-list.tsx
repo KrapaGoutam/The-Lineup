@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { OrganizationMark } from "@/components/organization-mark";
 import { ChevronDown, Clock, History, MapPin, Search } from "lucide-react";
 import type {
   Location,
@@ -82,11 +83,16 @@ function LocationCard({
     >
       <div className="space-y-2.5">
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <h4 className="text-foreground text-base font-semibold">
-              {loc.name}
-            </h4>
-            <p className="text-muted-foreground text-xs">{organizationName}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <OrganizationMark name={organizationName} className="size-9" />
+            <div className="min-w-0">
+              <h4 className="text-foreground text-base font-semibold">
+                {loc.name}
+              </h4>
+              <p className="text-muted-foreground text-xs">
+                {organizationName}
+              </p>
+            </div>
           </div>
           <LocationLifecycleBadge status={status} />
         </div>

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { teamAction } from "../../e2e/support/team-actions";
 import {
   checked,
   createNavigationFixture,
@@ -139,9 +140,13 @@ test("DEV navigation, history, context isolation, recovery and save refresh", as
   await expect(
     page.getByRole("heading", { name: "Staff / Account Recovery" }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Reset Navigation staff's passcode" })
-    .click();
+  await (
+    await teamAction(
+      page,
+      "Navigation staff",
+      "Reset Navigation staff's passcode",
+    )
+  ).click();
   await page
     .getByLabel("Reason", { exact: true })
     .fill("Synthetic navigation recovery validation");
@@ -328,9 +333,13 @@ test("mobile account recovery and location navigation", async ({ page }) => {
   await page.keyboard.press("Escape");
   await settings(page);
   await expect(page.locator("#settings-team")).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Reset Navigation staff's passcode" })
-    .click();
+  await (
+    await teamAction(
+      page,
+      "Navigation staff",
+      "Reset Navigation staff's passcode",
+    )
+  ).click();
   await page
     .getByLabel("Reason", { exact: true })
     .fill("Synthetic mobile recovery acceptance");

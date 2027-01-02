@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectTasksViewOffered, openTasksView } from "./support/tasks-nav";
 
 // V2.0.13 Batch B browser coverage in demo mode: the in-memory engine mirrors the
 // chore RPCs; the database, RLS and real-JWT boundary are covered by pgTAP 0093 and
@@ -15,10 +16,26 @@ async function signIn(page: Page, passcode: string) {
   ).toBeVisible({ timeout: 60000 });
 }
 
+const TASKS_VIEWS = new Set([
+  "Today",
+  "My Tasks",
+  "All Tasks",
+  "Checklists",
+  "Chore Wheel",
+  "Opening",
+  "Closing",
+  "Assigned",
+  "Manage",
+  "History",
+]);
+
 async function openTasksTab(page: Page, name: string) {
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
-  await page.getByRole("button", { name, exact: true }).click();
+  // Manage sub-sections ("Boards", "People / Columns"...) are plain buttons; the Tasks
+  // views live in the rail or the mobile sheet.
+  if (TASKS_VIEWS.has(name)) await openTasksView(page, name);
+  else await page.getByRole("button", { name, exact: true }).click();
 }
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -48,9 +65,7 @@ test("staff: the board shows, own cells persist across tabs, others are read-onl
   await expect(page.getByTestId("chore-board-name")).toHaveText(
     "Daily Refill & Prep",
   );
-  await expect(
-    page.getByRole("button", { name: "Manage", exact: true }),
-  ).toHaveCount(0);
+  await expectTasksViewOffered(page, "Manage", false);
   await expect(page.getByRole("button", { name: "Manage board" })).toHaveCount(
     0,
   );
@@ -80,8 +95,8 @@ test("staff: the board shows, own cells persist across tabs, others are read-onl
   await expect(theirs).toHaveAttribute("aria-checked", "false");
 
   // The state is server-held, not component-local: leave and come back.
-  await page.getByRole("button", { name: "All Tasks", exact: true }).click();
-  await page.getByRole("button", { name: "Chore Wheel", exact: true }).click();
+  await openTasksView(page, "All Tasks");
+  await openTasksView(page, "Chore Wheel");
   if (isPhone()) {
     await expect(page.getByLabel("Person")).toBeVisible();
   }
@@ -141,6 +156,7 @@ test("manager: builds a board end to end (create, people, chores, rules, access)
   // The existing setup panels stay; the chore settings sit beside them.
   await expect(page.getByRole("button", { name: "Task setup" })).toBeVisible();
   for (const name of [
+    "Board editor",
     "Boards",
     "People / Columns",
     "Chores / Rows",
@@ -261,7 +277,7 @@ test("manager: builds a board end to end (create, people, chores, rules, access)
 
   // The Chore Wheel now runs the new board: 2 required chores x 2 columns, except
   // the selected-people chore (1) and the optional chore (not counted) => 2 + 1 = 3.
-  await page.getByRole("button", { name: "Chore Wheel", exact: true }).click();
+  await openTasksView(page, "Chore Wheel");
   await page.getByRole("button", { name: "Evening Close" }).click();
   await expect(page.getByTestId("chore-board-name")).toHaveText(
     "Evening Close",
@@ -298,6 +314,9 @@ test("manager: reassign keeps the history, duplicate copies configuration only, 
   );
 
   await page.getByRole("button", { name: "Manage board" }).click();
+  // Manage board opens the consolidated editor for this board; Boards lists them.
+  await expect(page.getByTestId("chore-editor")).toBeVisible();
+  await page.getByRole("button", { name: "Boards", exact: true }).click();
   await expect(page.getByTestId("chore-board-item")).toHaveCount(1);
 
   // Duplicate: configuration only, no checked cells.
@@ -349,7 +368,7 @@ test("manager: reassign keeps the history, duplicate copies configuration only, 
   await expect(closer).toContainText("Leo Park");
 
   // The check Leo made earlier still stands under his name after the reassignment.
-  await page.getByRole("button", { name: "Chore Wheel", exact: true }).click();
+  await openTasksView(page, "Chore Wheel");
   await expect(cell(page, "Clean Prep Counter", "Closer")).toHaveAttribute(
     "aria-checked",
     "true",
@@ -387,13 +406,61 @@ test("existing Tasks views are untouched (All Tasks, Checklists, Opening, Closin
     "Manage",
     "History",
   ]) {
-    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expectTasksViewOffered(page, name, true);
   }
-  await page.getByRole("button", { name: "All Tasks", exact: true }).click();
+  await openTasksView(page, "All Tasks");
   await expect(page.getByRole("region", { name: "All tasks" })).toBeVisible();
   // The original Manage content is still the default section there.
-  await page.getByRole("button", { name: "Manage", exact: true }).click();
+  await openTasksView(page, "Manage");
   await expect(
     page.getByRole("button", { name: "Task setup" }),
   ).toHaveAttribute("aria-current", "page");
+});
+
+test("All boards selector switches boards; Manage board opens one editor with every panel", async ({
+  page,
+}) => {
+  await signIn(page, "2468");
+  await openTasksTab(page, "Chore Wheel");
+  await page.getByRole("button", { name: "Manage board" }).click();
+  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name: "Duplicate", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Duplicate board" });
+  await dialog.getByLabel("Name of the new board").fill("Evening Close");
+  await dialog.getByRole("button", { name: "Duplicate board" }).click();
+  await expect(dialog).toBeHidden();
+  await openTasksTab(page, "Chore Wheel");
+  const selector = page.getByLabel("All boards");
+  await selector.selectOption({ label: "Evening Close" });
+  await expect(page.getByTestId("chore-board-name")).toHaveText(
+    "Evening Close",
+  );
+  await page.getByRole("button", { name: "Manage board" }).click();
+  const editor = page.getByTestId("chore-editor");
+  await expect(editor).toBeVisible();
+  // Rows, people, completion rules and access are all on the one workspace.
+  await expect(editor.getByTestId("chore-column-item").first()).toBeVisible();
+  await expect(editor.getByTestId("chore-row-item").first()).toBeVisible();
+  await expect(page.getByLabel("Board", { exact: true })).toBeVisible();
+});
+
+test("staff are offered exactly eight Tasks views (no Assigned, no Manage)", async ({
+  page,
+}) => {
+  await signIn(page, "1357");
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
+  for (const name of [
+    "Today",
+    "My Tasks",
+    "All Tasks",
+    "Checklists",
+    "Chore Wheel",
+    "Opening",
+    "Closing",
+    "History",
+  ]) {
+    await expectTasksViewOffered(page, name, true);
+  }
+  await expectTasksViewOffered(page, "Assigned", false);
+  await expectTasksViewOffered(page, "Manage", false);
 });

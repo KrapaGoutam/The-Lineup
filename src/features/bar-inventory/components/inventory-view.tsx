@@ -82,7 +82,11 @@ import { BulkCount } from "./bulk-count";
 import { DateAlert } from "./date-tracking";
 import { DateFilters } from "./date-filters";
 import { businessDate } from "../domain/freshness";
-import { dateCellText } from "../domain/inventory-rows";
+import {
+  INVENTORY_COLUMN_PRESETS,
+  INVENTORY_DEFAULT_SHOWN,
+} from "../domain/column-presets";
+import { dateAlertLabel, dateCellText } from "../domain/inventory-rows";
 import {
   hasExplicitInventoryState,
   readViewPayload,
@@ -319,7 +323,29 @@ export function InventoryView({
       col("vendor", { sortable: true, render: (r) => r.vendor }),
       col("name", {
         sortable: true,
-        render: (r) => <span className="font-medium">{r.name}</span>,
+        render: (r, { hidden }) => {
+          // One identifying cell: name (and size), with vendor and SKU beneath
+          // whenever their own columns are hidden, so nothing needs a column.
+          const sub = [
+            hidden.includes("vendor") ? r.vendor : null,
+            hidden.includes("sku") ? r.sku : null,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <span className="block min-w-0">
+              <span className="block font-semibold">
+                <span data-product-name="">{r.name}</span>
+                {r.size && hidden.includes("size") ? ` · ${r.size}` : ""}
+              </span>
+              {sub ? (
+                <span className="text-muted-foreground block text-xs">
+                  {sub}
+                </span>
+              ) : null}
+            </span>
+          );
+        },
       }),
       {
         id: "selection",
@@ -447,7 +473,15 @@ export function InventoryView({
           </Button>
         ),
       }),
-      col("dateAlert", { render: (r) => <DateAlert row={r} /> }),
+      col("dateAlert", {
+        // Quiet when there is nothing to warn about; real alerts stay visible.
+        render: (r) =>
+          ["No date tracking", "Normal"].includes(dateAlertLabel(r)) ? (
+            <span className="text-muted-foreground">—</span>
+          ) : (
+            <DateAlert row={r} />
+          ),
+      }),
       col("freshness", { render: (r) => spec.get("freshness")!.get(r) }),
       col("expirationDays", {
         sortable: true,
@@ -535,6 +569,8 @@ export function InventoryView({
             setShowArchived,
           }}
           restaurantSlug={restaurantSlug}
+          defaultShown={INVENTORY_DEFAULT_SHOWN}
+          columnPresets={INVENTORY_COLUMN_PRESETS}
           label="Inventory"
           rows={rows}
           columns={columns}
@@ -555,8 +591,11 @@ export function InventoryView({
           }}
           emptyMessage="No products yet. Add products under Manage to start counting."
           toolbarExtras={
-            <>
-              <span role="status" className="text-sm">
+            <div
+              data-testid="inventory-action-bar"
+              className="border-border bg-inset rounded-panel flex w-full flex-wrap items-center gap-2 border px-3 py-2"
+            >
+              <span role="status" className="text-sm font-semibold">
                 {selection.length} selected
               </span>
               <Button
@@ -588,6 +627,7 @@ export function InventoryView({
                   Clear selection
                 </Button>
               ) : null}
+              <span className="flex-1" />
               <label className="text-muted-foreground flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -612,7 +652,7 @@ export function InventoryView({
                 build={(filters) => ({ kind: "date_groups", filters })}
                 run={runExport}
               />
-            </>
+            </div>
           }
           rowActions={(row) => (
             <div className="flex items-center gap-1">

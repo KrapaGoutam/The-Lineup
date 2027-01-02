@@ -100,12 +100,12 @@ describe("KioskHomeScreen Component", () => {
 
     const dot0 = screen.getByTestId("pin-dot-0");
     const dot1 = screen.getByTestId("pin-dot-1");
-    expect(dot0).toHaveClass("bg-[#f2a65a]");
-    expect(dot1).toHaveClass("bg-[#f2a65a]");
+    expect(dot0).toHaveAttribute("data-filled", "true");
+    expect(dot1).toHaveAttribute("data-filled", "true");
 
     await user.click(screen.getByTestId("keypad-clear"));
-    expect(dot0).not.toHaveClass("bg-[#f2a65a]");
-    expect(dot1).not.toHaveClass("bg-[#f2a65a]");
+    expect(dot0).toHaveAttribute("data-filled", "false");
+    expect(dot1).toHaveAttribute("data-filled", "false");
   });
 
   it("displays error alert when PIN is invalid", async () => {

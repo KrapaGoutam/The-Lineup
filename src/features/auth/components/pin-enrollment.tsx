@@ -46,10 +46,23 @@ export function PinEnrollment() {
     }
   }
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md items-center p-4">
-      <Card className="w-full">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-4">
+      <div className="flex items-center justify-center gap-2.5">
+        <span
+          aria-hidden="true"
+          className="bg-foreground text-background grid size-8 place-items-center rounded-lg text-sm font-semibold"
+        >
+          L
+        </span>
+        <span className="text-lg font-semibold tracking-[-0.02em]">
+          TheLineup
+        </span>
+      </div>
+      <Card className="rounded-dialog w-full">
         <CardHeader>
-          <h1 className="text-lg font-semibold">Enable your personal PIN</h1>
+          <h1 className="text-xl font-semibold tracking-[-0.02em]">
+            Enable your personal PIN
+          </h1>
           <p className="text-muted-foreground mt-2 text-sm">
             Your restaurant sign-in was verified. That PIN may already belong to
             someone else in The Lineup. Choose a different PIN to use across all
@@ -93,17 +106,22 @@ export function PinEnrollment() {
               <p
                 id="pin-error"
                 role="alert"
-                className="text-destructive text-sm"
+                className="border-destructive/40 bg-destructive/10 text-destructive rounded-xl border px-3.5 py-3 text-sm"
               >
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={pending}>
+            <Button
+              type="submit"
+              disabled={pending}
+              className="h-12 rounded-full"
+            >
               {pending ? "Updating PIN…" : "Save personal PIN"}
             </Button>
             <Button
               type="button"
               variant="outline"
+              className="rounded-full"
               disabled={pending}
               onClick={async () => {
                 await requestSignOut();
