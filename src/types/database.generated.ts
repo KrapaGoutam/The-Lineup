@@ -9283,6 +9283,54 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      location_floor_descriptor_set: {
+        Args: { p_descriptor: Json; p_location_id: string };
+        Returns: undefined;
+      };
+      payroll_adjustment_record: {
+        Args: {
+          p_delta_cents: number;
+          p_idempotency_key?: string;
+          p_period_id: number;
+          p_reason: string;
+        };
+        Returns: Database["public"]["Tables"]["payroll_adjustments"]["Row"];
+      };
+      payroll_payment_confirm: {
+        Args: { p_payment_id: number };
+        Returns: Database["public"]["Tables"]["payroll_payments"]["Row"];
+      };
+      payroll_payment_delete_draft: {
+        Args: { p_payment_id: number };
+        Returns: undefined;
+      };
+      payroll_payment_edit_draft: {
+        Args: {
+          p_amount_cents: number;
+          p_comment?: string;
+          p_payment_date: string;
+          p_payment_id: number;
+        };
+        Returns: Database["public"]["Tables"]["payroll_payments"]["Row"];
+      };
+      payroll_payment_record: {
+        Args: {
+          p_amount_cents: number;
+          p_comment?: string;
+          p_idempotency_key?: string;
+          p_payment_date: string;
+          p_period_id: number;
+        };
+        Returns: Database["public"]["Tables"]["payroll_payments"]["Row"];
+      };
+      payroll_period_lock: {
+        Args: { p_period_id: number };
+        Returns: undefined;
+      };
+      payroll_period_unlock: {
+        Args: { p_period_id: number; p_reason: string };
+        Returns: undefined;
+      };
       unconfirm_payroll_payment: {
         Args: { p_payment_id: number; p_reason: string };
         Returns: undefined;
