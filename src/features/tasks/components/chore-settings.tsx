@@ -153,31 +153,39 @@ export function ChoreSettings({
             // existing operation (there is no combined "save board" on the server), so each
             // keeps its own save, validation and error states.
             <div className="space-y-4" data-testid="chore-editor">
-              <div className="grid items-start gap-6 2xl:grid-cols-2">
-                <div className="space-y-6">
-                  <ChoreRowsSection
-                    key={board.id}
-                    controller={controller}
-                    board={board}
-                  />
-                  <ChoreRulesSection
-                    key={board.id}
-                    controller={controller}
-                    board={board}
-                  />
+              <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-2">
+                <div className="min-w-0 space-y-4">
+                  <EditorPanel>
+                    <ChoreRowsSection
+                      key={board.id}
+                      controller={controller}
+                      board={board}
+                    />
+                  </EditorPanel>
+                  <EditorPanel>
+                    <ChoreRulesSection
+                      key={board.id}
+                      controller={controller}
+                      board={board}
+                    />
+                  </EditorPanel>
                 </div>
-                <div className="space-y-6">
-                  <ChorePeopleSection
-                    key={board.id}
-                    controller={controller}
-                    board={board}
-                    team={team}
-                  />
-                  <ChoreAccessSection
-                    key={board.id}
-                    controller={controller}
-                    board={board}
-                  />
+                <div className="min-w-0 space-y-4">
+                  <EditorPanel>
+                    <ChorePeopleSection
+                      key={board.id}
+                      controller={controller}
+                      board={board}
+                      team={team}
+                    />
+                  </EditorPanel>
+                  <EditorPanel>
+                    <ChoreAccessSection
+                      key={board.id}
+                      controller={controller}
+                      board={board}
+                    />
+                  </EditorPanel>
                 </div>
               </div>
               <p className="text-muted-foreground text-sm">
@@ -226,5 +234,14 @@ export function ChoreSettings({
         </>
       )}
     </div>
+  );
+}
+
+/** A bordered panel so each editor area (chores, rules, people, access) reads as its own block. */
+function EditorPanel({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="border-border bg-card rounded-panel border p-4 sm:p-5">
+      {children}
+    </section>
   );
 }
