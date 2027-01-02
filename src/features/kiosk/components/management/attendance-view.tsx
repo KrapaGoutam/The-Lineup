@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import * as React from "react";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -293,6 +294,7 @@ export function AttendanceView({
             className="kiosk-print-root hidden print:block"
             aria-hidden="true"
           >
+            <ReportPageSetupFor templateId="kiosk-timesheet" />
             <style>{`@media print { body * { visibility: hidden !important; } .kiosk-print-root, .kiosk-print-root * { visibility: visible !important; } .kiosk-print-root { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 16px; } }`}</style>
             <PrintReport
               title={period.label}

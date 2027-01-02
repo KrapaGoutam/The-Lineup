@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import { useEffect, useState } from "react";
 import { FileText, Printer } from "lucide-react";
 
@@ -985,6 +986,7 @@ function PrintableReport({
   const monthLabel = MONTH_NAMES[month - 1];
   return (
     <div id={PRINT_AREA_ID} className="hidden print:block">
+      <ReportPageSetupFor templateId="attendance-report" />
       {sections.map((section) => {
         const summary = computeAttendanceSummary(section.rows);
         return (

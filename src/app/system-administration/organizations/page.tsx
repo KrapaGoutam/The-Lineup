@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { buttonVariants } from "@/components/ui/button";
+import { OrganizationMark } from "@/components/organization-mark";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { listOrganizationsForAdministrationAction } from "@/features/organizations/actions/organization-admin-actions";
 import { OrganizationCreateForm } from "@/features/organizations/components/organization-create-form";
@@ -86,17 +87,25 @@ export default async function OrganizationsPage() {
                     key={organization.id}
                     className="flex flex-col justify-between gap-4 p-5"
                   >
-                    <div className="min-w-0">
-                      <h3 className="truncate text-base font-semibold">
-                        {organization.name}
-                      </h3>
-                      <p className="text-muted-foreground mt-1 text-sm break-all">
-                        {organization.slug}
-                      </p>
-                      <p className="text-muted-foreground mt-2 text-sm">
-                        {organization.branchCount}{" "}
-                        {organization.branchCount === 1 ? "branch" : "branches"}
-                      </p>
+                    <div className="flex min-w-0 items-start gap-3">
+                      <OrganizationMark
+                        name={organization.name}
+                        slug={organization.slug}
+                      />
+                      <div className="min-w-0">
+                        <h3 className="truncate text-base font-semibold">
+                          {organization.name}
+                        </h3>
+                        <p className="text-muted-foreground mt-1 text-sm break-all">
+                          {organization.slug}
+                        </p>
+                        <p className="text-muted-foreground mt-2 text-sm">
+                          {organization.branchCount}{" "}
+                          {organization.branchCount === 1
+                            ? "branch"
+                            : "branches"}
+                        </p>
+                      </div>
                     </div>
                     <Link
                       href={`/system-administration/organizations/${organization.id}`}

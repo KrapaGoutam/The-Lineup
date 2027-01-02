@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import * as React from "react";
 import {
   Calendar,
@@ -199,6 +200,7 @@ export function KioskReportDialog({
 
         {/* Printable Letterhead Banner (Visible only in print mode) */}
         <div className="hidden border-b border-gray-300 p-6 print:block">
+          <ReportPageSetupFor templateId="kiosk-timesheet" />
           <div className="letterhead-banner flex items-start justify-between">
             <div>
               <h1 className="text-xl font-bold tracking-wider text-gray-900 uppercase">

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { teamAction } from "./support/team-actions";
 
 // The demo attendance fixture is anchored in September 2026 (demo-data.ts)
 // and the report defaults to the CURRENT month, so these specs only held
@@ -229,9 +230,9 @@ test("a linked server's Print button skips the dialog and never exposes another 
 }) => {
   await signIn(page, "2468");
   await goToTab(page, "Team");
-  await page
-    .getByRole("button", { name: "Link Mia Chen's attendance record" })
-    .click();
+  await (
+    await teamAction(page, "Mia Chen", "Link Mia Chen's attendance record")
+  ).click();
   await page
     .getByLabel("Attendance-system record")
     .selectOption({ label: "Anil (Server)" });

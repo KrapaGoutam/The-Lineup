@@ -677,10 +677,95 @@ const HOURS_STATUS_NOTE: Record<AttendanceDetailRow["hoursStatus"], string> = {
   no_duration: "No duration — not counted",
 };
 
+/** The attendance-detail columns Print Management can show, hide and reorder. */
+export const ATTENDANCE_COLUMN_IDS = [
+  "attendance.date",
+  "attendance.branch",
+  "attendance.in",
+  "attendance.out",
+  "attendance.hours",
+  "attendance.source",
+  "attendance.notes",
+] as const;
+export type AttendanceColumnId = (typeof ATTENDANCE_COLUMN_IDS)[number];
+
+const ATTENDANCE_HEADERS: Record<AttendanceColumnId, string> = {
+  "attendance.date": "Date",
+  "attendance.branch": "Organization · Branch",
+  "attendance.in": "In",
+  "attendance.out": "Out",
+  "attendance.hours": "Hours",
+  "attendance.source": "Source",
+  "attendance.notes": "Notes",
+};
+
+function attendanceCell(
+  column: AttendanceColumnId,
+  r: AttendanceDetailRow,
+): ReactNode {
+  switch (column) {
+    case "attendance.date":
+      return (
+        <td key={column} className={`${TD} whitespace-nowrap`}>
+          {r.weekday} {r.businessDate}
+        </td>
+      );
+    case "attendance.branch":
+      return (
+        <td key={column} className={TD}>
+          {r.organization} · {r.branch}
+        </td>
+      );
+    case "attendance.in":
+      return (
+        <td key={column} className={`${TD} whitespace-nowrap`}>
+          {r.clockIn ?? "Missing"}
+        </td>
+      );
+    case "attendance.out":
+      return (
+        <td key={column} className={`${TD} whitespace-nowrap`}>
+          {r.clockOut ?? "Missing"}
+        </td>
+      );
+    case "attendance.hours":
+      return (
+        <td key={column} className={`${TD} ${NUM}`}>
+          {r.workedSeconds === null ? "—" : formatSeconds(r.workedSeconds)}
+        </td>
+      );
+    case "attendance.source":
+      return (
+        <td key={column} className={TD}>
+          {r.sourceLabel}
+        </td>
+      );
+    case "attendance.notes":
+      return (
+        <td key={column} className={TD}>
+          {[
+            HOURS_STATUS_NOTE[r.hoursStatus],
+            r.missingPunches && r.hoursStatus === "counted"
+              ? "Missing punch"
+              : "",
+            r.corrected
+              ? `Audited correction${r.correctionCount > 1 ? "s" : ""} (${r.correctionCount})`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("; ")}
+        </td>
+      );
+  }
+}
+
 export function AttendanceDetailSection({
   report,
+  columns = ATTENDANCE_COLUMN_IDS,
 }: {
   report: CombinedReport;
+  /** Visible columns in print order (already validated by the layout contract). */
+  columns?: readonly AttendanceColumnId[];
 }) {
   const byEmployee = new Map<EmployeeKey, AttendanceDetailRow[]>();
   for (const r of report.attendanceRows) {
@@ -719,60 +804,27 @@ export function AttendanceDetailSection({
               <table className="report-table w-full border-collapse">
                 <thead>
                   <tr className="border-b border-gray-400">
-                    <th className={TH}>Date</th>
-                    <th className={TH}>Organization · Branch</th>
-                    <th className={TH}>In</th>
-                    <th className={TH}>Out</th>
-                    <th className={`${TH} text-right`}>Hours</th>
-                    <th className={TH}>Source</th>
-                    <th className={TH}>Notes</th>
+                    {columns.map((column) => (
+                      <th
+                        key={column}
+                        className={`${TH}${column === "attendance.hours" ? "text-right" : ""}`}
+                      >
+                        {ATTENDANCE_HEADERS[column]}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id}>
-                      <td className={`${TD} whitespace-nowrap`}>
-                        {r.weekday} {r.businessDate}
-                      </td>
-                      <td className={TD}>
-                        {r.organization} · {r.branch}
-                      </td>
-                      <td className={`${TD} whitespace-nowrap`}>
-                        {r.clockIn ?? "Missing"}
-                      </td>
-                      <td className={`${TD} whitespace-nowrap`}>
-                        {r.clockOut ?? "Missing"}
-                      </td>
-                      <td className={`${TD} ${NUM}`}>
-                        {r.workedSeconds === null
-                          ? "—"
-                          : formatSeconds(r.workedSeconds)}
-                      </td>
-                      <td className={TD}>{r.sourceLabel}</td>
-                      <td className={TD}>
-                        {[
-                          HOURS_STATUS_NOTE[r.hoursStatus],
-                          r.missingPunches && r.hoursStatus === "counted"
-                            ? "Missing punch"
-                            : "",
-                          r.corrected
-                            ? `Audited correction${r.correctionCount > 1 ? "s" : ""} (${r.correctionCount})`
-                            : "",
-                        ]
-                          .filter(Boolean)
-                          .join("; ")}
-                      </td>
+                      {columns.map((column) => attendanceCell(column, r))}
                     </tr>
                   ))}
-                  <tr className="report-total-row border-t border-gray-400 font-bold">
-                    <td className={TD} colSpan={4}>
-                      Total counted — {rows.length} shift
-                      {rows.length === 1 ? "" : "s"}
-                      {unresolved > 0 ? ` (${unresolved} not counted)` : ""}
-                    </td>
-                    <td className={`${TD} ${NUM}`}>{formatSeconds(seconds)}</td>
-                    <td className={TD} colSpan={2} />
-                  </tr>
+                  <AttendanceTotalRow
+                    columns={columns}
+                    label={`Total counted — ${rows.length} shift${rows.length === 1 ? "" : "s"}${unresolved > 0 ? ` (${unresolved} not counted)` : ""}`}
+                    hours={formatSeconds(seconds)}
+                  />
                 </tbody>
               </table>
             </div>
@@ -780,6 +832,36 @@ export function AttendanceDetailSection({
         })
       )}
     </section>
+  );
+}
+
+/** Totals row that stays aligned with whichever columns are visible, in any order. */
+function AttendanceTotalRow({
+  columns,
+  label,
+  hours,
+}: {
+  columns: readonly AttendanceColumnId[];
+  label: string;
+  hours: string;
+}) {
+  const at = columns.indexOf("attendance.hours");
+  const before = at < 0 ? columns.length : at;
+  const after = at < 0 ? 0 : columns.length - at - 1;
+  return (
+    <tr className="report-total-row border-t border-gray-400 font-bold">
+      {before > 0 ? (
+        <td className={TD} colSpan={before}>
+          {label}
+        </td>
+      ) : null}
+      {at >= 0 ? <td className={`${TD} ${NUM}`}>{hours}</td> : null}
+      {after > 0 ? (
+        <td className={TD} colSpan={after}>
+          {before === 0 ? label : null}
+        </td>
+      ) : null}
+    </tr>
   );
 }
 

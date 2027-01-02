@@ -1,16 +1,20 @@
-# V2.0.16 Phase 4E - Bar Inventory, Cooler, Bar Recipes (2026-01-01)
+# V2.0.16 Phase 4F - Settings, Team, Auth, Workspace, Print Management (2027-01-02)
 
-Branch feature/v2-0-16-p4e-bar-operations. See docs/STATUS.md.
+Branch feature/v2-0-16-p4f-settings-auth-print. See docs/STATUS.md.
 
-- [x] Columns panel (presets, Apply/Cancel, Save as My Saved View), compact default, action bar, More filters
-- [x] Cooler outside front + inside restyle, no hard-coded temperature, stock-safe placement tests
-- [x] Recipes library restyle (detail already View I)
-- [x] Unit, e2e (all 3 projects), screenshots, perf/bundle
+- [x] Option B sign-in + keypad, PIN enrollment/change, picker marks + bounded recovery
+- [x] Settings grouping, Team Actions menu, Organization marks
+- [x] Print Management (owner-only, per-browser) + Customize print + page setup on all print surfaces
+- [x] Unit, e2e (3 projects), screenshots, bundle; sign-in scroll-shift fixed
 - [ ] Push, PR into feature/v2-0-16-revamp, CI, Preview DEV-only check, conditional merge
 
 ## Current State & Next Step
 
-All code committed locally. Next: push, open PR, wait for CI, verify Preview, merge if conditions hold. Phase 4F not started.
+All code committed locally. Next: push, open PR, wait for CI, verify Preview, merge if conditions hold. Then stop; Phase 5 readiness register is in docs/STATUS.md.
+
+---
+
+# V2.0.16 Phase 4E (merged, PR #382)
 
 ---
 

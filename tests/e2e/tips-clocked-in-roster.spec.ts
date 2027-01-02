@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { teamAction } from "./support/team-actions";
 
 async function signIn(page: Page, passcode: string) {
   await page.goto("/");
@@ -54,9 +55,13 @@ async function linkAttendance(
   memberName: string,
   neonLabel: string,
 ) {
-  await page
-    .getByRole("button", { name: `Link ${memberName}'s attendance record` })
-    .click();
+  await (
+    await teamAction(
+      page,
+      `${memberName}`,
+      `Link ${memberName}'s attendance record`,
+    )
+  ).click();
   await page
     .getByLabel("Attendance-system record")
     .selectOption({ label: neonLabel });
@@ -127,9 +132,9 @@ test("manager pulls the clocked-in team, saves, and the saved split stays frozen
   // attendance record. The guarantee is that this
   // must have zero effect on the already-saved split.
   await goToTab(page, "Team");
-  await page
-    .getByRole("button", { name: "Link Mia Chen's attendance record" })
-    .click();
+  await (
+    await teamAction(page, "Mia Chen", "Link Mia Chen's attendance record")
+  ).click();
   await page.getByRole("button", { name: "Unlink" }).click();
   await expect(
     page.getByText("Their attendance link has been removed."),

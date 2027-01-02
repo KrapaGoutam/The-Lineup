@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import Link from "next/link";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Lock, X } from "lucide-react";
@@ -1774,6 +1775,7 @@ function PeriodLedgerPanel({
       id={printAreaId}
       className={showCombinedStatement ? "hidden" : "hidden print:block"}
     >
+      <ReportPageSetupFor templateId="payroll-statement" />
       <ReportLetterhead
         reportTitle="Payroll Compensation Statement"
         employeeName={personLabel}

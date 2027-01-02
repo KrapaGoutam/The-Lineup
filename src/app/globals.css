@@ -579,3 +579,14 @@ a {
   background-color: #f2efe9;
   color: #1c1915;
 }
+
+/* V2.0.16 Phase 4F: Print Management "Compact" density. Only tightens row and
+   block spacing; type sizes, columns and every required field are unchanged. */
+.report-document[data-density="compact"] :is(td, th) {
+  padding-top: 0.1rem !important;
+  padding-bottom: 0.1rem !important;
+  line-height: 1.2;
+}
+.report-document[data-density="compact"] .report-section > * + * {
+  margin-top: 0.4rem;
+}

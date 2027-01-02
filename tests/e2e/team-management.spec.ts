@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { teamAction } from "./support/team-actions";
 
 async function signIn(page: Page, passcode: string) {
   await page.goto("/");
@@ -57,29 +58,33 @@ test("manager renames, changes designation, resets passcode, and links attendanc
   await goToTeam(page);
 
   // Rename.
-  await page.getByRole("button", { name: "Rename Mia Chen" }).click();
+  await (await teamAction(page, "Mia Chen", "Rename Mia Chen")).click();
   await page
     .getByRole("textbox", { name: "Name", exact: true })
     .fill("Mia Rodriguez");
   await page.getByRole("button", { name: "Save name" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(
-    page.getByRole("button", { name: "Rename Mia Rodriguez" }),
+    page.getByRole("button", { name: "Actions for Mia Rodriguez" }),
   ).toBeVisible();
 
   // Designation change: Staff -> Assistant Manager.
-  await page
-    .getByRole("button", { name: "Set Mia Rodriguez to Assistant Manager" })
-    .click();
+  await (
+    await teamAction(
+      page,
+      "Mia Rodriguez",
+      "Set Mia Rodriguez to Assistant Manager",
+    )
+  ).click();
   await expect(
     page.getByText("Assistant Manager", { exact: true }).first(),
   ).toBeVisible();
 
   // Passcode reset with a known, chosen passcode (deterministic --
   // no need to parse an auto-generated one back out of the DOM).
-  await page
-    .getByRole("button", { name: "Reset Mia Rodriguez's passcode" })
-    .click();
+  await (
+    await teamAction(page, "Mia Rodriguez", "Reset Mia Rodriguez's passcode")
+  ).click();
   await page.getByRole("radio", { name: "Choose one" }).check();
   await page.getByLabel("New 4-digit passcode").fill("5150");
   await page.getByLabel("Reason").fill("e2e passcode reset test");
@@ -91,9 +96,13 @@ test("manager renames, changes designation, resets passcode, and links attendanc
 
   // Attendance identity link, strictly by picking a name from the
   // dropdown -- never typed or inferred.
-  await page
-    .getByRole("button", { name: "Link Mia Rodriguez's attendance record" })
-    .click();
+  await (
+    await teamAction(
+      page,
+      "Mia Rodriguez",
+      "Link Mia Rodriguez's attendance record",
+    )
+  ).click();
   await page
     .getByLabel("Attendance-system record")
     .selectOption({ label: "Anil (Server)" });

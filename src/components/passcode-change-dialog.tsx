@@ -73,7 +73,7 @@ export function PasscodeChangeDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="change-passcode-title"
-        className="w-full max-w-sm shadow-2xl"
+        className="rounded-dialog w-full max-w-sm shadow-2xl"
       >
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
@@ -83,7 +83,7 @@ export function PasscodeChangeDialog({
             <p className="text-muted-foreground mt-1 text-sm">
               {done
                 ? "Your passcode has been changed."
-                : "Requires your current passcode."}
+                : "Your Personal PIN signs you in at every restaurant. Requires your current passcode."}
             </p>
           </div>
           <Button
@@ -152,7 +152,10 @@ export function PasscodeChangeDialog({
                 </p>
               </div>
               {error ? (
-                <p className="text-destructive text-sm" aria-live="polite">
+                <p
+                  className="border-destructive/40 bg-destructive/10 text-destructive rounded-xl border px-3.5 py-3 text-sm"
+                  role="alert"
+                >
                   {error}
                 </p>
               ) : null}

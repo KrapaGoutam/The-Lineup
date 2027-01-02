@@ -1,5 +1,6 @@
 "use client";
 
+import { PrintLayoutProvider } from "@/features/print-management/components/print-layout-provider";
 import {
   FormEvent,
   Suspense,
@@ -2765,7 +2766,10 @@ function RestaurantOperationsAppInner({
       contextsUnavailable={availableContextsFailed}
       onRecovered={onAuthBoundary}
     >
-      {content}
+      {/* V2.0.16 4F: per-browser print layouts, keyed by the verified profile. */}
+      <PrintLayoutProvider profileId={user?.profileId ?? null}>
+        {content}
+      </PrintLayoutProvider>
     </ContextSyncGuard>
   );
 }
