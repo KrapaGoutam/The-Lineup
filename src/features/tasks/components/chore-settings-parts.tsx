@@ -128,6 +128,32 @@ export function movedIds(
   return next;
 }
 
+/**
+ * V2.0.16 E1: edits to a board's chores and people are the template for the NEXT run. The run
+ * in progress keeps counting what it started with (the server enforces this). Shown only while a
+ * run is open, and says what is waiting when something already differs.
+ */
+export function NextRunNote({ board }: { board: ChoreBoardView }) {
+  if (!board.cycle) return null;
+  const p = board.run?.pending;
+  const waiting = p ? p.added + p.retiring + p.changed : 0;
+  return (
+    <p
+      role="note"
+      data-testid="chore-next-run-note"
+      className="border-border bg-surface text-muted-foreground rounded-xl border px-3.5 py-2.5 text-sm"
+    >
+      <strong className="text-foreground">
+        Changes apply from the next run.
+      </strong>{" "}
+      Run {board.cycle.sequence} keeps the chores and people it started with
+      {waiting > 0
+        ? `, so ${waiting} ${waiting === 1 ? "change is" : "changes are"} waiting for the next one.`
+        : "."}
+    </p>
+  );
+}
+
 export function ConfirmDialog({
   title,
   description,

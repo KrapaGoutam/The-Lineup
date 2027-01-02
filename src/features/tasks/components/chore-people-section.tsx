@@ -19,6 +19,7 @@ import {
   Field,
   MoveButtons,
   movedIds,
+  NextRunNote,
   StatusBadge,
   useChoreAction,
 } from "./chore-settings-parts";
@@ -69,6 +70,7 @@ export function ChorePeopleSection({ controller, board, team }: Props) {
 
   return (
     <section aria-label="People and columns" className="space-y-4">
+      <NextRunNote board={board} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
           Each column is a person or a responsibility position on{" "}

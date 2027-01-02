@@ -807,7 +807,15 @@ describe("V2.0.16 E3: correct the open run (demo twin)", () => {
   it("refuses a stale run id", () => {
     const x = withTick();
     expect(
-      refused(x.s, "manager-maya", { ...fix(x, false), cycleId: "old-run" }),
+      refused(x.s, "manager-maya", {
+        type: "runCorrect",
+        boardId: x.boardId,
+        cycleId: "old-run",
+        rowId: x.r.id,
+        columnId: x.c.id,
+        done: false,
+        reason: "stale view",
+      }),
     ).toMatch(/already ended/);
   });
 

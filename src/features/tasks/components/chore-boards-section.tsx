@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Plus, Power, Archive, Pencil } from "lucide-react";
+import { Copy, Plus, Power, Archive, Pencil, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -35,7 +35,20 @@ type Dialogs =
   | { kind: "create" }
   | { kind: "edit"; board: ChoreBoardView }
   | { kind: "duplicate"; board: ChoreBoardView }
-  | { kind: "archive"; board: ChoreBoardView };
+  | { kind: "archive"; board: ChoreBoardView }
+  | { kind: "delete"; board: ChoreBoardView };
+
+/**
+ * V2.0.16 E2: only a board that was never used can be deleted. This is the cheap screen-side
+ * test for offering the button; the server decides (and explains) when the button is pressed.
+ */
+function looksUnused(board: ChoreBoardView): boolean {
+  return (
+    board.cycle?.sequence === 1 &&
+    board.completions.length === 0 &&
+    !board.lastRun
+  );
+}
 
 /** Tasks → Manage → Boards: create, rename, describe, duplicate, switch on/off, archive, reorder. */
 export function ChoreBoardsSection({
@@ -168,6 +181,17 @@ export function ChoreBoardsSection({
                     <Archive aria-hidden="true" />
                     Archive
                   </Button>
+                  {looksUnused(board) ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-testid="chore-board-delete"
+                      onClick={() => setDialog({ kind: "delete", board })}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      Delete
+                    </Button>
+                  ) : null}
                 </div>
               </li>
             );
@@ -221,6 +245,23 @@ export function ChoreBoardsSection({
           controller={controller}
           onCreated={onCreated}
           onClose={close}
+        />
+      ) : null}
+      {dialog?.kind === "delete" ? (
+        <ConfirmDialog
+          title="Delete this board for good?"
+          description={`${dialog.board.name} was never used, so it can be removed completely. This cannot be undone. A record of who deleted it is kept. A board with any checks or finished runs cannot be deleted; archive it instead.`}
+          confirmLabel="Delete board"
+          busy={busy}
+          error={error}
+          onClose={close}
+          onConfirm={() =>
+            void act({
+              type: "boardDelete",
+              boardId: dialog.board.id,
+              reason: null,
+            }).then((ok) => ok && close())
+          }
         />
       ) : null}
       {dialog?.kind === "archive" ? (

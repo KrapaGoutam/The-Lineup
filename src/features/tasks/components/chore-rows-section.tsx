@@ -25,6 +25,7 @@ import {
   Field,
   MoveButtons,
   movedIds,
+  NextRunNote,
   StatusBadge,
   TEXTAREA_CLASS,
   useChoreAction,
@@ -61,6 +62,7 @@ export function ChoreRowsSection({ controller, board }: Props) {
 
   return (
     <section aria-label="Chores and rows" className="space-y-4">
+      <NextRunNote board={board} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
           The chores on <strong>{board.name}</strong>, in the order they appear.
