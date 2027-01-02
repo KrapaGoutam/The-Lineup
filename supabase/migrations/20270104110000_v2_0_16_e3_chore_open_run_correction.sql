@@ -99,6 +99,13 @@ begin
   -- The run row is locked BEFORE anything is judged, so corrections and ticks of one board serialise.
   select * into cy from public.chore_cycles
   where board_id = b.id and status = 'open' for update;
+  -- Re-check the key now that the run is locked: a parallel copy of the same request that was
+  -- queued behind us must answer 'duplicate', not trip over the state we just changed.
+  if p_request_key is not null and exists (
+       select 1 from public.chore_run_corrections k
+       where k.corrected_by = v_actor and k.request_key = p_request_key) then
+    return 'duplicate';
+  end if;
   if not found or cy.id <> p_expected_cycle_id then
     raise exception 'This run has already ended. Reload to see the current run.' using errcode = 'P0001';
   end if;

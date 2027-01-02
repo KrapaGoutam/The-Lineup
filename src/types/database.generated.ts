@@ -1580,6 +1580,90 @@ export type Database = {
           },
         ];
       };
+      chore_cycle_requirements: {
+        Row: {
+          board_id: string;
+          column_id: string;
+          cycle_id: string;
+          is_required: boolean;
+          organization_id: string;
+          requirement_mode: string;
+          row_id: string;
+        };
+        Insert: {
+          board_id: string;
+          column_id: string;
+          cycle_id: string;
+          is_required: boolean;
+          organization_id: string;
+          requirement_mode: string;
+          row_id: string;
+        };
+        Update: {
+          board_id?: string;
+          column_id?: string;
+          cycle_id?: string;
+          is_required?: boolean;
+          organization_id?: string;
+          requirement_mode?: string;
+          row_id?: string;
+        };
+        Relationships: [];
+      };
+      chore_run_corrections: {
+        Row: {
+          before_completed_at: string | null;
+          before_completed_by_name: string | null;
+          board_id: string;
+          column_id: string;
+          corrected_by: string;
+          corrected_by_name: string;
+          created_at: string;
+          cycle_id: string;
+          done_after: boolean;
+          done_before: boolean;
+          id: number;
+          organization_id: string;
+          reason: string;
+          request_key: string | null;
+          row_id: string;
+        };
+        Insert: {
+          before_completed_at?: string | null;
+          before_completed_by_name?: string | null;
+          board_id: string;
+          column_id: string;
+          corrected_by: string;
+          corrected_by_name: string;
+          created_at?: string;
+          cycle_id: string;
+          done_after: boolean;
+          done_before: boolean;
+          id?: never;
+          organization_id: string;
+          reason: string;
+          request_key?: string | null;
+          row_id: string;
+        };
+        Update: {
+          before_completed_at?: string | null;
+          before_completed_by_name?: string | null;
+          board_id?: string;
+          column_id?: string;
+          corrected_by?: string;
+          corrected_by_name?: string;
+          created_at?: string;
+          cycle_id?: string;
+          done_after?: boolean;
+          done_before?: boolean;
+          id?: never;
+          organization_id?: string;
+          reason?: string;
+          request_key?: string | null;
+          row_id?: string;
+        };
+        Relationships: [];
+      };
       chore_cycle_snapshot_cells: {
         Row: {
           board_id: string;
