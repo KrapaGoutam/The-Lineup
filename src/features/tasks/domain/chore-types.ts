@@ -120,6 +120,18 @@ export type ChoreCycleView = {
   openedBySystem: boolean;
 };
 
+/**
+ * V2.0.16 E1: the structure the OPEN run froze when it started. `rows` / `columns` on the board
+ * stay the live template (what the next run will use); this is what the current run is held to.
+ * Chores / people retired since the run began stay here (always live-marked) with `retiring`.
+ */
+export type ChoreRunStructure = {
+  rows: (ChoreRowView & { retiring: boolean })[];
+  columns: (ChoreColumnView & { retiring: boolean })[];
+  /** What changed in the template since the run began (drives the "next run" notice). */
+  pending: { added: number; retiring: number; changed: number };
+};
+
 export type ChoreBoardView = {
   id: string;
   organizationId: string;
@@ -141,6 +153,8 @@ export type ChoreBoardView = {
   lastRun?: ChoreRunSummary | null;
   columns: ChoreColumnView[];
   rows: ChoreRowView[];
+  /** E1: present while a run is open; the counting rules read it instead of `rows` / `columns`. */
+  run?: ChoreRunStructure;
   completions: ChoreCompletionView[];
   /** Managers only; empty for staff. */
   assignments: ChoreAssignmentView[];

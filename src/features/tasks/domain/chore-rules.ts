@@ -23,11 +23,11 @@ export function isBoardLive(board: ChoreBoardView): boolean {
 }
 
 export function liveColumns(board: ChoreBoardView): ChoreColumnView[] {
-  return board.columns.filter(isLiveColumn);
+  return (board.run ?? board).columns.filter(isLiveColumn);
 }
 
 export function liveRows(board: ChoreBoardView): ChoreRowView[] {
-  return board.rows.filter(isLiveRow);
+  return (board.run ?? board).rows.filter(isLiveRow);
 }
 
 /** Does this chore apply to this column at all? */

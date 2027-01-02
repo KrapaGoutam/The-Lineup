@@ -718,3 +718,117 @@ describe("tick hints and views", () => {
     expect(createDemoChoreState(NOW, "org", [])).toEqual(emptyChoreState());
   });
 });
+
+describe("V2.0.16 E2: delete an unused board (demo twin)", () => {
+  it("deletes a board nobody used, for managers only", () => {
+    const { s, boardId } = seeded();
+    expect(
+      refused(s, "ann", { type: "boardDelete", boardId, reason: null }),
+    ).toMatch(/Only an owner, manager/);
+    const after = run(s, "manager-maya", {
+      type: "boardDelete",
+      boardId,
+      reason: "mistake",
+    });
+    expect(after.boards).toHaveLength(0);
+  });
+
+  it("refuses once a cell was recorded (archive instead)", () => {
+    const { boardId } = seeded();
+    let s = seeded().s;
+    s = run(s, "manager-maya", row(boardId, "Lassi"));
+    const r = board(s).rows[0]!;
+    const c = board(s).columns[0]!;
+    s = run(s, "ann", {
+      type: "cellSet",
+      boardId,
+      rowId: r.id,
+      columnId: c.id,
+      done: true,
+    });
+    expect(
+      refused(s, "manager-maya", {
+        type: "boardDelete",
+        boardId,
+        reason: null,
+      }),
+    ).toMatch(/Archive it instead/);
+    expect(board(s).completions).toHaveLength(1);
+  });
+});
+
+describe("V2.0.16 E3: correct the open run (demo twin)", () => {
+  function withTick() {
+    const { boardId } = seeded();
+    let s = seeded().s;
+    s = run(s, "manager-maya", row(boardId, "Lassi"));
+    const r = board(s).rows[0]!;
+    const c = board(s).columns[0]!;
+    s = run(s, "ann", {
+      type: "cellSet",
+      boardId,
+      rowId: r.id,
+      columnId: c.id,
+      done: true,
+    });
+    return { s, boardId, r, c };
+  }
+  const fix = (
+    x: ReturnType<typeof withTick>,
+    done: boolean,
+    reason = "Ann ticked the wrong cell",
+  ): ChoreCommand => ({
+    type: "runCorrect",
+    boardId: x.boardId,
+    cycleId: board(x.s).cycle!.id,
+    rowId: x.r.id,
+    columnId: x.c.id,
+    done,
+    reason,
+  });
+
+  it("a manager undoes a check with a reason; staff cannot", () => {
+    const x = withTick();
+    expect(refused(x.s, "ann", fix(x, false))).toMatch(
+      /Only an owner, manager/,
+    );
+    const after = run(x.s, "manager-maya", fix(x, false));
+    expect(board(after).completions).toHaveLength(0);
+  });
+
+  it("requires a reason and refuses a cell already in that state", () => {
+    const x = withTick();
+    expect(refused(x.s, "manager-maya", fix(x, false, "no"))).toMatch(/reason/);
+    expect(refused(x.s, "manager-maya", fix(x, true))).toMatch(
+      /already done\. Nothing to correct/,
+    );
+  });
+
+  it("refuses a stale run id", () => {
+    const x = withTick();
+    expect(
+      refused(x.s, "manager-maya", { ...fix(x, false), cycleId: "old-run" }),
+    ).toMatch(/already ended/);
+  });
+
+  it("records a correction as the manager, never as the assigned person", () => {
+    const { boardId } = seeded();
+    let s = seeded().s;
+    s = run(s, "manager-maya", row(boardId, "Lassi"));
+    const r = board(s).rows[0]!;
+    const c = board(s).columns[1]!;
+    s = run(s, "manager-maya", {
+      type: "runCorrect",
+      boardId,
+      cycleId: board(s).cycle!.id,
+      rowId: r.id,
+      columnId: c.id,
+      done: true,
+      reason: "Bea finished it",
+    });
+    expect(board(s).completions[0]).toMatchObject({
+      completedBy: "manager-maya",
+      enteredAs: "manager_correction",
+    });
+  });
+});

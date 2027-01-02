@@ -8249,6 +8249,23 @@ export type Database = {
         };
         Returns: Json;
       };
+      chore_board_delete_check: { Args: { p_board_id: string }; Returns: Json };
+      chore_board_delete_unused: {
+        Args: { p_board_id: string; p_reason?: string };
+        Returns: string;
+      };
+      chore_run_correct: {
+        Args: {
+          p_board_id: string;
+          p_column_id: string;
+          p_done: boolean;
+          p_expected_cycle_id: string;
+          p_reason: string;
+          p_request_key?: string;
+          p_row_id: string;
+        };
+        Returns: string;
+      };
       chore_cycle_correct: {
         Args: {
           p_column_id: string;

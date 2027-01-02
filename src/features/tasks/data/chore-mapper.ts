@@ -1,4 +1,5 @@
 import type {
+  ChoreRunStructure,
   ChoreCorrectionView,
   ChoreRunDetail,
   ChoreRunSummary,
@@ -80,6 +81,18 @@ export type ChoreAssignmentRow = {
   ended_at: string | null;
 };
 
+/** E1: one frozen cell of the open run (chore x person). */
+export type ChoreRequirementRow = {
+  cycle_id: string;
+  board_id: string;
+  row_id: string;
+  column_id: string;
+  is_required: boolean;
+  requirement_mode: string;
+};
+export const CHORE_REQUIREMENT_COLUMNS =
+  "cycle_id, board_id, row_id, column_id, is_required, requirement_mode";
+
 export const CHORE_BOARD_COLUMNS =
   "id, organization_id, location_id, name, description, is_active, archived_at, sort_order, staff_access, manager_override, default_requirement_mode, recurrence_intent, reset_intent, version";
 export const CHORE_CYCLE_COLUMNS =
@@ -146,7 +159,114 @@ export type ChoreRows = {
   rowColumns: readonly ChoreRowColumnRow[];
   completions: readonly ChoreCompletionRow[];
   assignments: readonly ChoreAssignmentRow[];
+  /** E1: frozen cells of the OPEN runs, and the rows / columns they name that are archived now. */
+  requirements?: readonly ChoreRequirementRow[];
+  retiredRows?: readonly ChoreRowRow[];
+  retiredColumns?: readonly ChoreColumnRow[];
 };
+
+function toColumnView(c: ChoreColumnRow): ChoreColumnView {
+  return {
+    id: c.id,
+    label: c.label,
+    profileId: c.profile_id,
+    sortOrder: c.sort_order,
+    isActive: c.is_active,
+    archived: c.archived_at !== null,
+  };
+}
+
+/**
+ * E1: the structure an open run froze. A chore / person is in it only if the run's requirement
+ * set names it; it keeps counting (marked live) even if it was archived or turned off since, and
+ * `retiring` says so. The pending summary compares the run with the live template.
+ */
+function buildRunStructure(
+  reqs: readonly ChoreRequirementRow[],
+  liveRows: readonly ChoreRowView[],
+  liveColumns: readonly ChoreColumnView[],
+  retiredRows: ReadonlyMap<string, ChoreRowRow>,
+  retiredColumns: ReadonlyMap<string, ChoreColumnRow>,
+): ChoreRunStructure {
+  const byRow = new Map<string, ChoreRequirementRow[]>();
+  const colIds = new Set<string>();
+  for (const q of reqs) {
+    const list = byRow.get(q.row_id);
+    if (list) list.push(q);
+    else byRow.set(q.row_id, [q]);
+    colIds.add(q.column_id);
+  }
+  const liveRowById = new Map(liveRows.map((r) => [r.id, r]));
+  const liveColById = new Map(liveColumns.map((c) => [c.id, c]));
+  const rows: ChoreRunStructure["rows"] = [];
+  let changed = 0;
+  for (const [rowId, cells] of byRow) {
+    const live = liveRowById.get(rowId);
+    const old = retiredRows.get(rowId);
+    const base: ChoreRowView | null = live
+      ? live
+      : old
+        ? {
+            id: old.id,
+            title: old.title,
+            instructions: old.instructions,
+            isRequired: old.is_required,
+            mode: oneOf(MODES, old.requirement_mode, "all_columns"),
+            selectedColumnIds: [],
+            sortOrder: old.sort_order,
+            isActive: old.is_active,
+            archived: old.archived_at !== null,
+          }
+        : null;
+    if (!base) continue;
+    const mode = oneOf(MODES, cells[0].requirement_mode, "all_columns");
+    const isRequired = cells[0].is_required;
+    const retiring = !live || !isLiveRowView(live);
+    if (live && (live.mode !== mode || live.isRequired !== isRequired))
+      changed += 1;
+    rows.push({
+      ...base,
+      isRequired,
+      mode,
+      selectedColumnIds:
+        mode === "selected_columns" ? cells.map((c) => c.column_id) : [],
+      isActive: true,
+      archived: false,
+      retiring,
+    });
+  }
+  const columns: ChoreRunStructure["columns"] = [];
+  for (const colId of colIds) {
+    const live = liveColById.get(colId);
+    const old = retiredColumns.get(colId);
+    const base = live ?? (old ? toColumnView(old) : null);
+    if (!base) continue;
+    columns.push({
+      ...base,
+      isActive: true,
+      archived: false,
+      retiring: !live || !(live.isActive && !live.archived),
+    });
+  }
+  const runRowIds = new Set(rows.map((r) => r.id));
+  const runColIds = new Set(columns.map((c) => c.id));
+  const added =
+    liveRows.filter((r) => isLiveRowView(r) && !runRowIds.has(r.id)).length +
+    liveColumns.filter((c) => c.isActive && !c.archived && !runColIds.has(c.id))
+      .length;
+  const retiringCount =
+    rows.filter((r) => r.retiring).length +
+    columns.filter((c) => c.retiring).length;
+  return {
+    rows,
+    columns,
+    pending: { added, retiring: retiringCount, changed },
+  };
+}
+
+function isLiveRowView(r: ChoreRowView): boolean {
+  return r.isActive && !r.archived;
+}
 
 /** Pure: the database rows of one location -> the board views. Unknown enum text degrades to a safe default. */
 export function mapChoreBoards(input: ChoreRows): ChoreBoardView[] {
@@ -164,6 +284,11 @@ export function mapChoreBoards(input: ChoreRows): ChoreBoardView[] {
   const rows = group(input.rows);
   const completions = group(input.completions);
   const assignments = group(input.assignments);
+  const reqsByBoard = group(input.requirements ?? []);
+  const retiredRows = new Map((input.retiredRows ?? []).map((r) => [r.id, r]));
+  const retiredColumns = new Map(
+    (input.retiredColumns ?? []).map((c) => [c.id, c]),
+  );
   const selected = new Map<string, string[]>();
   for (const rc of input.rowColumns) {
     const list = selected.get(rc.row_id);
@@ -173,14 +298,7 @@ export function mapChoreBoards(input: ChoreRows): ChoreBoardView[] {
 
   return input.boards.map((b): ChoreBoardView => {
     const mappedColumns: ChoreColumnView[] = (columns.get(b.id) ?? []).map(
-      (c) => ({
-        id: c.id,
-        label: c.label,
-        profileId: c.profile_id,
-        sortOrder: c.sort_order,
-        isActive: c.is_active,
-        archived: c.archived_at !== null,
-      }),
+      toColumnView,
     );
     const mappedRows: ChoreRowView[] = (rows.get(b.id) ?? []).map((r) => ({
       id: r.id,
@@ -231,6 +349,19 @@ export function mapChoreBoards(input: ChoreRows): ChoreBoardView[] {
       rows: mappedRows,
       completions: mappedCompletions,
       assignments: mappedAssignments,
+      ...(cycles.has(b.id) && (reqsByBoard.get(b.id)?.length ?? 0) > 0
+        ? {
+            run: buildRunStructure(
+              (reqsByBoard.get(b.id) ?? []).filter(
+                (q) => q.cycle_id === cycles.get(b.id)?.id,
+              ),
+              mappedRows,
+              mappedColumns,
+              retiredRows,
+              retiredColumns,
+            ),
+          }
+        : {}),
     };
   });
 }

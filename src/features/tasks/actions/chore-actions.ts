@@ -40,7 +40,8 @@ export type ChoreActionResult =
       /**
        * `cellSet`: "checked", "unchecked", "unchanged" or "checked_closed" (the tick
        * finished an auto-reset run). `cycleClose`: "closed" or "already_closed".
-       * `cycleStart`: "started" or "already_open". `cycleCorrect`: "corrected" or "unchanged".
+       * `cycleStart`: "started" or "already_open". `cycleCorrect`: "corrected" or "unchanged". `boardDelete`: "deleted". `runCorrect`:
+       * "corrected", "corrected_closed" (the fix finished an auto-reset run) or "duplicate".
        */
       outcome?: string;
     }
@@ -294,6 +295,29 @@ async function runCommand(
         p_column_id: command.columnId,
         p_done: command.done,
         p_reason: command.reason,
+      });
+      if (error) return error.message;
+      out.outcome = typeof data === "string" ? data : undefined;
+      return null;
+    }
+    case "boardDelete": {
+      const { data, error } = await supabase.rpc("chore_board_delete_unused", {
+        p_board_id: command.boardId,
+        p_reason: command.reason ?? undefined,
+      });
+      if (error) return error.message;
+      out.outcome = typeof data === "string" ? data : undefined;
+      return null;
+    }
+    case "runCorrect": {
+      const { data, error } = await supabase.rpc("chore_run_correct", {
+        p_board_id: command.boardId,
+        p_expected_cycle_id: command.cycleId,
+        p_row_id: command.rowId,
+        p_column_id: command.columnId,
+        p_done: command.done,
+        p_reason: command.reason,
+        p_request_key: command.requestKey ?? undefined,
       });
       if (error) return error.message;
       out.outcome = typeof data === "string" ? data : undefined;

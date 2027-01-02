@@ -139,6 +139,97 @@ describe("mapChoreBoards", () => {
     });
   });
 
+  describe("E1: the open run keeps what it froze", () => {
+    const frozen = [
+      {
+        cycle_id: "c1",
+        board_id: "b1",
+        row_id: "r1",
+        column_id: "x1",
+        is_required: true,
+        requirement_mode: "all_columns",
+      },
+      {
+        cycle_id: "c1",
+        board_id: "b1",
+        row_id: "r1",
+        column_id: "x2",
+        is_required: true,
+        requirement_mode: "all_columns",
+      },
+    ];
+
+    it("counts the frozen cells, not the live template", () => {
+      // The live template has a second chore (r2) the run did not freeze.
+      const [b] = mapChoreBoards({ ...base, requirements: frozen });
+      expect(b!.run!.rows.map((r) => r.id)).toEqual(["r1"]);
+      expect(boardProgress(b!)).toMatchObject({ required: 2, completed: 1 });
+      expect(b!.run!.pending).toEqual({ added: 1, retiring: 0, changed: 0 });
+      // The editor still sees the whole live template.
+      expect(b!.rows.map((r) => r.id)).toEqual(["r1", "r2"]);
+    });
+
+    it("keeps an archived chore in the run and flags it as retiring", () => {
+      const archived = {
+        ...base.rows[0]!,
+        archived_at: "2026-11-20T10:00:00Z",
+      };
+      const [b] = mapChoreBoards({
+        ...base,
+        rows: [base.rows[1]!],
+        requirements: frozen,
+        retiredRows: [archived],
+      });
+      expect(b!.run!.rows).toHaveLength(1);
+      expect(b!.run!.rows[0]).toMatchObject({
+        id: "r1",
+        retiring: true,
+        archived: false,
+        isActive: true,
+      });
+      // Removing a chore never shrinks or completes the run by itself.
+      expect(boardProgress(b!)).toMatchObject({ required: 2, completed: 1 });
+      expect(b!.run!.pending.retiring).toBe(1);
+    });
+
+    it("keeps a retired person in the run", () => {
+      const retired = {
+        ...base.columns[1]!,
+        archived_at: "2026-11-20T10:00:00Z",
+      };
+      const [b] = mapChoreBoards({
+        ...base,
+        columns: [base.columns[0]!],
+        requirements: frozen,
+        retiredColumns: [retired],
+      });
+      expect(b!.run!.columns.map((c) => [c.id, c.retiring])).toEqual([
+        ["x1", false],
+        ["x2", true],
+      ]);
+      expect(boardProgress(b!)).toMatchObject({ required: 2 });
+    });
+
+    it("reports a changed rule as pending for the next run", () => {
+      const rows = [
+        { ...base.rows[0]!, requirement_mode: "any_one" },
+        base.rows[1]!,
+      ];
+      const [b] = mapChoreBoards({ ...base, rows, requirements: frozen });
+      expect(b!.run!.rows[0]!.mode).toBe("all_columns");
+      expect(b!.run!.pending.changed).toBe(1);
+    });
+
+    it("does not build a run when the board has no frozen cells or no open run", () => {
+      expect(
+        mapChoreBoards({ ...base, requirements: [] })[0]!.run,
+      ).toBeUndefined();
+      expect(
+        mapChoreBoards({ ...base, cycles: [], requirements: frozen })[0]!.run,
+      ).toBeUndefined();
+    });
+  });
+
   it("returns a board with no cycle when none is open", () => {
     const [b] = mapChoreBoards({ ...base, cycles: [] });
     expect(b!.cycle).toBeNull();

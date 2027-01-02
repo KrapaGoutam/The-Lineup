@@ -100,6 +100,28 @@ export const choreCommandSchema = z.discriminatedUnion("type", [
       .min(3, "Give a reason for the correction (at least 3 characters).")
       .max(300),
   }),
+  // V2.0.16 E2: permanently delete a board that was never used (the server decides).
+  z.object({
+    type: z.literal("boardDelete"),
+    boardId: id,
+    reason: z.string().trim().max(300).nullable(),
+  }),
+  // V2.0.16 E3: a manager corrects a cell of the OPEN run, with a reason. The key makes a
+  // double submit a no-op.
+  z.object({
+    type: z.literal("runCorrect"),
+    boardId: id,
+    cycleId: id,
+    rowId: id,
+    columnId: id,
+    done: z.boolean(),
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Give a reason for the correction (at least 3 characters).")
+      .max(300),
+    requestKey: z.uuid().nullish(),
+  }),
   /** Demo only: the on-load sweep (real mode runs it inside the snapshot read). */
   z.object({ type: z.literal("cyclesSweep") }),
 ]);
