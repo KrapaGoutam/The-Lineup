@@ -116,8 +116,9 @@ export function ColumnsPanel({
               "rounded-t-dialog fixed inset-x-0 bottom-0 max-h-[88dvh]",
               // Tablet: right drawer.
               "md:rounded-l-dialog md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[26rem] md:rounded-tr-none",
-              // Desktop: popover under the button.
-              "lg:rounded-panel lg:absolute lg:inset-auto lg:top-full lg:right-0 lg:mt-2 lg:max-h-[min(38rem,75vh)] lg:w-[32rem]",
+              // Desktop: popover under the button, opening rightwards from its left edge (the button sits
+              // at the left of the toolbar, so a right-anchored 32rem panel ran off the screen).
+              "lg:rounded-panel lg:absolute lg:inset-auto lg:top-full lg:left-0 lg:mt-2 lg:max-h-[min(38rem,75vh)] lg:w-[32rem] lg:max-w-[calc(100vw-2rem)]",
             )}
           >
             <div className="border-border flex items-start justify-between gap-3 border-b px-4 py-3">

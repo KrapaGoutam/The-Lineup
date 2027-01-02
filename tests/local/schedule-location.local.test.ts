@@ -301,6 +301,10 @@ it("Stale workspace expectation returns contextStale: true", async () => {
   }
 });
 
+// publishScheduleAction publishes the draft of the CURRENT calendar year, so this fixture
+// date must follow the clock (a hard-coded 2026 date broke on 2027-01-01).
+const PUBLISH_YEAR_DATE = `${new Date().getFullYear()}-11-10`;
+
 it("Overall Manager can manage schedules at Loc A and Loc B", async () => {
   // Overall manager at Loc A
   const expectedContextA = bind(fx.overallManager, fx.a, "manager");
@@ -311,8 +315,8 @@ it("Overall Manager can manage schedules at Loc A and Loc B", async () => {
     shifts: [
       {
         employeeId: fx.staffA.id,
-        serviceDate: "2026-11-10",
-        endDate: "2026-11-10",
+        serviceDate: PUBLISH_YEAR_DATE,
+        endDate: PUBLISH_YEAR_DATE,
         shiftKind: "morning",
         startLocal: "09:00",
         endLocal: "15:00",
@@ -331,8 +335,8 @@ it("Overall Manager can manage schedules at Loc A and Loc B", async () => {
     shifts: [
       {
         employeeId: fx.staffB.id,
-        serviceDate: "2026-11-10",
-        endDate: "2026-11-10",
+        serviceDate: PUBLISH_YEAR_DATE,
+        endDate: PUBLISH_YEAR_DATE,
         shiftKind: "morning",
         startLocal: "09:00",
         endLocal: "15:00",

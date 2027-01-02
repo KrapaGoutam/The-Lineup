@@ -349,6 +349,13 @@ test("the column chooser hides a column (desktop/tablet)", async ({ page }) => {
     table.getByRole("columnheader", { name: /^Vendor/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Columns" }).click();
+  // The panel must sit fully on screen (a right-anchored popover once ran off the left edge).
+  const box = await page
+    .getByRole("dialog", { name: "Choose columns" })
+    .boundingBox();
+  const vw = page.viewportSize()!.width;
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(vw + 1);
   await page
     .getByRole("dialog", { name: "Choose columns" })
     .getByRole("checkbox", { name: "Vendor", exact: true })

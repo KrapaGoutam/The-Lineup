@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(50);
+select plan(52);
 
 -- V2.0.16 FINANCE-01. Cast: Mo = general manager (org-wide), Lea = location manager at A1 only,
 -- Sam = server, Otto = owner of another organization. P1 (A1), P2 (A2), P3 (organization-wide).
@@ -126,6 +126,14 @@ select ok(pg_temp.msg($$select public.payroll_payment_edit_draft(9301, 2000, '20
 select ok(pg_temp.msg($$select public.payroll_payment_delete_draft(9301)$$) like '%simulated audit failure%', 'delete fails when its audit row fails');
 select ok(pg_temp.msg($$select public.payroll_period_lock(9201)$$) like '%simulated audit failure%', 'lock fails when its audit row fails');
 select ok(pg_temp.msg($$select public.payroll_adjustment_record(9201, 100, 'should not persist')$$) like '%simulated audit failure%', 'adjust fails when its audit row fails');
+-- unlock: a locked period must stay locked (with its lock owner) when the unlock audit row fails
+reset role;
+update public.payroll_periods set status='locked', locked_at=now(), locked_by='00000000-0000-4000-8000-000000102001' where id=9201;
+select pg_temp.act('00000000-0000-4000-8000-000000102001');
+select ok(pg_temp.msg($$select public.payroll_period_unlock(9201, 'Hours were wrong')$$) like '%simulated audit failure%', 'unlock fails when its audit row fails');
+reset role;
+select is((select status || ':' || (locked_by is not null) from public.payroll_periods where id=9201), 'locked:true', 'nothing changed: the period is still locked after the failed unlock');
+update public.payroll_periods set status='draft', locked_at=null, locked_by=null where id=9201;
 reset role;
 select is((select status || ':' || amount_cents from public.payroll_payments where id=9301), 'draft:1000', 'nothing changed: the payment is still the untouched draft');
 select is(((select count(*) from public.payroll_payments where payroll_period_id=9201) || ':' || (select status from public.payroll_periods where id=9201) || ':' || (select count(*) from public.payroll_adjustments where payroll_period_id=9201)), '1:draft:1', 'no new payment, period still unlocked, no new adjustment (each write was rolled back with its audit)');

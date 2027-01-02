@@ -189,6 +189,9 @@ export function PrintManagementPage({ onBack }: { onBack: () => void }) {
             {templateId === "reporting-center" ? (
               <div
                 data-testid="pm-preview"
+                role="region"
+                aria-label="Report preview"
+                tabIndex={0}
                 className="bg-inset max-h-[70vh] overflow-auto rounded-xl p-3"
               >
                 <p className="text-muted-foreground pb-2 text-xs">
