@@ -32,7 +32,9 @@ import {
   CHORE_CYCLE_COLUMNS,
   CHORE_ROW_COLUMNS,
   CHORE_ROW_COLUMN_COLUMNS,
+  CHORE_REQUIREMENT_COLUMNS,
   mapChoreBoards,
+  type ChoreRequirementRow,
   type ChoreAssignmentRow,
   type ChoreBoardRow,
   type ChoreColumnRow,
@@ -179,7 +181,59 @@ export async function getChoreSnapshot(
         );
   if (!completions) return null;
 
+  // E1: what each OPEN run froze, plus the chores / people it still names that were archived
+  // after it began (they keep counting for that run and are not in the live reads above).
+  const requirements =
+    cycleIds.length === 0
+      ? []
+      : await readAll<ChoreRequirementRow>((from, to) =>
+          supabase
+            .from("chore_cycle_requirements")
+            .select(CHORE_REQUIREMENT_COLUMNS)
+            .in("cycle_id", cycleIds)
+            .range(from, to)
+            .overrideTypes<ChoreRequirementRow[], { merge: false }>(),
+        );
+  // Forward compatibility: against a database that has not had the E1 migration yet this read
+  // fails; show the live structure (the previous behaviour) rather than no boards at all.
+  const frozen = requirements ?? [];
+  const knownRows = new Set(rows.map((r) => r.id));
+  const knownColumns = new Set(columns.map((c) => c.id));
+  const missingRowIds = [
+    ...new Set(frozen.map((q) => q.row_id).filter((id) => !knownRows.has(id))),
+  ];
+  const missingColumnIds = [
+    ...new Set(
+      frozen.map((q) => q.column_id).filter((id) => !knownColumns.has(id)),
+    ),
+  ];
+  const [retiredRows, retiredColumns] = await Promise.all([
+    missingRowIds.length === 0
+      ? Promise.resolve([] as ChoreRowRow[])
+      : readAll<ChoreRowRow>((from, to) =>
+          supabase
+            .from("chore_rows")
+            .select(CHORE_ROW_COLUMNS)
+            .in("id", missingRowIds)
+            .range(from, to)
+            .overrideTypes<ChoreRowRow[], { merge: false }>(),
+        ),
+    missingColumnIds.length === 0
+      ? Promise.resolve([] as ChoreColumnRow[])
+      : readAll<ChoreColumnRow>((from, to) =>
+          supabase
+            .from("chore_columns")
+            .select(CHORE_COLUMN_COLUMNS)
+            .in("id", missingColumnIds)
+            .range(from, to)
+            .overrideTypes<ChoreColumnRow[], { merge: false }>(),
+        ),
+  ]);
+
   const mapped = mapChoreBoards({
+    requirements: frozen,
+    retiredRows: retiredRows ?? [],
+    retiredColumns: retiredColumns ?? [],
     boards,
     cycles,
     columns,

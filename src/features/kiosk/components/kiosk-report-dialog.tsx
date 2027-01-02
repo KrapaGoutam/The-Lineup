@@ -306,10 +306,20 @@ export function KioskReportDialog({
                 <thead>
                   <tr className="border-b border-white/10 text-xs font-semibold tracking-wider text-[#aaa7a1] uppercase print:border-gray-300">
                     <th className="px-3 py-2.5">Date</th>
-                    <th className="px-3 py-2.5">Status</th>
+                    <th
+                      data-pcol="kiosk-timesheet.status"
+                      className="px-3 py-2.5"
+                    >
+                      Status
+                    </th>
                     <th className="px-3 py-2.5">Clock In</th>
                     <th className="px-3 py-2.5">Clock Out</th>
-                    <th className="px-3 py-2.5">Break</th>
+                    <th
+                      data-pcol="kiosk-timesheet.break"
+                      className="px-3 py-2.5"
+                    >
+                      Break
+                    </th>
                     <th className="px-3 py-2.5 text-right">Worked</th>
                   </tr>
                 </thead>
@@ -319,7 +329,10 @@ export function KioskReportDialog({
                       <td className="px-3 py-2.5 font-sans font-medium text-[#f6f3ed] print:text-gray-900">
                         {formatDate(row.serviceDate)}
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td
+                        data-pcol="kiosk-timesheet.status"
+                        className="px-3 py-2.5"
+                      >
                         <Badge
                           tone={
                             row.status === "active"
@@ -339,7 +352,10 @@ export function KioskReportDialog({
                       <td className="px-3 py-2.5 text-[#aaa7a1] print:text-gray-700">
                         {formatTime(row.clockOutAt, context.timeZone)}
                       </td>
-                      <td className="px-3 py-2.5 text-[#aaa7a1] print:text-gray-700">
+                      <td
+                        data-pcol="kiosk-timesheet.break"
+                        className="px-3 py-2.5 text-[#aaa7a1] print:text-gray-700"
+                      >
                         {formatDuration(row.totalBreakSeconds)}
                       </td>
                       <td className="px-3 py-2.5 text-right font-bold text-[#f2a65a] print:text-gray-900">

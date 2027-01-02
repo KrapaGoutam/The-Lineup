@@ -154,4 +154,27 @@ describe("ColumnsPanel", () => {
     await user.click(screen.getByRole("button", { name: "Columns" }));
     expect(screen.getByRole("checkbox", { name: "Vendor" })).toBeChecked();
   });
+
+  it("moves focus into the panel on open and back to Columns on close", async () => {
+    render(<Harness />);
+    const { user, panel } = await open();
+    expect(panel.contains(document.activeElement)).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Columns" })).toHaveFocus();
+  });
+
+  it("keeps Tab inside the panel when it is a modal sheet (below lg)", async () => {
+    render(<Harness />);
+    const { user, panel } = await open();
+    const focusables = panel.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), input:not([disabled]), select:not([disabled])",
+    );
+    const last = focusables[focusables.length - 1];
+    last.focus();
+    await user.tab();
+    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(focusables[0]);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+  });
 });

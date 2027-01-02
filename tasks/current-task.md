@@ -1,3 +1,18 @@
+# V2.0.16 Phase 5 - Pass 1 (2027-01-02)
+
+Branch feature/v2-0-16-phase-5 (local). See docs/features/v2-0-16-phase-5-decision-package.md.
+
+- [x] Columns panel focus, floor Turn per browser+location, expired-session picker, optional print columns, Board editor panels
+- [x] Decision package written (D1, F1, FIN, E1, E2, E3)
+- [x] Owner approval of the package; Pass 2 implemented and integrated local acceptance complete
+- [ ] Push, ONE PR into feature/v2-0-16-revamp, CI on the exact head, Preview DEV-only check, conditional merge (never development/main)
+
+## Current State & Next Step
+
+Pass 2: D1, F1, FIN, E1, E2, E3 implemented and committed locally on feature/v2-0-16-phase-5 (nothing pushed). Migrations 20270103090000, 20270103100000, 20270104090000, 20270104100000, 20270104110000; local ledger 115; full pgTAP 108 files / 4,810 assertions PASS. Real-session suites pass (payroll-atomic 5, chore-wheel-v2-016-e 6, floor-data-ops, chore 013/013-c). Docs: docs/features/v2-0-16-phase-5-pass-2-migrations.md. REMAINING: remaining local real-DB checks (inventory/cooler, recipes, kiosk auto-clock-out spec, session recovery), ONE integrated acceptance cycle (format/lint/tsc, clean build, Playwright desktop/tablet/mobile + WebKit, a11y, perf vs V2.0.15), workflow/preview safety inspection, push, ONE PR into feature/v2-0-16-revamp, CI, conditional merge, then the 11-point report. Do not start Pass 3 / hosted / activation.
+
+---
+
 # V2.0.16 Phase 4F - Settings, Team, Auth, Workspace, Print Management (2027-01-02)
 
 Branch feature/v2-0-16-p4f-settings-auth-print. See docs/STATUS.md.

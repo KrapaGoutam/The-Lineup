@@ -1580,6 +1580,90 @@ export type Database = {
           },
         ];
       };
+      chore_cycle_requirements: {
+        Row: {
+          board_id: string;
+          column_id: string;
+          cycle_id: string;
+          is_required: boolean;
+          organization_id: string;
+          requirement_mode: string;
+          row_id: string;
+        };
+        Insert: {
+          board_id: string;
+          column_id: string;
+          cycle_id: string;
+          is_required: boolean;
+          organization_id: string;
+          requirement_mode: string;
+          row_id: string;
+        };
+        Update: {
+          board_id?: string;
+          column_id?: string;
+          cycle_id?: string;
+          is_required?: boolean;
+          organization_id?: string;
+          requirement_mode?: string;
+          row_id?: string;
+        };
+        Relationships: [];
+      };
+      chore_run_corrections: {
+        Row: {
+          before_completed_at: string | null;
+          before_completed_by_name: string | null;
+          board_id: string;
+          column_id: string;
+          corrected_by: string;
+          corrected_by_name: string;
+          created_at: string;
+          cycle_id: string;
+          done_after: boolean;
+          done_before: boolean;
+          id: number;
+          organization_id: string;
+          reason: string;
+          request_key: string | null;
+          row_id: string;
+        };
+        Insert: {
+          before_completed_at?: string | null;
+          before_completed_by_name?: string | null;
+          board_id: string;
+          column_id: string;
+          corrected_by: string;
+          corrected_by_name: string;
+          created_at?: string;
+          cycle_id: string;
+          done_after: boolean;
+          done_before: boolean;
+          id?: never;
+          organization_id: string;
+          reason: string;
+          request_key?: string | null;
+          row_id: string;
+        };
+        Update: {
+          before_completed_at?: string | null;
+          before_completed_by_name?: string | null;
+          board_id?: string;
+          column_id?: string;
+          corrected_by?: string;
+          corrected_by_name?: string;
+          created_at?: string;
+          cycle_id?: string;
+          done_after?: boolean;
+          done_before?: boolean;
+          id?: never;
+          organization_id?: string;
+          reason?: string;
+          request_key?: string | null;
+          row_id?: string;
+        };
+        Relationships: [];
+      };
       chore_cycle_snapshot_cells: {
         Row: {
           board_id: string;
@@ -8249,6 +8333,23 @@ export type Database = {
         };
         Returns: Json;
       };
+      chore_board_delete_check: { Args: { p_board_id: string }; Returns: Json };
+      chore_board_delete_unused: {
+        Args: { p_board_id: string; p_reason?: string };
+        Returns: string;
+      };
+      chore_run_correct: {
+        Args: {
+          p_board_id: string;
+          p_column_id: string;
+          p_done: boolean;
+          p_expected_cycle_id: string;
+          p_reason: string;
+          p_request_key?: string;
+          p_row_id: string;
+        };
+        Returns: string;
+      };
       chore_cycle_correct: {
         Args: {
           p_column_id: string;
@@ -9282,6 +9383,54 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      location_floor_descriptor_set: {
+        Args: { p_descriptor: Json; p_location_id: string };
+        Returns: undefined;
+      };
+      payroll_adjustment_record: {
+        Args: {
+          p_delta_cents: number;
+          p_idempotency_key?: string;
+          p_period_id: number;
+          p_reason: string;
+        };
+        Returns: Database["public"]["Tables"]["payroll_adjustments"]["Row"];
+      };
+      payroll_payment_confirm: {
+        Args: { p_payment_id: number };
+        Returns: Database["public"]["Tables"]["payroll_payments"]["Row"];
+      };
+      payroll_payment_delete_draft: {
+        Args: { p_payment_id: number };
+        Returns: undefined;
+      };
+      payroll_payment_edit_draft: {
+        Args: {
+          p_amount_cents: number;
+          p_comment?: string;
+          p_payment_date: string;
+          p_payment_id: number;
+        };
+        Returns: Database["public"]["Tables"]["payroll_payments"]["Row"];
+      };
+      payroll_payment_record: {
+        Args: {
+          p_amount_cents: number;
+          p_comment?: string;
+          p_idempotency_key?: string;
+          p_payment_date: string;
+          p_period_id: number;
+        };
+        Returns: Database["public"]["Tables"]["payroll_payments"]["Row"];
+      };
+      payroll_period_lock: {
+        Args: { p_period_id: number };
+        Returns: undefined;
+      };
+      payroll_period_unlock: {
+        Args: { p_period_id: number; p_reason: string };
+        Returns: undefined;
       };
       unconfirm_payroll_payment: {
         Args: { p_payment_id: number; p_reason: string };

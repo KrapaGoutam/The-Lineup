@@ -16,6 +16,7 @@ import {
 } from "../../domain/column-presets";
 import type { ColumnLayout } from "../../domain/saved-views";
 import { useOutsideDismiss } from "./use-outside-dismiss";
+import { usePanelFocus } from "./use-panel-focus";
 
 export type PanelColumn = { id: string; label: string };
 
@@ -71,6 +72,7 @@ export function ColumnsPanel({
 
   const close = useCallback(() => setOpen(false), []);
   useOutsideDismiss(open, [triggerRef, panelRef], close);
+  usePanelFocus(open, panelRef, triggerRef);
 
   const toggle = (id: string) =>
     onLayout({

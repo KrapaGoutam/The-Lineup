@@ -1,6 +1,9 @@
 "use client";
 
-import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
+import {
+  ReportPageSetupFor,
+  usePrintLayout,
+} from "@/features/print-management/components/print-layout-provider";
 import { useEffect, useState } from "react";
 import { FileText, Printer } from "lucide-react";
 
@@ -984,6 +987,11 @@ function PrintableReport({
   month: number;
 }) {
   const monthLabel = MONTH_NAMES[month - 1];
+  // The optional Day column is hidden by Print Management; the total row
+  // spans the remaining columns so it stays aligned with Hours.
+  const dayHidden = usePrintLayout("attendance-report").hidden.includes(
+    "attendance-report.day",
+  );
   return (
     <div id={PRINT_AREA_ID} className="hidden print:block">
       <ReportPageSetupFor templateId="attendance-report" />
@@ -1034,7 +1042,12 @@ function PrintableReport({
                 <thead>
                   <tr className="border-b-2 border-black bg-gray-100">
                     <th className="px-2 py-2 font-bold text-black">Date</th>
-                    <th className="px-2 py-2 font-bold text-black">Day</th>
+                    <th
+                      data-pcol="attendance-report.day"
+                      className="px-2 py-2 font-bold text-black"
+                    >
+                      Day
+                    </th>
                     <th className="px-2 py-2 font-bold text-black">Clock In</th>
                     <th className="px-2 py-2 font-bold text-black">
                       Clock Out
@@ -1065,7 +1078,10 @@ function PrintableReport({
                       return (
                         <tr key={row.id} className="border-b border-gray-200">
                           <td className="px-2 py-1.5 font-mono">{row.date}</td>
-                          <td className="px-2 py-1.5 text-gray-600">
+                          <td
+                            data-pcol="attendance-report.day"
+                            className="px-2 py-1.5 text-gray-600"
+                          >
                             {calendarWeekday(row.date)}
                           </td>
                           <td className="px-2 py-1.5 font-mono">
@@ -1091,7 +1107,7 @@ function PrintableReport({
                 <tfoot>
                   <tr className="border-t-2 border-black font-bold">
                     <td
-                      colSpan={4}
+                      colSpan={dayHidden ? 3 : 4}
                       className="px-2 py-2 text-right text-xs tracking-wider uppercase"
                     >
                       Total {monthLabel} Hours:

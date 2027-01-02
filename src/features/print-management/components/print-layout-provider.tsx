@@ -148,6 +148,12 @@ export function ReportPageSetup({ layout }: { layout: ResolvedReportLayout }) {
       name: "report",
       marginMm: 12,
     }),
+    // Optional columns of fixed-layout statements: hide by data-pcol. Only ids
+    // matching the safe pattern are emitted; required ids can never be in
+    // `layout.hidden` (resolveReportLayout enforces that).
+    ...layout.hidden
+      .filter((id) => /^[a-z0-9.-]+$/.test(id))
+      .map((id) => `[data-pcol="${id}"]{display:none !important}`),
   ].join("\n");
   return (
     <style

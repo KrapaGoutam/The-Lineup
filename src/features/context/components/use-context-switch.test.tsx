@@ -68,6 +68,31 @@ describe("useContextSwitch notifications (V2-003.005)", () => {
     },
   );
 
+  it("an expired session says so (retrying cannot help) and never navigates or announces", async () => {
+    actions.setActiveContextAction.mockResolvedValue({
+      ok: false,
+      code: "unauthenticated",
+    });
+    const { result } = renderHook(() => useContextSwitch());
+    await act(async () => {
+      await result.current.switchTo(TARGET);
+    });
+    expect(result.current.sessionExpired).toBe(true);
+    expect(result.current.switchError).toMatch(/session has expired/i);
+    expect(result.current.switchingTo).toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+    expect(sync.publishContextEvent).not.toHaveBeenCalled();
+    // a later ordinary failure is reported as an ordinary failure
+    actions.setActiveContextAction.mockResolvedValue({
+      ok: false,
+      code: "not_available",
+    });
+    await act(async () => {
+      await result.current.switchTo(TARGET);
+    });
+    expect(result.current.sessionExpired).toBe(false);
+  });
+
   it("MT-06: a second selection while one is in flight is ignored (one request, one announcement)", async () => {
     let release: (value: unknown) => void = () => {};
     actions.setActiveContextAction.mockImplementation(

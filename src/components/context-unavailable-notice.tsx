@@ -53,7 +53,8 @@ export function ContextUnavailableNotice({
   const [showSettings, setShowSettings] = useState(false);
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
-  const { switchingTo, switchTo, switchError } = useContextSwitch();
+  const { switchingTo, switchTo, switchError, sessionExpired } =
+    useContextSwitch();
   const [clearing, startClear] = useTransition();
   const [clearFailed, setClearFailed] = useState(false);
 
@@ -215,13 +216,15 @@ export function ContextUnavailableNotice({
                 className="border-border bg-inset flex flex-col gap-2 rounded-xl border p-3"
               >
                 <p className="text-sm">
-                  {stalled
-                    ? "This is taking longer than expected. Your previous location is unchanged."
-                    : "If this keeps happening your session may have expired."}
+                  {sessionExpired
+                    ? "Choosing a location needs a signed-in session."
+                    : stalled
+                      ? "This is taking longer than expected. Your previous location is unchanged."
+                      : "If this keeps happening your session may have expired."}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    variant="secondary"
+                    variant={sessionExpired ? "outline" : "secondary"}
                     className="min-h-11"
                     disabled={retrying}
                     onClick={() => startRetry(() => router.refresh())}
@@ -230,7 +233,7 @@ export function ContextUnavailableNotice({
                     {retrying ? "Checking…" : "Reload locations"}
                   </Button>
                   <Button
-                    variant="outline"
+                    variant={sessionExpired ? "default" : "outline"}
                     className="min-h-11"
                     disabled={signingOut}
                     onClick={() =>

@@ -2462,6 +2462,8 @@ function RecordPaymentForm({
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  // One key per attempt: a repeated submit of the same form cannot record twice.
+  const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2489,12 +2491,14 @@ function RecordPaymentForm({
         amountCents,
         paymentDate: date,
         comment: comment.trim() || null,
+        idempotencyKey: attemptKey,
         expectedContext,
       });
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      setAttemptKey(crypto.randomUUID());
       setAmount("");
       setDate("");
       setComment("");
@@ -2573,6 +2577,8 @@ function RecordAdjustmentForm({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  // One key per attempt: a repeated submit of the same form cannot record twice.
+  const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2610,12 +2616,14 @@ function RecordAdjustmentForm({
         periodId,
         deltaCents,
         reason: reason.trim(),
+        idempotencyKey: attemptKey,
         expectedContext,
       });
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      setAttemptKey(crypto.randomUUID());
       setAmount("");
       setReason("");
       onRecorded();

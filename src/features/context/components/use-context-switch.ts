@@ -27,6 +27,10 @@ import type { AvailableContextSummary } from "@/features/context/domain/active-c
 export const SWITCH_FAILURE_MESSAGE =
   "We couldn't switch to that location. Your current location is unchanged. Please try again or choose another location.";
 
+/** The server refused because there is no valid session: retrying cannot help. */
+export const SESSION_EXPIRED_MESSAGE =
+  "Your session has expired. Sign in again to choose a location.";
+
 function carriedTab(): string | undefined {
   const tab = new URLSearchParams(window.location.search).get("tab");
   return tab && /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(tab) ? tab : undefined;
@@ -35,6 +39,8 @@ function carriedTab(): string | undefined {
 export function useContextSwitch(): {
   switchingTo: AvailableContextSummary | null;
   switchError: string | null;
+  /** True when the last failure was an expired or missing session. */
+  sessionExpired: boolean;
   dismissSwitchError: () => void;
   switchTo: (next: AvailableContextSummary) => Promise<void>;
 } {
@@ -43,6 +49,7 @@ export function useContextSwitch(): {
   const [submitting, setSubmitting] = useState(false);
   const [target, setTarget] = useState<AvailableContextSummary | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const inFlight = useRef(false);
 
   const switchTo = useCallback(
@@ -50,6 +57,7 @@ export function useContextSwitch(): {
       if (inFlight.current) return;
       inFlight.current = true;
       setSwitchError(null);
+      setSessionExpired(false);
       setTarget(next);
       setSubmitting(true);
       try {
@@ -64,7 +72,12 @@ export function useContextSwitch(): {
         );
         if (!result.ok) {
           setTarget(null);
-          setSwitchError(SWITCH_FAILURE_MESSAGE);
+          if (result.code === "unauthenticated") {
+            setSessionExpired(true);
+            setSwitchError(SESSION_EXPIRED_MESSAGE);
+          } else {
+            setSwitchError(SWITCH_FAILURE_MESSAGE);
+          }
           return;
         }
         // V2-003.005: tell the other tabs ONLY after the server persisted the
@@ -87,7 +100,11 @@ export function useContextSwitch(): {
   return {
     switchingTo: submitting || isNavigating ? target : null,
     switchError,
-    dismissSwitchError: () => setSwitchError(null),
+    sessionExpired,
+    dismissSwitchError: () => {
+      setSwitchError(null);
+      setSessionExpired(false);
+    },
     switchTo,
   };
 }

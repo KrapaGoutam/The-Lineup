@@ -18,6 +18,10 @@ import type {
   RotationBoard,
 } from "@/features/allocation/domain/rotation-board";
 import type { VerifiedLocationScope } from "@/features/context/domain/active-context";
+import {
+  parseFloorDescriptor,
+  type FloorDescriptor,
+} from "@/features/allocation/domain/floor-descriptor";
 import { locationForLoader } from "@/features/locations/data/primary-location";
 import {
   designationForRoles,
@@ -88,6 +92,10 @@ export type AllocationContext = {
   // of incorrectly claiming "no tables are configured" for what's
   // actually a query failure (see table-map.tsx).
   physicalTablesQueryFailed: boolean;
+  // V2.0.16 F1: the location's optional floor descriptor (walls, counters,
+  // table forms). null = derive the room from coordinates, as before. An
+  // invalid stored value is treated as absent, never rendered.
+  floorDescriptor: FloorDescriptor | null;
   // Table Rotation V2 Part 1 (1C): the authoritative physical ledger -- the
   // ACTIVE rows of public.section_assignments for this session, read in the
   // same snapshot as the board. Grid history comes from `board` (entries);
@@ -210,6 +218,14 @@ export async function getAllocationContext(
   if (tableError)
     console.error("getAllocationContext: dining_tables", tableError);
   const physicalTablesQueryFailed = tableError !== null;
+  const { data: descriptorRow } = await supabase
+    .from("locations")
+    .select("floor_descriptor")
+    .eq("id", location.id)
+    .maybeSingle();
+  const floorDescriptor = parseFloorDescriptor(
+    (descriptorRow as { floor_descriptor?: unknown } | null)?.floor_descriptor,
+  );
   const registeredTables: RegistryTable[] = (tableRows ?? []).map((row) => ({
     diningTableId: row.id as number,
     label: row.label,
@@ -282,6 +298,7 @@ export async function getAllocationContext(
       physicalTables,
       registeredTables,
       physicalTablesQueryFailed,
+      floorDescriptor,
       claims: [],
       claimDivergences: [],
       boardLoadError:
@@ -509,6 +526,7 @@ export async function getAllocationContext(
     physicalTables,
     registeredTables,
     physicalTablesQueryFailed,
+    floorDescriptor,
     claims,
     claimDivergences,
     boardLoadError,

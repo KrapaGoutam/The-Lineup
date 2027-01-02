@@ -9,10 +9,9 @@ import {
   TableMap,
   useLandscapeBox,
 } from "@/features/allocation/components/table-map";
-import {
-  deriveFloorGeometry,
-  type FloorRotation,
-} from "@/features/allocation/domain/floor-geometry";
+import { useFloorDescriptor } from "@/features/allocation/components/floor-descriptor-context";
+import { useFloorRotation } from "@/features/allocation/components/combined/use-floor-rotation";
+import { deriveFloorGeometry } from "@/features/allocation/domain/floor-geometry";
 import type { OffMapTable } from "@/features/allocation/domain/board-read-model";
 import {
   buildPickerTiles,
@@ -42,6 +41,7 @@ export function FloorPanel({
   onSelectTable,
   tray,
   className,
+  scopeKey = "default",
 }: {
   tables: ResolvedFloorTable[];
   offMapTables: OffMapTable[];
@@ -56,14 +56,17 @@ export function FloorPanel({
    */
   tray?: (placement: "top" | "bottom") => ReactNode;
   className?: string;
+  /** Preference scope (the location); the turn is remembered per browser. */
+  scopeKey?: string;
 }) {
   const [view, setView] = useState<FloorViewMode>("plan");
   // Display-only turn of the drawn room (never changes saved coordinates).
-  const [rotation, setRotation] = useState<FloorRotation>("auto");
+  const [rotation, setRotation] = useFloorRotation(scopeKey);
   const landscape = useLandscapeBox(true);
+  const descriptor = useFloorDescriptor();
   const geometry = useMemo(
-    () => deriveFloorGeometry(tables, { rotation, landscape }),
-    [tables, rotation, landscape],
+    () => deriveFloorGeometry(tables, { rotation, landscape, descriptor }),
+    [tables, rotation, landscape, descriptor],
   );
   const selectedY = selectedLabel
     ? geometry.points.get(selectedLabel)?.y

@@ -17,6 +17,26 @@ export type PayrollResult<T> =
 
 const UNAVAILABLE_ERROR = "Unable to reach payroll data right now.";
 
+/**
+ * FINANCE-01: when the server flag PAYROLL_ATOMIC_RPC is "true", the money-moving
+ * writes below go through the atomic database functions (the row and its audit
+ * event commit or fail together). OFF by default: the legacy sequence below is
+ * then used unchanged. Read per call so a flag change needs no rebuild.
+ */
+export function atomicPayrollRpcEnabled(): boolean {
+  return process.env.PAYROLL_ATOMIC_RPC === "true";
+}
+
+/** A database-function failure: our own user-facing messages pass through; anything else is "unavailable". */
+function rpcFailure(
+  error: { message: string; hint?: string | null },
+  label: string,
+): { ok: false; error: string } {
+  if (error.hint === "payroll_user") return { ok: false, error: error.message };
+  console.error(label, error);
+  return { ok: false, error: UNAVAILABLE_ERROR };
+}
+
 export type PayrollPeriod = {
   id: number;
   organizationId: string;
@@ -480,6 +500,13 @@ export async function lockPayrollPeriod(
     actorProfileId: string;
   },
 ): Promise<PayrollResult<null>> {
+  if (atomicPayrollRpcEnabled()) {
+    const { error } = await supabase.rpc("payroll_period_lock", {
+      p_period_id: input.periodId,
+    });
+    if (error) return rpcFailure(error, "payroll_period_lock failed");
+    return { ok: true, data: null };
+  }
   const { error } = await supabase
     .from("payroll_periods")
     .update({
@@ -545,6 +572,14 @@ export async function unlockPayrollPeriod(
     previousLockedBy: string | null;
   },
 ): Promise<PayrollResult<null>> {
+  if (atomicPayrollRpcEnabled()) {
+    const { error } = await supabase.rpc("payroll_period_unlock", {
+      p_period_id: input.periodId,
+      p_reason: input.reason,
+    });
+    if (error) return rpcFailure(error, "payroll_period_unlock failed");
+    return { ok: true, data: null };
+  }
   const { error } = await supabase
     .from("payroll_periods")
     .update({ status: "draft", locked_at: null, locked_by: null })
@@ -691,8 +726,26 @@ export async function recordPayment(
     paymentDate: string;
     comment: string | null;
     actorProfileId: string;
+    /** Optional client key: a repeat with the same key returns the same payment (atomic path). */
+    idempotencyKey?: string;
   },
 ): Promise<PayrollResult<PayrollPayment>> {
+  if (atomicPayrollRpcEnabled()) {
+    const { data, error } = await supabase.rpc("payroll_payment_record", {
+      p_period_id: input.periodId,
+      p_amount_cents: input.amountCents,
+      p_payment_date: input.paymentDate,
+      p_comment: input.comment ?? undefined,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (error || !data) {
+      return rpcFailure(
+        error ?? { message: "empty result" },
+        "payroll_payment_record failed",
+      );
+    }
+    return { ok: true, data: mapPaymentRow(data) };
+  }
   const { data, error } = await supabase
     .from("payroll_payments")
     .insert({
@@ -748,6 +801,21 @@ export async function editDraftPayment(
     actorProfileId: string;
   },
 ): Promise<PayrollResult<PayrollPayment>> {
+  if (atomicPayrollRpcEnabled()) {
+    const { data, error } = await supabase.rpc("payroll_payment_edit_draft", {
+      p_payment_id: input.payment.id,
+      p_amount_cents: input.amountCents,
+      p_payment_date: input.paymentDate,
+      p_comment: input.comment ?? undefined,
+    });
+    if (error || !data) {
+      return rpcFailure(
+        error ?? { message: "empty result" },
+        "payroll_payment_edit_draft failed",
+      );
+    }
+    return { ok: true, data: mapPaymentRow(data) };
+  }
   const { data, error } = await supabase
     .from("payroll_payments")
     .update({
@@ -806,6 +874,13 @@ export async function deleteDraftPayment(
     actorProfileId: string;
   },
 ): Promise<PayrollResult<null>> {
+  if (atomicPayrollRpcEnabled()) {
+    const { error } = await supabase.rpc("payroll_payment_delete_draft", {
+      p_payment_id: input.payment.id,
+    });
+    if (error) return rpcFailure(error, "payroll_payment_delete_draft failed");
+    return { ok: true, data: null };
+  }
   const { error } = await supabase
     .from("payroll_payments")
     .delete()
@@ -858,6 +933,18 @@ export async function confirmPayment(
     actorProfileId: string;
   },
 ): Promise<PayrollResult<PayrollPayment>> {
+  if (atomicPayrollRpcEnabled()) {
+    const { data, error } = await supabase.rpc("payroll_payment_confirm", {
+      p_payment_id: input.payment.id,
+    });
+    if (error || !data) {
+      return rpcFailure(
+        error ?? { message: "empty result" },
+        "payroll_payment_confirm failed",
+      );
+    }
+    return { ok: true, data: mapPaymentRow(data) };
+  }
   const { data, error } = await supabase
     .from("payroll_payments")
     .update({
@@ -962,8 +1049,25 @@ export async function recordAdjustment(
     deltaCents: number;
     reason: string;
     actorProfileId: string;
+    /** Optional client key: a repeat with the same key returns the same adjustment (atomic path). */
+    idempotencyKey?: string;
   },
 ): Promise<PayrollResult<PayrollAdjustment>> {
+  if (atomicPayrollRpcEnabled()) {
+    const { data, error } = await supabase.rpc("payroll_adjustment_record", {
+      p_period_id: input.periodId,
+      p_delta_cents: input.deltaCents,
+      p_reason: input.reason,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (error || !data) {
+      return rpcFailure(
+        error ?? { message: "empty result" },
+        "payroll_adjustment_record failed",
+      );
+    }
+    return { ok: true, data: mapAdjustmentRow(data) };
+  }
   const { data, error } = await supabase
     .from("payroll_adjustments")
     .insert({

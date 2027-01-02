@@ -277,6 +277,7 @@ export function CombinedView({
         );
   const floorPanel = (
     <FloorPanel
+      scopeKey={scopeKey}
       className="lg:flex-1"
       tables={readModel.tables}
       offMapTables={readModel.offMapTables}
