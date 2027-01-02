@@ -194,19 +194,17 @@ export async function getChoreSnapshot(
             .range(from, to)
             .overrideTypes<ChoreRequirementRow[], { merge: false }>(),
         );
-  if (!requirements) return null;
+  // Forward compatibility: against a database that has not had the E1 migration yet this read
+  // fails; show the live structure (the previous behaviour) rather than no boards at all.
+  const frozen = requirements ?? [];
   const knownRows = new Set(rows.map((r) => r.id));
   const knownColumns = new Set(columns.map((c) => c.id));
   const missingRowIds = [
-    ...new Set(
-      requirements.map((q) => q.row_id).filter((id) => !knownRows.has(id)),
-    ),
+    ...new Set(frozen.map((q) => q.row_id).filter((id) => !knownRows.has(id))),
   ];
   const missingColumnIds = [
     ...new Set(
-      requirements
-        .map((q) => q.column_id)
-        .filter((id) => !knownColumns.has(id)),
+      frozen.map((q) => q.column_id).filter((id) => !knownColumns.has(id)),
     ),
   ];
   const [retiredRows, retiredColumns] = await Promise.all([
@@ -231,12 +229,11 @@ export async function getChoreSnapshot(
             .overrideTypes<ChoreColumnRow[], { merge: false }>(),
         ),
   ]);
-  if (!retiredRows || !retiredColumns) return null;
 
   const mapped = mapChoreBoards({
-    requirements,
-    retiredRows,
-    retiredColumns,
+    requirements: frozen,
+    retiredRows: retiredRows ?? [],
+    retiredColumns: retiredColumns ?? [],
     boards,
     cycles,
     columns,
