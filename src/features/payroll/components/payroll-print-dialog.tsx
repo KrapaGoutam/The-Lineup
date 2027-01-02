@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
@@ -272,6 +273,7 @@ export function PayrollPrintDialog({
 
       {printJob ? (
         <div className="hidden print:block">
+          <ReportPageSetupFor templateId="payroll-statement" />
           {printJob.pages.map((page) => (
             <div
               key={page.neonUserId}

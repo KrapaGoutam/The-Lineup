@@ -30,6 +30,7 @@ export function Menu({
   items,
   align = "end",
   variant = "ghost",
+  size = "icon",
   className,
 }: {
   label: string;
@@ -37,6 +38,8 @@ export function Menu({
   items: readonly MenuItem[];
   align?: "start" | "end";
   variant?: "default" | "secondary" | "ghost" | "outline";
+  /** `icon` (default) is a square icon button; `default` fits a text label. */
+  size?: "icon" | "default" | "sm";
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -69,7 +72,7 @@ export function Menu({
             setOpen(true);
           }
         }}
-        className={cn(buttonVariants({ variant, size: "icon" }))}
+        className={cn(buttonVariants({ variant, size }))}
       >
         {triggerContent}
       </button>

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { countTeamMenuItems, teamAction } from "./support/team-actions";
 
 async function signIn(page: Page, passcode: string) {
   await page.goto("/");
@@ -233,13 +234,15 @@ test("manager can promote a staff member to Assistant Manager, and back", async 
   await signIn(page, "2468");
   await navigateToTab(page, "Team");
   await expect(page.getByRole("heading", { name: "Team" })).toBeVisible();
-  await page
-    .getByRole("button", { name: "Set Ava Brooks to Assistant Manager" })
-    .click();
+  await (
+    await teamAction(page, "Ava Brooks", "Set Ava Brooks to Assistant Manager")
+  ).click();
   await expect(
     page.getByText("Assistant Manager", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Set Ava Brooks to Staff" }).click();
+  await (
+    await teamAction(page, "Ava Brooks", "Set Ava Brooks to Staff")
+  ).click();
   await expect(
     page.getByText("Assistant Manager", { exact: true }),
   ).toHaveCount(0);
@@ -250,12 +253,8 @@ test("a manager is never offered the ability to grant Manager or Owner", async (
 }) => {
   await signIn(page, "2468");
   await navigateToTab(page, "Team");
-  await expect(
-    page.getByRole("button", { name: /Set .* to Manager$/ }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /Set .* to Owner$/ }),
-  ).toHaveCount(0);
+  expect(await countTeamMenuItems(page, /Set .* to Manager$/)).toBe(0);
+  expect(await countTeamMenuItems(page, /Set .* to Owner$/)).toBe(0);
 });
 
 test("an owner can promote someone to Manager, after which a manager can no longer change that person's designation", async ({
@@ -263,7 +262,9 @@ test("an owner can promote someone to Manager, after which a manager can no long
 }) => {
   await signIn(page, "9999");
   await navigateToTab(page, "Team");
-  await page.getByRole("button", { name: "Set Zara Reed to Manager" }).click();
+  await (
+    await teamAction(page, "Zara Reed", "Set Zara Reed to Manager")
+  ).click();
   await expect(
     page.getByText("Manager", { exact: true }).first(),
   ).toBeVisible();
@@ -281,9 +282,9 @@ test("promoting someone to Assistant Manager gives them full manager-level acces
 }) => {
   await signIn(page, "2468");
   await navigateToTab(page, "Team");
-  await page
-    .getByRole("button", { name: "Set Mia Chen to Assistant Manager" })
-    .click();
+  await (
+    await teamAction(page, "Mia Chen", "Set Mia Chen to Assistant Manager")
+  ).click();
 
   await signOut(page);
   await signInOnCurrentPage(page, "1357");
@@ -328,9 +329,9 @@ test("a manager can link attendance and the server then sees only that record", 
   await page.clock.setFixedTime(new Date("2026-09-23T17:00:00Z"));
   await signIn(page, "2468");
   await navigateToTab(page, "Team");
-  await page
-    .getByRole("button", { name: "Link Mia Chen's attendance record" })
-    .click();
+  await (
+    await teamAction(page, "Mia Chen", "Link Mia Chen's attendance record")
+  ).click();
   await page
     .getByLabel("Attendance-system record")
     .selectOption({ label: "Anil (Server)" });
@@ -425,21 +426,14 @@ test("numeric keypad completes a full sign-in via taps alone at phone width", as
   ).toBeVisible();
 });
 
-test("numeric keypad visibility follows pointer type, not just viewport width", async ({
+test("the Option B keypad is always visible, at any width and for any pointer type", async ({
   page,
-}, testInfo) => {
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  // Bug fix: a large touch tablet (coarse pointer) can easily reach
-  // desktop-class widths and must keep its only input method -- only a
-  // genuine fine-pointer (mouse/trackpad) device hides the keypad at this
-  // width. `desktop` is the sole fine-pointer project; `host-tablet` and
-  // `server-mobile` emulate touch and must keep the keypad regardless of
-  // this viewport override.
-  const isFinePointer = testInfo.project.name === "desktop";
-  await expect(page.getByRole("button", { name: "Digit 1" })).toHaveCount(
-    isFinePointer ? 0 : 1,
-  );
+  // V2.0.16 Phase 4F (approved Option B): the keypad is part of the sign-in
+  // design and stays visible for mouse and touch alike, at every width.
+  await expect(page.getByRole("button", { name: "Digit 1" })).toHaveCount(1);
 });
 
 test("an unrostered employee can be added to the live allocation board", async ({

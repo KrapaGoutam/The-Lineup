@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -6,6 +8,7 @@ import {
   KeyRound,
   LogOut,
   MapPin,
+  Printer,
   Tablet,
   Users,
   type LucideIcon,
@@ -17,6 +20,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LocationAdministration } from "@/features/locations/components/location-administration";
 import { ReportingCenterEntry } from "@/features/reporting/components/reporting-center-entry";
 import { SystemAdministrationEntry } from "@/features/organizations/components/system-administration-entry";
+import { PrintManagementPage } from "@/features/print-management/components/print-management-page";
 import { KioskManagementPage } from "@/features/kiosk/components/kiosk-management-page";
 import { useManageableKioskLocations } from "@/features/kiosk/components/use-manageable-kiosk-locations";
 import type { ShiftDefaults } from "@/features/schedules/domain/shift-planning";
@@ -89,9 +93,9 @@ export function SettingsPage({
   refreshingModules?: boolean;
   refreshModulesFailed?: boolean;
 }) {
-  const [subview, setSubview] = useState<"main" | "locations" | "kiosks">(
-    "main",
-  );
+  const [subview, setSubview] = useState<
+    "main" | "locations" | "kiosks" | "print"
+  >("main");
   // D7: the Kiosks entry is driven by the database's answer, never by the
   // legacy `isManager` role. Real mode only; demo keeps the Locations path.
   const { locations: kioskLocations } = useManageableKioskLocations(!demoMode);
@@ -106,6 +110,8 @@ export function SettingsPage({
     }
   }, [subview]);
   const showPayRates = isManager && !demoMode;
+  // Print Management is an owner-level setting (Review 4 board: "Owner only").
+  const showPrint = recoveryUser?.designation === "owner";
   const showTeam = isManager && (availableTabs?.includes("team") ?? true);
   const showSchedule =
     isManager && (availableTabs?.includes("schedule") ?? true);
@@ -125,6 +131,10 @@ export function SettingsPage({
     );
   }
 
+  if (subview === "print") {
+    return <PrintManagementPage onBack={() => setSubview("main")} />;
+  }
+
   if (subview === "kiosks") {
     return (
       <KioskManagementPage
@@ -136,29 +146,54 @@ export function SettingsPage({
     );
   }
 
-  const navItems = [
-    ...(isManager
-      ? [{ href: "#settings-shift-hours", label: "Shift hours" }]
-      : []),
-    { href: "#settings-store-hours", label: "Store hours" },
-    ...(isManager ? [{ href: "#settings-locations", label: "Locations" }] : []),
-    ...(showSchedule
-      ? [{ href: "#settings-schedule", label: "Schedule" }]
-      : []),
-    ...(showKiosks ? [{ href: "#settings-kiosks", label: "Kiosks" }] : []),
-    ...(showTeam ? [{ href: "#settings-team", label: "Team" }] : []),
-    ...(recoveryUser && ["owner", "manager"].includes(recoveryUser.designation)
-      ? [{ href: "#settings-recovery", label: "Account recovery" }]
-      : []),
-    ...(isManager && !demoMode
-      ? [{ href: "#settings-reporting", label: "Reporting" }]
-      : []),
-    ...(showPayRates
-      ? [{ href: "#settings-pay-rates", label: "Pay rates" }]
-      : []),
-    { href: "#settings-passcode", label: "Passcode" },
-    { href: "#settings-appearance", label: "Appearance" },
-  ];
+  type NavItem = { href: string; label: string };
+  const navGroups: { title: string; items: NavItem[] }[] = [
+    {
+      title: "Personal",
+      items: [
+        { href: "#settings-passcode", label: "Personal PIN" },
+        ...(recoveryUser &&
+        ["owner", "manager"].includes(recoveryUser.designation)
+          ? [{ href: "#settings-recovery", label: "Account recovery" }]
+          : []),
+        { href: "#settings-appearance", label: "Appearance" },
+      ],
+    },
+    {
+      title: "This restaurant",
+      items: [
+        ...(isManager
+          ? [{ href: "#settings-shift-hours", label: "Shift hours" }]
+          : []),
+        { href: "#settings-store-hours", label: "Store hours" },
+        ...(isManager
+          ? [{ href: "#settings-locations", label: "Locations" }]
+          : []),
+        ...(showKiosks ? [{ href: "#settings-kiosks", label: "Kiosks" }] : []),
+      ],
+    },
+    {
+      title: "Organization",
+      items: [
+        ...(showTeam ? [{ href: "#settings-team", label: "Team" }] : []),
+        ...(showSchedule
+          ? [{ href: "#settings-schedule", label: "Schedule" }]
+          : []),
+        ...(isManager && !demoMode
+          ? [{ href: "#settings-reporting", label: "Reporting" }]
+          : []),
+        ...(showPayRates
+          ? [{ href: "#settings-pay-rates", label: "Pay rates" }]
+          : []),
+      ],
+    },
+    {
+      title: "Owner only",
+      items: showPrint
+        ? [{ href: "#settings-print", label: "Print Management" }]
+        : [],
+    },
+  ].filter((group) => group.items.length > 0);
 
   return (
     <div className="space-y-6">
@@ -221,160 +256,225 @@ export function SettingsPage({
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <nav
           aria-label="Settings sections"
-          className="hidden w-[220px] flex-none flex-col gap-1 lg:flex"
+          className="hidden w-[220px] flex-none flex-col gap-4 lg:sticky lg:top-24 lg:flex"
         >
-          {navItems.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="text-muted-foreground hover:bg-muted hover:text-foreground flex min-h-11 items-center rounded-xl px-3.5 text-sm font-medium"
-            >
-              {item.label}
-            </a>
+          {navGroups.map((group) => (
+            <div key={group.title} className="flex flex-col gap-0.5">
+              <p className="text-muted-foreground px-3.5 pb-1 text-[11px] font-semibold tracking-[0.14em] uppercase">
+                {group.title}
+              </p>
+              {group.items.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="text-muted-foreground hover:bg-muted hover:text-foreground flex min-h-11 items-center rounded-xl px-3.5 text-sm font-medium"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </div>
           ))}
         </nav>
 
-        <div className="min-w-0 flex-1 space-y-5">
-          {isManager ? (
-            <div id="settings-shift-hours">
-              <ShiftHoursCard
-                shiftDefaults={shiftDefaults}
-                onEdit={onEditHours}
+        <div className="min-w-0 flex-1 space-y-8">
+          <SettingsGroup title="Personal">
+            <div className="grid gap-5 xl:grid-cols-2">
+              <Card id="settings-passcode">
+                <CardHeader>
+                  <h2 className="font-semibold">Personal PIN</h2>
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    Used to sign in at every restaurant where you work.
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <button
+                    onClick={onChangePasscode}
+                    className="hover:bg-muted border-border flex min-h-13 w-full items-center gap-3 rounded-xl border px-3.5 text-left"
+                  >
+                    <KeyRound
+                      className="text-muted-foreground size-[18px]"
+                      aria-hidden="true"
+                    />
+                    <span className="flex-1 text-sm font-medium">
+                      Change your passcode
+                    </span>
+                    <ChevronRight
+                      className="text-muted-foreground size-4"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </CardContent>
+              </Card>
+
+              <Card id="settings-appearance">
+                <CardHeader className="flex flex-row items-center justify-between gap-4">
+                  <h2 className="font-semibold">Appearance</h2>
+                  <AppearanceSwitch />
+                </CardHeader>
+                <CardContent>
+                  <button
+                    onClick={onSignOut}
+                    className="text-destructive hover:bg-destructive/10 flex min-h-13 w-full items-center gap-3 rounded-xl px-3.5 text-left"
+                  >
+                    <LogOut className="size-[18px]" aria-hidden="true" />
+                    <span className="text-sm font-semibold">Sign out</span>
+                  </button>
+                </CardContent>
+              </Card>
+            </div>
+
+            {recoveryUser && onResetPasscode ? (
+              <AccountRecovery
+                user={recoveryUser}
+                team={recoveryTeam}
+                onResetPasscode={onResetPasscode}
               />
-            </div>
-          ) : null}
+            ) : null}
+          </SettingsGroup>
 
-          <Card id="settings-store-hours">
-            <CardHeader className="flex flex-row items-start justify-between gap-4">
-              <div>
-                <h2 className="font-semibold">Store hours</h2>
-                <p className="text-muted-foreground mt-1 text-sm">
-                  What the countdown in the header counts down to.
-                </p>
+          <SettingsGroup title="This restaurant">
+            <div className="grid gap-5 xl:grid-cols-2">
+              {isManager ? (
+                <div id="settings-shift-hours">
+                  <ShiftHoursCard
+                    shiftDefaults={shiftDefaults}
+                    onEdit={onEditHours}
+                  />
+                </div>
+              ) : null}
+
+              <Card
+                id="settings-store-hours"
+                className={isManager ? undefined : "xl:col-span-2"}
+              >
+                <CardHeader className="flex flex-row items-start justify-between gap-4">
+                  <div>
+                    <h2 className="font-semibold">Store hours</h2>
+                    <p className="text-muted-foreground mt-1 text-sm">
+                      What the countdown in the header counts down to.
+                    </p>
+                  </div>
+                  {isManager ? (
+                    <Button variant="secondary" size="sm" onClick={onEditHours}>
+                      Edit hours
+                    </Button>
+                  ) : null}
+                </CardHeader>
+                <CardContent>
+                  <StoreHoursGrid
+                    hours={operatingHours}
+                    todayIndex={todayIndex}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+
+            {isManager || showKiosks ? (
+              <div className="grid gap-5 sm:grid-cols-2">
+                {isManager ? (
+                  <QuickLinkCard
+                    id="settings-locations"
+                    icon={MapPin}
+                    title="Locations"
+                    description="Manage restaurant branches, addresses, time zones and operating hours."
+                    onClick={() => setSubview("locations")}
+                  />
+                ) : null}
+                {showKiosks ? (
+                  <QuickLinkCard
+                    id="settings-kiosks"
+                    icon={Tablet}
+                    title="Kiosks"
+                    description="Pair, rename, revoke and reassign clock-in tablets at your locations."
+                    onClick={() => setSubview("kiosks")}
+                  />
+                ) : null}
               </div>
-              {isManager ? (
-                <Button variant="secondary" size="sm" onClick={onEditHours}>
-                  Edit hours
-                </Button>
-              ) : null}
-            </CardHeader>
-            <CardContent>
-              <StoreHoursGrid hours={operatingHours} todayIndex={todayIndex} />
-            </CardContent>
-          </Card>
+            ) : null}
+          </SettingsGroup>
 
-          {isManager || showKiosks ? (
-            <div className="grid gap-5 sm:grid-cols-2">
-              {isManager ? (
+          {showTeam ||
+          showSchedule ||
+          (isManager && !demoMode) ||
+          !demoMode ||
+          showPayRates ? (
+            <SettingsGroup title="Organization">
+              {showTeam || showSchedule ? (
+                <div className="grid gap-5 sm:grid-cols-2">
+                  {showTeam ? (
+                    <QuickLinkCard
+                      id="settings-team"
+                      icon={Users}
+                      title="Team"
+                      description="Rename, set designation, reset a passcode, link attendance."
+                      onClick={() => onGoToTab("team")}
+                    />
+                  ) : null}
+                  {showSchedule ? (
+                    <QuickLinkCard
+                      id="settings-schedule"
+                      icon={CalendarDays}
+                      title="Schedule"
+                      description="Rarely touched mid-shift. Plan and publish the week here."
+                      onClick={() => onGoToTab("schedule")}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+
+              {isManager && !demoMode ? (
+                <div id="settings-reporting">
+                  <ReportingCenterEntry />
+                </div>
+              ) : null}
+
+              {!demoMode ? (
+                <div id="settings-system-administration">
+                  <SystemAdministrationEntry />
+                </div>
+              ) : null}
+
+              {showPayRates ? (
+                <div id="settings-pay-rates">
+                  <PayRatesSection restaurantSlug={restaurantSlug} />
+                </div>
+              ) : null}
+            </SettingsGroup>
+          ) : null}
+
+          {showPrint ? (
+            <SettingsGroup title="Owner only">
+              <div id="settings-print">
                 <QuickLinkCard
-                  id="settings-locations"
-                  icon={MapPin}
-                  title="Locations"
-                  description="Manage restaurant branches, addresses, time zones and operating hours."
-                  onClick={() => setSubview("locations")}
+                  id="settings-print-card"
+                  icon={Printer}
+                  title="Print Management"
+                  description="Paper size, orientation and optional sections for printed reports, saved in this browser."
+                  onClick={() => setSubview("print")}
                 />
-              ) : null}
-              {showKiosks ? (
-                <QuickLinkCard
-                  id="settings-kiosks"
-                  icon={Tablet}
-                  title="Kiosks"
-                  description="Pair, rename, revoke and reassign clock-in tablets at your locations."
-                  onClick={() => setSubview("kiosks")}
-                />
-              ) : null}
-              {showTeam ? (
-                <QuickLinkCard
-                  id="settings-team"
-                  icon={Users}
-                  title="Team"
-                  description="Rename, set designation, reset a passcode, link attendance."
-                  onClick={() => onGoToTab("team")}
-                />
-              ) : null}
-              {showSchedule ? (
-                <QuickLinkCard
-                  id="settings-schedule"
-                  icon={CalendarDays}
-                  title="Schedule"
-                  description="Rarely touched mid-shift. Plan and publish the week here."
-                  onClick={() => onGoToTab("schedule")}
-                />
-              ) : null}
-            </div>
+              </div>
+            </SettingsGroup>
           ) : null}
-
-          {isManager && !demoMode ? (
-            <div id="settings-reporting">
-              <ReportingCenterEntry />
-            </div>
-          ) : null}
-
-          {!demoMode ? (
-            <div id="settings-system-administration">
-              <SystemAdministrationEntry />
-            </div>
-          ) : null}
-
-          {showPayRates ? (
-            <div id="settings-pay-rates">
-              <PayRatesSection restaurantSlug={restaurantSlug} />
-            </div>
-          ) : null}
-
-          {recoveryUser && onResetPasscode ? (
-            <AccountRecovery
-              user={recoveryUser}
-              team={recoveryTeam}
-              onResetPasscode={onResetPasscode}
-            />
-          ) : null}
-
-          <Card id="settings-passcode">
-            <CardHeader>
-              <h2 className="font-semibold">Passcode</h2>
-            </CardHeader>
-            <CardContent>
-              <button
-                onClick={onChangePasscode}
-                className="hover:bg-muted border-border flex min-h-13 w-full items-center gap-3 rounded-xl border px-3.5 text-left"
-              >
-                <KeyRound
-                  className="text-muted-foreground size-[18px]"
-                  aria-hidden="true"
-                />
-                <span className="flex-1 text-sm font-medium">
-                  Change your passcode
-                </span>
-                <ChevronRight
-                  className="text-muted-foreground size-4"
-                  aria-hidden="true"
-                />
-              </button>
-            </CardContent>
-          </Card>
-
-          <Card id="settings-appearance">
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
-              <h2 className="font-semibold">Appearance</h2>
-              <AppearanceSwitch />
-            </CardHeader>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-5">
-              <button
-                onClick={onSignOut}
-                className="text-destructive hover:bg-destructive/10 flex min-h-13 w-full items-center gap-3 rounded-xl px-3.5 text-left"
-              >
-                <LogOut className="size-[18px]" aria-hidden="true" />
-                <span className="text-sm font-semibold">Sign out</span>
-              </button>
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>
+  );
+}
+
+function SettingsGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-4" aria-label={title}>
+      <p className="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
+        {title}
+      </p>
+      {children}
+    </section>
   );
 }
 

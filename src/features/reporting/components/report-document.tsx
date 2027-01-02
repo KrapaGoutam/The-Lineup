@@ -1,3 +1,5 @@
+"use client";
+
 import { AlertTriangle } from "lucide-react";
 
 import {
@@ -5,6 +7,11 @@ import {
   type ReportBrandConfig,
 } from "@/components/print/report-branding";
 import { ReportLetterhead } from "@/components/print/report-letterhead";
+import type { ResolvedReportLayout } from "@/components/print/report-layout";
+import {
+  ReportPageSetup,
+  usePrintLayout,
+} from "@/features/print-management/components/print-layout-provider";
 import {
   employeesWithData,
   isEmptyReport,
@@ -19,7 +26,9 @@ import type {
 import { formatBusinessDateTime } from "@/lib/date-time";
 
 import {
+  ATTENDANCE_COLUMN_IDS,
   AttendanceDetailSection,
+  type AttendanceColumnId,
   EmployeeStatement,
   LedgerSection,
   RegisterSection,
@@ -78,7 +87,14 @@ function generatedLabel(report: CombinedReport): string {
   }
 }
 
-function Cover({ report }: { report: CombinedReport }) {
+function Cover({
+  report,
+  omitted = [],
+}: {
+  report: CombinedReport;
+  /** Optional sections the chosen print layout left out (disclosed on the cover). */
+  omitted?: readonly string[];
+}) {
   const orgIds = reportOrganizationIds(report);
   const brand = brandForOrganizations(report, orgIds);
   const branchNames = report.branches
@@ -124,6 +140,15 @@ function Cover({ report }: { report: CombinedReport }) {
         <p className="rounded border border-gray-500 p-2 text-[9pt] font-semibold text-gray-900">
           {report.confidentiality}
         </p>
+        {omitted.length > 0 ? (
+          <p
+            data-testid="report-customized-note"
+            className="text-[9pt] text-gray-800"
+          >
+            Customized print layout. Not included in this printout:{" "}
+            {omitted.join(", ")}.
+          </p>
+        ) : null}
         {report.summary.informationalAggregate ? (
           <p className="text-[9pt] text-gray-800">
             This report spans more than one organization. Combined figures are
@@ -134,6 +159,18 @@ function Cover({ report }: { report: CombinedReport }) {
       </div>
     </section>
   );
+}
+
+const SECTION_LABELS: Record<ReportSectionKey, string> = {
+  cover: "cover page",
+  summary: "summary totals",
+  register: "employee register",
+  statements: "employee statements",
+  attendance: "attendance details",
+  ledger: "payments and adjustments ledger",
+};
+function sectionLabel(section: ReportSectionKey): string {
+  return SECTION_LABELS[section];
 }
 
 function IncompleteBanner({ report }: { report: CombinedReport }) {
@@ -163,24 +200,51 @@ function IncompleteBanner({ report }: { report: CombinedReport }) {
 export function ReportDocument({
   report,
   view,
+  layout: layoutProp,
 }: {
   report: CombinedReport;
   view: ReportViewKey;
+  /** A resolved layout (per-print override or the preview). Default: the stored per-browser layout. */
+  layout?: ResolvedReportLayout;
 }) {
-  const sections = sectionsForView(view);
+  const storedLayout = usePrintLayout("reporting-center");
+  const layout = layoutProp ?? storedLayout;
+  const viewSections = sectionsForView(view);
+  // Optional sections follow the layout; required ones (cover, summary,
+  // statements) are always in it. A view whose only non-cover section was
+  // hidden falls back to the full view rather than printing an empty report.
+  const chosen = viewSections.filter((section) =>
+    layout.visible.includes(section),
+  );
+  const sections = chosen.some((section) => section !== "cover")
+    ? chosen
+    : viewSections;
+  const omittedSections = viewSections.filter(
+    (section) => !sections.includes(section),
+  );
+  const attendanceColumns = layout.visible.filter(
+    (id): id is AttendanceColumnId =>
+      (ATTENDANCE_COLUMN_IDS as readonly string[]).includes(id),
+  );
   const has = (s: ReportSectionKey) => sections.includes(s);
   const employeeKeys: EmployeeKey[] = employeesWithData(report);
   const empty = isEmptyReport(report);
 
   return (
     <div className="report-bundle-item">
+      <ReportPageSetup layout={layout} />
       <IncompleteBanner report={report} />
       <article
+        data-density={layout.density}
+        data-paper={layout.paper}
+        data-orientation={layout.orientation}
         className="report-document mx-auto w-full max-w-[8.5in] bg-white p-6 text-black shadow-sm print:max-w-none print:p-0 print:shadow-none"
         aria-label={`${report.title} ${report.reference}`}
         data-report-reference={report.reference}
       >
-        {has("cover") ? <Cover report={report} /> : null}
+        {has("cover") ? (
+          <Cover report={report} omitted={omittedSections.map(sectionLabel)} />
+        ) : null}
         {empty ? (
           <section className="report-section" aria-label="No records">
             <h2 className="text-base font-bold">No records</h2>
@@ -230,7 +294,10 @@ export function ReportDocument({
                 })
               : null}
             {has("attendance") && report.content !== "payroll" ? (
-              <AttendanceDetailSection report={report} />
+              <AttendanceDetailSection
+                report={report}
+                columns={attendanceColumns}
+              />
             ) : null}
             {has("ledger") && report.content !== "attendance" ? (
               <LedgerSection report={report} />

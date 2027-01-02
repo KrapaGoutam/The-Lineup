@@ -42,6 +42,7 @@ const B_WEBSTER = "00000000-0000-0000-0000-0000000000b3";
 const ME = "00000000-0000-0000-0000-0000000000c1";
 
 const OPTIONS: ReportingOptions = {
+  viewerId: ME,
   organizations: [
     { id: ORG_TAP, name: "Liquor Tap", slug: "liquor-tap" },
     { id: ORG_MONKS, name: "The Monk's", slug: "monks" },

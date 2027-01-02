@@ -107,7 +107,9 @@ describe("LoginScreen PIN hardening (bug fix)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Digit 2" }));
     await userEvent.click(screen.getByRole("button", { name: "Digit 4" }));
-    await userEvent.click(screen.getByRole("button", { name: "Enter" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open workspace" }),
+    );
     expect(
       await screen.findByText("Enter your 4-digit restaurant passcode."),
     ).toBeInTheDocument();
@@ -136,7 +138,9 @@ describe("LoginScreen PIN hardening (bug fix)", () => {
     expect(input).toBeDisabled();
     expect(screen.getByRole("button", { name: "Digit 1" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Backspace" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Enter" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /Opening workspace/ }),
+    ).toBeDisabled();
 
     resolveFetch(
       new Response(JSON.stringify({ error: "Unable to sign in." }), {
@@ -145,5 +149,94 @@ describe("LoginScreen PIN hardening (bug fix)", () => {
     );
     await screen.findByText("Unable to sign in.");
     vi.unstubAllGlobals();
+  });
+
+  it("Option B keypad: always visible, Clear empties the PIN, and the slots mirror the entry without showing digits", async () => {
+    render(
+      <LoginScreen demoMode restaurantSlug="the-monks" onSignIn={vi.fn()} />,
+    );
+    expect(screen.getByLabelText("Numeric keypad")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Digit 2" }));
+    await userEvent.click(screen.getByRole("button", { name: "Digit 4" }));
+    const input = screen.getByLabelText("Restaurant passcode");
+    expect(input).toHaveValue("24");
+    expect(screen.getByTestId("pin-slots").textContent).toBe("••\u00a0\u00a0");
+    expect(screen.getByTestId("pin-slots").textContent).not.toMatch(/[0-9]/);
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(input).toHaveValue("");
+  });
+
+  it("a 429 shows the lockout notice with the server's static message (no invented countdown) and clears the PIN", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              error: "Too many attempts. Try again in 15 minutes.",
+            }),
+            { status: 429 },
+          ),
+      ),
+    );
+    render(
+      <LoginScreen
+        demoMode={false}
+        restaurantSlug="the-monks"
+        onSignIn={vi.fn()}
+      />,
+    );
+    const input = screen.getByLabelText("Restaurant passcode");
+    await userEvent.type(input, "2468");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-notice", "lockout");
+    expect(alert).toHaveTextContent(
+      "Too many attempts. Try again in 15 minutes.",
+    );
+    expect(alert.textContent).not.toMatch(/\d+:\d\d/);
+    expect(input).toHaveValue("");
+    vi.unstubAllGlobals();
+  });
+
+  it("a network failure shows the network notice and clears the PIN", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("offline");
+      }),
+    );
+    render(
+      <LoginScreen
+        demoMode={false}
+        restaurantSlug="the-monks"
+        onSignIn={vi.fn()}
+      />,
+    );
+    const input = screen.getByLabelText("Restaurant passcode");
+    await userEvent.type(input, "2468");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-notice", "network");
+    expect(input).toHaveValue("");
+    vi.unstubAllGlobals();
+  });
+
+  it("only a Monk's slug gets the Monk's crest; other restaurants get their initial", () => {
+    const { rerender } = render(
+      <LoginScreen
+        demoMode={false}
+        restaurantSlug="the-monks"
+        onSignIn={vi.fn()}
+      />,
+    );
+    expect(screen.getByAltText("The Monk's Logo")).toBeInTheDocument();
+    rerender(
+      <LoginScreen
+        demoMode={false}
+        restaurantSlug="liquor-tap"
+        onSignIn={vi.fn()}
+      />,
+    );
+    expect(screen.queryByAltText("The Monk's Logo")).toBeNull();
+    expect(screen.getByText("Liquor Tap")).toBeInTheDocument();
   });
 });

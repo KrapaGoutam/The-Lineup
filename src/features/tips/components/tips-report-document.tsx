@@ -1,3 +1,4 @@
+import { ReportPageSetupFor } from "@/features/print-management/components/print-layout-provider";
 import type { ReactNode } from "react";
 
 import {
@@ -121,6 +122,7 @@ export function TipsReportDocument({
       aria-label={`Tips report, ${periodLabel}`}
       data-testid="tips-report"
     >
+      <ReportPageSetupFor templateId="tips-report" />
       <section className="report-section space-y-6">
         {/* A <div>, not <header>: the shared print stylesheet hides every <header> (app chrome). */}
         <div className="space-y-1" data-testid="tips-report-title">

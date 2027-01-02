@@ -38,6 +38,13 @@ import {
   monthBounds,
 } from "@/lib/report-period";
 
+import type { ReportLayoutRequest } from "@/components/print/report-layout";
+import { PrintCustomizer } from "@/features/print-management/components/print-customizer";
+import {
+  PrintLayoutProvider,
+  usePrintLayout,
+} from "@/features/print-management/components/print-layout-provider";
+
 import { ReportDocument } from "./report-document";
 
 type PeriodMode = "this_month" | "last_month" | "month" | "custom";
@@ -52,7 +59,18 @@ function monthFromDate(date: string): string {
   return date.slice(0, 7);
 }
 
-export function ReportingCenter({
+export function ReportingCenter(props: {
+  options: ReportingOptions;
+  initial: ReportingLinkParams;
+}) {
+  return (
+    <PrintLayoutProvider profileId={props.options.viewerId}>
+      <ReportingCenterInner {...props} />
+    </PrintLayoutProvider>
+  );
+}
+
+function ReportingCenterInner({
   options,
   initial,
 }: {
@@ -77,6 +95,10 @@ export function ReportingCenter({
     ...(options.canSeeAttendance ? (["attendance"] as const) : []),
     ...(options.canSeePayroll ? (["payroll", "ledger"] as const) : []),
   ];
+  // Per-print layout override (never stored); the saved per-browser default applies otherwise.
+  const [printOverride, setPrintOverride] =
+    useState<ReportLayoutRequest | null>(null);
+  const printLayout = usePrintLayout("reporting-center", printOverride);
   const [view, setView] = useState<ReportViewKey>(
     initial.view && allowedViews.includes(initial.view)
       ? initial.view
@@ -603,6 +625,11 @@ export function ReportingCenter({
               <Button onClick={print} disabled={!!blocked}>
                 <Printer aria-hidden /> Print / Save as PDF
               </Button>
+              <PrintCustomizer
+                templateId="reporting-center"
+                override={printOverride}
+                onOverride={setPrintOverride}
+              />
               <div className="flex items-end gap-2">
                 <div className="space-y-1">
                   <Label htmlFor="csv-dataset" className="sr-only">
@@ -644,6 +671,7 @@ export function ReportingCenter({
                 key={r.reference}
                 report={r}
                 view={renderedView}
+                layout={printLayout}
               />
             ))}
           </div>
