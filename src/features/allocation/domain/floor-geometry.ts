@@ -18,6 +18,10 @@
  *  - The silhouette and counter are an honest approximation derived from
  *    table positions. They are not exact walls (no wall data exists).
  */
+import type {
+  FloorDescriptor,
+  FloorForm,
+} from "@/features/allocation/domain/floor-descriptor";
 import type { FloorResourceType } from "@/features/allocation/domain/floor-layout";
 
 export type FloorGeometryInput = {
@@ -39,6 +43,12 @@ export type FloorGeometry = {
   silhouette: FloorRect[];
   /** Bar counter rectangle, percent of the displayed frame; null when none is evident. */
   counter: FloorRect | null;
+  /** Every counter (descriptor counters, or the derived one), percent of the displayed frame. */
+  counters: FloorRect[];
+  /** Room wall polygon from a descriptor, percent of the displayed frame; null = use `silhouette`. */
+  outline: { x: number; y: number }[] | null;
+  /** label -> form, from a descriptor only (empty without one). */
+  forms: Map<string, FloorForm>;
   /** Tile edge as percent of the displayed frame WIDTH, per resource type. */
   tileEdgePct: Record<FloorResourceType, number>;
 };
@@ -72,9 +82,15 @@ function nearestNeighbour(
  */
 export function deriveFloorGeometry(
   tables: readonly FloorGeometryInput[],
-  options: { rotation?: FloorRotation; landscape?: boolean } = {},
+  options: {
+    rotation?: FloorRotation;
+    landscape?: boolean;
+    /** Optional per-location refinement; absent = derive from coordinates. */
+    descriptor?: FloorDescriptor | null;
+  } = {},
 ): FloorGeometry {
   const { rotation = 0, landscape = false } = options;
+  const descriptor = options.descriptor ?? null;
   if (tables.length === 0) {
     return {
       aspect: 1,
@@ -82,16 +98,28 @@ export function deriveFloorGeometry(
       points: new Map(),
       silhouette: [],
       counter: null,
+      counters: [],
+      outline: null,
+      forms: new Map(),
       tileEdgePct: { table: 10, bar_seat: 6 },
     };
   }
 
   const xs = tables.map((t) => t.x);
   const ys = tables.map((t) => t.y);
-  const minX = Math.min(...xs) - MARGIN;
-  const minY = Math.min(...ys) - MARGIN;
-  const width = Math.max(...xs) + MARGIN - minX;
-  const height = Math.max(...ys) + MARGIN - minY;
+  // With a wall outline the room itself bounds the frame (small margin);
+  // without one the tables do (larger margin).
+  const frameMargin = descriptor?.outline ? 2 : MARGIN;
+  const fx = [...xs];
+  const fy = [...ys];
+  for (const p of descriptor?.outline ?? []) {
+    fx.push(p.x);
+    fy.push(p.y);
+  }
+  const minX = Math.min(...fx) - frameMargin;
+  const minY = Math.min(...fy) - frameMargin;
+  const width = Math.max(...fx) + frameMargin - minX;
+  const height = Math.max(...fy) + frameMargin - minY;
 
   const turn =
     rotation === 90 || (rotation === "auto" && landscape && height > width);
@@ -246,12 +274,44 @@ export function deriveFloorGeometry(
     }
   }
 
+  // Descriptor refinements (all optional; each replaces only its derived part).
+  const pct = (x: number, y: number) => {
+    const p = place(x, y);
+    return { x: (p.x / fw) * 100, y: (p.y / fh) * 100 };
+  };
+  const rectPct = (r: { x: number; y: number; w: number; h: number }) => {
+    const a = place(r.x, r.y);
+    const b = place(r.x + r.w, r.y + r.h);
+    return {
+      x: (Math.min(a.x, b.x) / fw) * 100,
+      y: (Math.min(a.y, b.y) / fh) * 100,
+      w: (Math.abs(b.x - a.x) / fw) * 100,
+      h: (Math.abs(b.y - a.y) / fh) * 100,
+    };
+  };
+  const outline = descriptor?.outline
+    ? descriptor.outline.map((p) => pct(p.x, p.y))
+    : null;
+  const counters: FloorRect[] = descriptor?.counters
+    ? descriptor.counters.map(rectPct)
+    : counter
+      ? [counter]
+      : [];
+  const forms = new Map<string, FloorForm>();
+  const labels = new Set(tables.map((t) => t.label));
+  for (const [label, form] of Object.entries(descriptor?.tableForms ?? {})) {
+    if (labels.has(label)) forms.set(label, form);
+  }
+
   return {
     aspect: fw / fh,
     rotated: turn,
     points,
-    silhouette,
-    counter,
+    silhouette: outline ? [] : silhouette,
+    counter: counters[0] ?? null,
+    counters,
+    outline,
+    forms,
     tileEdgePct,
   };
 }

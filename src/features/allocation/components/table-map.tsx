@@ -12,6 +12,7 @@ import {
   getInitials,
   type ResolvedFloorTable,
 } from "@/features/allocation/domain/floor-layout";
+import { useFloorDescriptor } from "@/features/allocation/components/floor-descriptor-context";
 import { cn } from "@/lib/utils";
 
 /**
@@ -105,9 +106,10 @@ export function TableMap({
   rotation?: FloorRotation;
 }) {
   const landscape = useLandscapeBox(Boolean(fitRatio));
+  const descriptor = useFloorDescriptor();
   const geometry = useMemo(
-    () => deriveFloorGeometry(tables, { rotation, landscape }),
-    [tables, rotation, landscape],
+    () => deriveFloorGeometry(tables, { rotation, landscape, descriptor }),
+    [tables, rotation, landscape, descriptor],
   );
   if (loadError) {
     return (
@@ -175,6 +177,18 @@ export function TableMap({
         preserveAspectRatio="none"
         aria-hidden="true"
       >
+        {/* A descriptor wall outline replaces the derived silhouette. */}
+        {geometry.outline ? (
+          <polygon
+            data-testid="floor-walls"
+            points={geometry.outline.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="var(--card)"
+            stroke="var(--border)"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : null}
         {/* Bordered underlay + filled run rectangles read as one room outline. */}
         <g
           stroke="var(--border)"
@@ -198,21 +212,37 @@ export function TableMap({
             <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} />
           ))}
         </g>
-        {geometry.counter ? (
+        {geometry.counters.map((counter, i) => (
           <rect
+            key={i}
             data-testid="floor-bar-counter"
-            x={geometry.counter.x}
-            y={geometry.counter.y}
-            width={geometry.counter.w}
-            height={geometry.counter.h}
+            x={counter.x}
+            y={counter.y}
+            width={counter.w}
+            height={counter.h}
             rx="0.8"
             fill="var(--muted)"
             stroke="var(--border)"
             strokeWidth="1"
             vectorEffect="non-scaling-stroke"
           />
-        ) : null}
+        ))}
       </svg>
+      {tables.map((table) => {
+        const form = geometry.forms.get(table.label);
+        if (!form || form === "table" || form === "stool") return null;
+        const at = geometry.points.get(table.label)!;
+        return (
+          <TableForm
+            key={`form-${table.label}`}
+            form={form}
+            x={at.x}
+            y={at.y}
+            size={tileSize(table.resourceType === "bar_seat")}
+            turned={geometry.rotated}
+          />
+        );
+      })}
       {tables.map((table) => {
         const at = geometry.points.get(table.label)!;
         const occupied = Boolean(table.occupiedBy);
@@ -275,5 +305,84 @@ export function TableMap({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Decorative furniture behind a table tile, from the descriptor only: a booth
+ * bench, or chairs around a two-top / four-top. Never interactive and hidden
+ * from assistive tech (the table button carries the meaning).
+ */
+function TableForm({
+  form,
+  x,
+  y,
+  size,
+  turned,
+}: {
+  form: "booth" | "two_top" | "four_top";
+  x: number;
+  y: number;
+  size: string;
+  turned: boolean;
+}) {
+  const base: React.CSSProperties = {
+    left: `${x}%`,
+    top: `${y}%`,
+    position: "absolute",
+    pointerEvents: "none",
+    transform: "translate(-50%, -50%)",
+  };
+  if (form === "booth") {
+    return (
+      <span
+        aria-hidden="true"
+        data-testid="floor-form-booth"
+        className="bg-primary/25 border-primary/40 rounded-md border"
+        style={{
+          ...base,
+          width: `calc(${size} * 1.55)`,
+          height: `calc(${size} * 1.3)`,
+        }}
+      />
+    );
+  }
+  // Chairs sit just outside the tile: 2 on opposite sides, or 4.
+  const chair = `calc(${size} * 0.32)`;
+  const out = `calc(${size} * 0.5 + ${size} * 0.2)`;
+  const spots =
+    form === "four_top"
+      ? [
+          ["0", `-${out}`],
+          ["0", out],
+          [`-${out}`, "0"],
+          [out, "0"],
+        ]
+      : turned
+        ? [
+            ["0", `-${out}`],
+            ["0", out],
+          ]
+        : [
+            [`-${out}`, "0"],
+            [out, "0"],
+          ];
+  return (
+    <>
+      {spots.map(([dx, dy], i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          data-testid="floor-form-chair"
+          className="bg-muted border-border rounded-full border"
+          style={{
+            ...base,
+            width: chair,
+            height: chair,
+            transform: `translate(-50%, -50%) translate(${dx}, ${dy})`,
+          }}
+        />
+      ))}
+    </>
   );
 }

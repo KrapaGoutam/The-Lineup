@@ -9,6 +9,7 @@ import {
   TableMap,
   useLandscapeBox,
 } from "@/features/allocation/components/table-map";
+import { useFloorDescriptor } from "@/features/allocation/components/floor-descriptor-context";
 import { useFloorRotation } from "@/features/allocation/components/combined/use-floor-rotation";
 import { deriveFloorGeometry } from "@/features/allocation/domain/floor-geometry";
 import type { OffMapTable } from "@/features/allocation/domain/board-read-model";
@@ -62,9 +63,10 @@ export function FloorPanel({
   // Display-only turn of the drawn room (never changes saved coordinates).
   const [rotation, setRotation] = useFloorRotation(scopeKey);
   const landscape = useLandscapeBox(true);
+  const descriptor = useFloorDescriptor();
   const geometry = useMemo(
-    () => deriveFloorGeometry(tables, { rotation, landscape }),
-    [tables, rotation, landscape],
+    () => deriveFloorGeometry(tables, { rotation, landscape, descriptor }),
+    [tables, rotation, landscape, descriptor],
   );
   const selectedY = selectedLabel
     ? geometry.points.get(selectedLabel)?.y
