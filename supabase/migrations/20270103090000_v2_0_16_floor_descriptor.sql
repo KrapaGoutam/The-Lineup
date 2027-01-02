@@ -114,9 +114,12 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if new.floor_descriptor is not null
-     and not private.floor_descriptor_valid(new.floor_descriptor) then
-    raise exception 'Invalid floor descriptor' using errcode = '22023';
+  -- Nested on purpose: plpgsql resolves every name in one IF expression at plan time, and roles
+  -- without USAGE on schema private (service_role) must still be able to write locations.
+  if new.floor_descriptor is not null then
+    if not private.floor_descriptor_valid(new.floor_descriptor) then
+      raise exception 'Invalid floor descriptor' using errcode = '22023';
+    end if;
   end if;
   if current_user in ('authenticated', 'anon') then
     if tg_op = 'INSERT' then
