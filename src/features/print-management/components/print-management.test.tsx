@@ -7,7 +7,8 @@ import { ReportDocument } from "@/features/reporting/components/report-document"
 
 import { sampleReport } from "../domain/sample-report";
 import { REPORTING_CENTER_TEMPLATE } from "../domain/templates";
-import { PrintLayoutProvider } from "./print-layout-provider";
+import { templateById } from "../domain/templates";
+import { PrintLayoutProvider, ReportPageSetup } from "./print-layout-provider";
 import { PrintManagementPage } from "./print-management-page";
 
 beforeEach(() => window.localStorage.clear());
@@ -140,5 +141,32 @@ describe("ReportDocument with a layout", () => {
     expect(
       screen.getByText("Adjustments & Payments Ledger"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("optional columns on fixed-layout statements", () => {
+  it("hides optional columns by data-pcol but can never hide a required one", () => {
+    const template = templateById("attendance-report")!;
+    const layout = resolveReportLayout(template, {
+      hidden: ["attendance-report.day", "attendance-report.hours"],
+    });
+    const { container } = render(<ReportPageSetup layout={layout} />);
+    const css = container.querySelector("style")!.textContent!;
+    expect(css).toContain('[data-pcol="attendance-report.day"]{display:none');
+    expect(css).not.toContain("attendance-report.hours");
+    expect(layout.ignored.map((i) => i.field)).toContain(
+      "attendance-report.hours",
+    );
+  });
+
+  it("the page lists the optional kiosk columns as toggles and locks the rest", async () => {
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /Kiosk timesheet/ }),
+    );
+    expect(screen.getByRole("checkbox", { name: /^Status/ })).toBeEnabled();
+    expect(screen.getByRole("checkbox", { name: /^Break/ })).toBeEnabled();
+    expect(screen.getByRole("checkbox", { name: /^Worked/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Move Status/ })).toBeNull();
   });
 });

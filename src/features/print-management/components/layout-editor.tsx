@@ -123,7 +123,9 @@ export function LayoutEditor({
       {orderedColumns.length > 0 ? (
         <fieldset className="space-y-1">
           <legend className="text-muted-foreground pb-1 text-xs font-semibold tracking-wide uppercase">
-            Attendance detail columns
+            {template.id === "reporting-center"
+              ? "Attendance detail columns"
+              : "Table columns"}
           </legend>
           {orderedColumns.map((field, index) => (
             <FieldRow
@@ -135,26 +137,28 @@ export function LayoutEditor({
               checked={!layout.hidden.includes(field.id)}
               onCheckedChange={(checked) => setVisible(field.id, checked)}
               trailing={
-                <span className="flex gap-1">
-                  <button
-                    type="button"
-                    className="border-input hover:bg-muted grid size-9 place-items-center rounded-lg border disabled:opacity-40"
-                    aria-label={`Move ${field.label} column up`}
-                    disabled={index === 0}
-                    onClick={() => move(field.id, -1)}
-                  >
-                    <ArrowUp className="size-4" aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    className="border-input hover:bg-muted grid size-9 place-items-center rounded-lg border disabled:opacity-40"
-                    aria-label={`Move ${field.label} column down`}
-                    disabled={index === orderedColumns.length - 1}
-                    onClick={() => move(field.id, 1)}
-                  >
-                    <ArrowDown className="size-4" aria-hidden />
-                  </button>
-                </span>
+                template.id !== "reporting-center" ? null : (
+                  <span className="flex gap-1">
+                    <button
+                      type="button"
+                      className="border-input hover:bg-muted grid size-9 place-items-center rounded-lg border disabled:opacity-40"
+                      aria-label={`Move ${field.label} column up`}
+                      disabled={index === 0}
+                      onClick={() => move(field.id, -1)}
+                    >
+                      <ArrowUp className="size-4" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className="border-input hover:bg-muted grid size-9 place-items-center rounded-lg border disabled:opacity-40"
+                      aria-label={`Move ${field.label} column down`}
+                      disabled={index === orderedColumns.length - 1}
+                      onClick={() => move(field.id, 1)}
+                    >
+                      <ArrowDown className="size-4" aria-hidden />
+                    </button>
+                  </span>
+                )
               }
             />
           ))}

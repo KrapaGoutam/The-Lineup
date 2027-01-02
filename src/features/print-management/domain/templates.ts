@@ -93,9 +93,37 @@ const pageOnly = (id: string, label: string): ReportTemplateDefinition => ({
 export const PRINT_TEMPLATES: readonly ReportTemplateDefinition[] = [
   REPORTING_CENTER_TEMPLATE,
   pageOnly("payroll-statement", "Payroll statement"),
-  pageOnly("attendance-report", "Attendance report"),
+  {
+    id: "attendance-report",
+    label: "Attendance report",
+    ...base,
+    fields: [
+      column("attendance-report.date", "Date", true, "Identifies the shift"),
+      column("attendance-report.day", "Day of week", false),
+      column("attendance-report.in", "Clock in", true, "Shift start"),
+      column("attendance-report.out", "Clock out", true, "Shift end"),
+      column(
+        "attendance-report.hours",
+        "Hours",
+        true,
+        "Counted hours and total",
+      ),
+    ],
+  },
   pageOnly("tips-report", "Tips report"),
-  pageOnly("kiosk-timesheet", "Kiosk timesheet"),
+  {
+    id: "kiosk-timesheet",
+    label: "Kiosk timesheet",
+    ...base,
+    fields: [
+      column("kiosk-timesheet.date", "Date", true, "Identifies the shift"),
+      column("kiosk-timesheet.status", "Status", false),
+      column("kiosk-timesheet.in", "Clock in", true, "Shift start"),
+      column("kiosk-timesheet.out", "Clock out", true, "Shift end"),
+      column("kiosk-timesheet.break", "Break", false),
+      column("kiosk-timesheet.worked", "Worked", true, "Counted time"),
+    ],
+  },
 ];
 
 export function templateById(id: string): ReportTemplateDefinition | undefined {
