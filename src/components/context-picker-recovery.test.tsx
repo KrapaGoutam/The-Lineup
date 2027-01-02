@@ -75,7 +75,10 @@ describe("multi-workspace picker recovery (V2.0.16 4F)", () => {
     await userEvent.click(screen.getByRole("button", { name: /Webster/ }));
     expect(await screen.findByTestId("picker-recovery")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "We couldn't switch to that location.",
+      "Your session has expired.",
+    );
+    expect(screen.getByTestId("picker-recovery")).toHaveTextContent(
+      "needs a signed-in session",
     );
     // Not frozen: the other location can be chosen again.
     expect(screen.getByRole("button", { name: /Main/ })).toBeEnabled();
