@@ -1,3 +1,17 @@
+# V2.0.16 Phase 5 - Pass 1 (2027-01-02)
+
+Branch feature/v2-0-16-phase-5 (local). See docs/features/v2-0-16-phase-5-decision-package.md.
+
+- [x] Columns panel focus, floor Turn per browser+location, expired-session picker, optional print columns, Board editor panels
+- [x] Decision package written (D1, F1, FIN, E1, E2, E3)
+- [ ] Owner approval of the package, then Pass 2 (migrations, rehearsal, integrated acceptance, one PR)
+
+## Current State & Next Step
+
+Pass 1 committed locally, nothing pushed. Next: wait for the owner approval in section 4 of the decision package, then implement Pass 2 on this branch. The production build in .next predates the Pass 1 edits; rebuild for Pass 2 acceptance.
+
+---
+
 # V2.0.16 Phase 4F - Settings, Team, Auth, Workspace, Print Management (2027-01-02)
 
 Branch feature/v2-0-16-p4f-settings-auth-print. See docs/STATUS.md.
